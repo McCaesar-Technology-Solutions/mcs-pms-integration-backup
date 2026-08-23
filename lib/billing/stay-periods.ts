@@ -81,7 +81,7 @@ export function applyExtensionCoverage(
   checkOut: string,
 ): StayBillingPeriod[] {
   const slices = periods.map((period) => ({ start: period.start, end: period.end }))
-  let lastEnd = lastActivePeriodEnd(indexStayPeriods(slices))
+  const lastEnd = lastActivePeriodEnd(indexStayPeriods(slices))
   let gap = missingExtensionSlice(lastEnd, checkOut)
 
   if (!gap && !lastEnd && slices[0] && slices[0].start < checkOut) {
