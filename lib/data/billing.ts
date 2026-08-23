@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import { stayNights } from '@/lib/stays/helpers'
+import { stayInvoiceDisplayDates, summarizeStayInvoices } from '@/lib/billing/stay-periods'
 import type { DbInvoice } from '@/types'
 
 export interface InvoiceWithRoom extends DbInvoice {
@@ -12,6 +13,7 @@ export interface InvoiceWithRoom extends DbInvoice {
   checkOut: string | null
   nights: number | null
   guestPhone: string | null
+  periodLabel: string | null
 }
 
 interface InvoiceQueryRow extends DbInvoice {
@@ -49,9 +51,30 @@ export async function getInvoicesData(limit?: number): Promise<InvoiceWithRoom[]
     }
   }
 
+  const labelByInvoiceId = new Map<string, string>()
+  const byReservation = new Map<string, InvoiceQueryRow[]>()
+  for (const row of rows) {
+    if (!row.reservation_id) continue
+    const list = byReservation.get(row.reservation_id) ?? []
+    list.push(row)
+    byReservation.set(row.reservation_id, list)
+  }
+  for (const group of byReservation.values()) {
+    const reservation = group[0]?.reservations
+    const summarized = summarizeStayInvoices(
+      group,
+      reservation?.check_in ?? group[0]?.billing_period_start ?? '',
+      reservation?.check_out ?? group[group.length - 1]?.billing_period_end ?? '',
+    )
+    for (const item of summarized.items) {
+      labelByInvoiceId.set(item.id, item.label)
+    }
+  }
+
   return rows.map((row) => {
-    const checkIn = row.reservations?.check_in ?? null
-    const checkOut = row.reservations?.check_out ?? null
+    const dates = stayInvoiceDisplayDates(row, row.reservations)
+    const checkIn = dates.checkIn
+    const checkOut = dates.checkOut
     return {
       ...row,
       roomNumber: row.reservations?.rooms?.number ?? null,
@@ -63,6 +86,7 @@ export async function getInvoicesData(limit?: number): Promise<InvoiceWithRoom[]
       checkOut,
       nights: checkIn && checkOut ? stayNights(checkIn, checkOut) : null,
       guestPhone: row.guest_id ? (phoneByGuestId.get(row.guest_id) ?? null) : null,
+      periodLabel: labelByInvoiceId.get(row.id) ?? null,
     }
   })
 }

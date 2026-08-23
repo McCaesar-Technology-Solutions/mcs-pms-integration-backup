@@ -29,7 +29,7 @@ describe('shouldCollectAfterStayExtension', () => {
       shouldCollectAfterStayExtension({
         invoiceId: 'inv-1',
         balanceDue: 200,
-        invoiceError: 'Could not refresh stay invoice.',
+        invoiceError: 'Could not issue the extension invoice.',
       }),
     ).toBe(false)
   })

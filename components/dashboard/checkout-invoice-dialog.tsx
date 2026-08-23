@@ -14,6 +14,7 @@ import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
 import { StayPaymentHistoryList } from '@/components/dashboard/stay-payment-history-list'
 import type { StayPaymentHistoryRow } from '@/lib/data/stay-payment-history'
 import { InvoiceWhatsAppShare } from '@/components/dashboard/invoice-whatsapp-share'
+import { stayInvoicePeriodDates } from '@/components/dashboard/stay-invoices-list'
 import { CenteredModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/centered-modal'
 import { downloadInvoicePdf, printInvoicePdf } from '@/lib/export/invoice-pdf'
 import { invoiceHasTaxBreakdown, PAYMENT_METHOD_LABELS } from '@/lib/tax'
@@ -84,15 +85,28 @@ export function CheckoutInvoiceDialog({
   const [paymentHistory, setPaymentHistory] = useState<StayPaymentHistoryRow[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [pending, startTransition] = useTransition()
+  const [activeInvoiceId, setActiveInvoiceId] = useState(invoiceId)
+  const [alignedCollect, setAlignedCollect] = useState(false)
 
+  useEffect(() => {
+    setActiveInvoiceId(invoiceId)
+    setAlignedCollect(false)
+  }, [invoiceId])
+
+  const stayInvoices = collectContext?.success ? collectContext.data.stayInvoices : []
+  const stayRemaining = collectContext?.success ? collectContext.data.stayBalance : null
   const alreadyPaid = isPaidStatus(invoice?.paymentStatus)
-  const showCollect = mode === 'collect' && !alreadyPaid
+  const stayStillOpen = stayRemaining != null ? stayRemaining > 0.009 : !alreadyPaid
+  const showCollect = mode === 'collect' && stayStillOpen
   const taxLockedOn = invoice ? invoiceHasTaxBreakdown(invoice) : false
 
   const balanceDue = useMemo(() => {
     if (!invoice) return 0
     return Math.max(0, Math.round((invoice.total - (invoice.amountPaid ?? 0)) * 100) / 100)
   }, [invoice])
+  const formBalanceDue =
+    stayRemaining != null && stayInvoices.length > 1 ? stayRemaining : balanceDue
+  const activeStayInvoice = stayInvoices.find((row) => row.id === activeInvoiceId)
 
   const requiredMinimum = collectContext?.success ? collectContext.data.requiredMinimum : 0
   const minimumShortfall = Math.max(
@@ -109,11 +123,16 @@ export function CheckoutInvoiceDialog({
   const minimumAlreadyMet = collectContext?.success ? collectContext.data.minimumAlreadyMet : false
 
   useEffect(() => {
+    if (mode !== 'collect') return
+    setPaymentAmount(formBalanceDue > 0 ? formBalanceDue.toFixed(2) : '')
+  }, [activeInvoiceId, formBalanceDue, mode])
+
+  useEffect(() => {
     let cancelled = false
     setLoadingExport(true)
     if (!initialInvoice) setError(null)
 
-    void getStaffInvoiceExport(invoiceId).then((result) => {
+    void getStaffInvoiceExport(activeInvoiceId).then((result) => {
       if (cancelled) return
       if (!result.success) {
         if (!initialInvoice) setError(result.error)
@@ -142,10 +161,10 @@ export function CheckoutInvoiceDialog({
     return () => {
       cancelled = true
     }
-  }, [invoiceId, initialInvoice])
+  }, [activeInvoiceId, initialInvoice])
 
   useEffect(() => {
-    if (!showCollect || !reservationId) {
+    if (!reservationId) {
       setCollectContext(null)
       return
     }
@@ -157,12 +176,23 @@ export function CheckoutInvoiceDialog({
     return () => {
       cancelled = true
     }
-  }, [showCollect, reservationId, invoice?.amountPaid])
+  }, [reservationId, invoice?.amountPaid])
+
+  useEffect(() => {
+    if (alignedCollect || mode !== 'collect' || !collectContext?.success) return
+    const collectId = collectContext.data.collectInvoiceId
+    setAlignedCollect(true)
+    if (!collectId || collectContext.data.stayBalance <= 0.009) return
+    const current = collectContext.data.stayInvoices.find((row) => row.id === activeInvoiceId)
+    if (current && current.balanceDue <= 0.009) {
+      setActiveInvoiceId(collectId)
+    }
+  }, [alignedCollect, mode, collectContext, activeInvoiceId])
 
   const blockDismiss =
     requireMinimumBeforeClose &&
     showCollect &&
-    balanceDue > 0.009 &&
+    formBalanceDue > 0.009 &&
     (collectContext === null ||
       (collectContext.success && !collectContext.data.minimumAlreadyMet))
 
@@ -182,7 +212,7 @@ export function CheckoutInvoiceDialog({
     }
     let cancelled = false
     setLoadingHistory(true)
-    void getStayPaymentHistoryForStay(reservationId, invoiceId).then((result) => {
+    void getStayPaymentHistoryForStay(reservationId, activeInvoiceId).then((result) => {
       if (cancelled) return
       setPaymentHistory(result.success ? result.data : [])
       setLoadingHistory(false)
@@ -190,7 +220,7 @@ export function CheckoutInvoiceDialog({
     return () => {
       cancelled = true
     }
-  }, [showCollect, reservationId, invoiceId, invoice?.amountPaid])
+  }, [showCollect, reservationId, activeInvoiceId, invoice?.amountPaid])
 
   async function handleDownload() {
     if (!hotel || !invoice) {
@@ -218,7 +248,7 @@ export function CheckoutInvoiceDialog({
         const payFullBalance =
           !skipPayment &&
           Number.isFinite(parsedAmount) &&
-          parsedAmount + 0.009 >= balanceDue
+          parsedAmount + 0.009 >= formBalanceDue
 
         const result = await collectStayPayment({
           reservationId,
@@ -235,10 +265,18 @@ export function CheckoutInvoiceDialog({
           return
         }
 
-        if (result.invoicePreview) setInvoice(result.invoicePreview)
+        if (result.invoicePreview && result.invoiceId === activeInvoiceId) {
+          setInvoice(result.invoicePreview)
+        } else {
+          const refreshed = await getStaffInvoiceExport(activeInvoiceId)
+          if (refreshed.success) {
+            setHotel(refreshed.data.hotel)
+            setInvoice(refreshed.data.invoice)
+          }
+        }
         if (reservationId) {
           const [history, ctx] = await Promise.all([
-            getStayPaymentHistoryForStay(reservationId, result.invoiceId),
+            getStayPaymentHistoryForStay(reservationId, activeInvoiceId),
             getStayCollectContext(reservationId),
           ])
           if (history.success) setPaymentHistory(history.data)
@@ -249,7 +287,7 @@ export function CheckoutInvoiceDialog({
         } else if (result.amountApplied > 0) {
           toast.success(
             result.balanceDue <= 0.009
-              ? 'Payment recorded — stay invoice settled'
+              ? 'Payment recorded — stay settled'
               : `Payment recorded — ${money(result.balanceDue)} still due`,
           )
         } else {
@@ -260,13 +298,13 @@ export function CheckoutInvoiceDialog({
         return
       }
 
-      const result = await recordInvoicePayment(invoiceId, paymentMethod)
+      const result = await recordInvoicePayment(activeInvoiceId, paymentMethod)
       if (!result.success) {
         setError(result.error)
         return
       }
       toast.success('Payment recorded')
-      const refreshed = await getStaffInvoiceExport(invoiceId)
+      const refreshed = await getStaffInvoiceExport(activeInvoiceId)
       if (refreshed.success) {
         setHotel(refreshed.data.hotel)
         setInvoice(refreshed.data.invoice)
@@ -292,7 +330,7 @@ export function CheckoutInvoiceDialog({
         <p className="modal-panel-subtle text-sm">
           {description ??
             (showCollect
-              ? `${displayBillToName(guestName ?? invoice?.guestName ?? 'Guest', invoice?.billToName)} — collect this month’s invoice.`
+              ? `${displayBillToName(guestName ?? invoice?.guestName ?? 'Guest', invoice?.billToName)} — collect this invoice. Each stay or extension has its own bill.`
               : `${displayBillToName(guestName ?? invoice?.guestName ?? 'Guest', invoice?.billToName)} — print, download, or send via WhatsApp.`)}
         </p>
       </ModalHeader>
@@ -313,6 +351,49 @@ export function CheckoutInvoiceDialog({
 
         {invoice && (
           <>
+            {stayInvoices.length > 1 && (
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {showCollect
+                    ? 'View or print any invoice. Payment still applies to the oldest unpaid bill first.'
+                    : 'Choose invoice to print'}
+                </p>
+                <ul className="soft-list">
+                  {stayInvoices.map((row) => {
+                    const selected = row.id === activeInvoiceId
+                    return (
+                      <li key={row.id}>
+                        <button
+                          type="button"
+                          onClick={() => setActiveInvoiceId(row.id)}
+                          className={`soft-list-item flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left ${
+                            selected ? 'bg-primary/5 ring-2 ring-primary/25' : ''
+                          }`}
+                        >
+                          <span>
+                            <span className="block text-sm font-semibold">{row.label}</span>
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {row.invoiceNumber ?? 'Invoice'}
+                              {stayInvoicePeriodDates(row.periodStart, row.periodEnd)
+                                ? ` · ${stayInvoicePeriodDates(row.periodStart, row.periodEnd)}`
+                                : ''}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                            {row.balanceDue > 0.009
+                              ? `${money(row.balanceDue)} due`
+                              : row.total <= 0.009
+                                ? 'No charge'
+                                : 'Paid'}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
             <div className="rounded-xl surface-inset p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -348,15 +429,15 @@ export function CheckoutInvoiceDialog({
               )}
             </div>
 
-            {showCollect &&
-              collectContext?.success &&
-              collectContext.data.periodCount > 1 && (
+            {collectContext?.success && stayInvoices.length > 1 && (
                 <div className="space-y-1 rounded-xl surface-inset p-3 text-sm">
                   <p className="text-xs font-medium text-muted-foreground">
                     Stay total (informational)
-                    {collectContext.data.periodLabel
-                      ? ` · this invoice is ${collectContext.data.periodLabel.toLowerCase()}`
-                      : ''}
+                    {activeStayInvoice
+                      ? ` · showing ${activeStayInvoice.label.toLowerCase()}`
+                      : collectContext.data.periodLabel
+                        ? ` · this invoice is ${collectContext.data.periodLabel.toLowerCase()}`
+                        : ''}
                   </p>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Stay</span>
@@ -380,6 +461,7 @@ export function CheckoutInvoiceDialog({
                     roomNumber: invoice.roomNumber,
                     nights: invoice.nights,
                     roomCategoryName: invoice.roomCategoryName,
+                    periodLabel: activeStayInvoice?.label,
                   })}
                 </span>
                 <span className="font-medium">
@@ -448,10 +530,10 @@ export function CheckoutInvoiceDialog({
                   <span className="font-medium">{money(invoice.amountPaid)}</span>
                 </div>
               )}
-              {showCollect && balanceDue > 0 && (
+              {showCollect && formBalanceDue > 0 && (
                 <div className="flex justify-between font-semibold text-foreground">
-                  <span>Balance due</span>
-                  <span>{money(balanceDue)}</span>
+                  <span>{stayInvoices.length > 1 ? 'Stay remaining' : 'Balance due'}</span>
+                  <span>{money(formBalanceDue)}</span>
                 </div>
               )}
               {!showCollect && (
@@ -469,7 +551,7 @@ export function CheckoutInvoiceDialog({
                   <StayPaymentHistoryList rows={paymentHistory} loading={loadingHistory} />
                 )}
                 <InvoicePaymentForm
-                  balanceDue={balanceDue}
+                  balanceDue={formBalanceDue}
                   paymentAmount={paymentAmount}
                   onPaymentAmountChange={setPaymentAmount}
                   paymentMethod={paymentMethod}
@@ -519,11 +601,11 @@ export function CheckoutInvoiceDialog({
                 )}
                 <button
                   type="button"
-                  disabled={pending || (balanceDue > 0 && !paymentAmount && !minimumAlreadyMet)}
+                  disabled={pending || (formBalanceDue > 0 && !paymentAmount && !minimumAlreadyMet)}
                   onClick={() => handleCollect(false)}
                   className="flex w-full items-center justify-center rounded-xl bg-[#D4A62E] py-3 text-sm font-semibold text-gray-900 disabled:opacity-50"
                 >
-                  {pending ? 'Saving…' : balanceDue <= 0 ? 'Confirm' : 'Record payment'}
+                  {pending ? 'Saving…' : formBalanceDue <= 0 ? 'Confirm' : 'Record payment'}
                 </button>
                 {canWaiveMinimum && (
                   <button
@@ -538,10 +620,9 @@ export function CheckoutInvoiceDialog({
               </div>
             )}
 
-            {(!showCollect || alreadyPaid) && (
-              <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2">
                 {hotel && (
-                  <div className="rounded-xl border border-[#25D366]/30 bg-[#25D366]/5 p-3">
+                  <div className="rounded-xl bg-[#25D366]/5 p-3">
                     <InvoiceWhatsAppShare hotel={hotel} invoice={invoice} embedded />
                   </div>
                 )}
@@ -566,7 +647,6 @@ export function CheckoutInvoiceDialog({
                   </button>
                 </div>
               </div>
-            )}
           </>
         )}
       </ModalBody>

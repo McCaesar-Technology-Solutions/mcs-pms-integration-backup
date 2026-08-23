@@ -18,4 +18,15 @@ describe('invoiceProductLabel', () => {
     )
     expect(invoiceProductLabel({ roomNumber: '4', nights: 30 })).toBe('Room 4 (One month)')
   })
+
+  it('prefixes Stay or Extension when labeled', () => {
+    expect(
+      invoiceProductLabel({
+        roomCategoryName: 'Deluxe',
+        roomNumber: '12',
+        nights: 3,
+        periodLabel: 'Stay',
+      }),
+    ).toBe('Stay · Deluxe · Room 12 (3 nights)')
+  })
 })

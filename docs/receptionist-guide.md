@@ -118,9 +118,10 @@ You can also **Collect payment before check-in** on a confirmed booking.
 
 ### While in house
 
-- **Extend stay** / **Shorten stay** (unused nights from tomorrow onward; shorten the latest extension invoice first) / **Move room**.
+- **Extend stay** / **Shorten stay** (unused nights from tomorrow onward; shorten the latest extension invoice first) / **Move room**. Extra nights get their own invoice; print the original anytime from **Stay invoices**.
 - Post **folio** charges from **Guests** (no discount credits — ask a manager). Charges and guest requests stay on the stay during **dispute hold**; a manager must start or release the hold, or check out, from Reservations.
 - **Approve late checkout** when policy allows.
+- **Stay invoices** on the reservation Payment box or guest card — View, Print, or WhatsApp each bill (including a paid original after an extension).
 - **Generate stay invoice & collect** from the guest card if they somehow have no invoice.
 
 ### Check out
@@ -142,7 +143,7 @@ Payment for the stay is taken **at check-in**. Checkout is departure + remaining
 3. If Outstanding is ₵0 → **Complete checkout**.
 4. If balance remains → collect remaining (required). Unpaid complete-checkout is blocked.
 5. **Early checkout** if leaving early.
-6. Confirm → room **Cleaning**; stay and extension invoices refreshed in place. Print, download, or **WhatsApp** the bill.
+6. Confirm → room **Cleaning**; stay and extension invoices refreshed in place. In collect/print, **Choose invoice to print** if the stay has more than one bill. Print, download, or **WhatsApp** that invoice only.
 
 **Walkout** — only if the guest already left without paying. Not a “pay later” path.
 
@@ -192,7 +193,7 @@ For people **already staying**:
 - **Guest folio** — post description + amount (₵). Cannot post while checkout in progress. You can still post during **dispute hold**. Cannot post discount credits.
 - Copy / regenerate / revoke portal link; WhatsApp share.
 - **Export PII** if asked (erase is manager/owner only).
-- **Extend stay** — pick a later check-out (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice is not rewritten.
+- **Extend stay** — pick a later check-out (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice is not rewritten and stays printable from **Stay invoices**.
 - **Shorten stay** — return unused nights from tomorrow onward (latest extension invoice first). Extra already collected stays as credit (refunds are owner-only).
 - Check out from guest page if easier. If the card shows **Dispute hold**, checkout is paused — ask a manager to release the hold, check out, or record a walkout on Reservations.
 
@@ -240,7 +241,7 @@ You cannot see staff badges or attendance.
 
 **Path:** `/receptionist/billing`
 
-- View stay invoices, record **full or partial payments**, print PDF, send via **WhatsApp**. Billing has **no revenue / collection KPI tiles** — use the invoice list.
+- View stay invoices, record **full or partial payments**, print PDF, send via **WhatsApp**. After an extension, print the original stay bill from **Stay invoices** on the reservation or guest card. Billing has **no revenue / collection KPI tiles** — use the invoice list.
 - At **check-in**, the collect dialog shows the hotel **minimum payment** (e.g. 50%) with quick actions **Pay balance** and **Pay minimum**. You cannot skip below the minimum — ask a manager to waive if needed.
 - **Payment history** on the collect dialog lists every amount recorded against the stay.
 - Issue / refresh a stay invoice from the reservation or Billing — record the amount collected (full or partial).

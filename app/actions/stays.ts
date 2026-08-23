@@ -520,7 +520,7 @@ export async function checkInStay(
     doorPin: portalPin,
   })
 
-  // Pay-before-enter: create the stay invoice at check-in (pending). Checkout refreshes stay and extension invoices in place.
+  // Pay-before-enter: create the stay invoice at check-in (pending). Checkout updates stay bills in place and puts extras on the latest.
   let invoiceId: string | null = null
   let invoicePreview: InvoiceExportRow | undefined
   let invoiceError: string | undefined
@@ -1259,6 +1259,8 @@ export async function checkOutStay(input: {
         payment_method: input.paymentMethod,
         payment_status: checkoutPayment.paymentStatus,
         amount_paid: checkoutPayment.amountPaid,
+        billing_period_start: guest.check_in,
+        billing_period_end: effectiveCheckOut,
         issued_at: now,
         due_at: dueAt,
         paid_at: checkoutPayment.paymentStatus === 'paid' ? now : null,
@@ -1632,11 +1634,12 @@ export async function extendStay(
       guestPhone,
       roomNumber,
     })
-    invoiceId = issued.invoiceId
-    invoicePreview = issued.invoicePreview
+    invoiceId = issued.collectInvoiceId
+    invoicePreview =
+      issued.collectInvoiceId === issued.invoiceId ? issued.invoicePreview : undefined
     balanceDue = issued.stayTotals.balance
   } catch (err) {
-    invoiceError = err instanceof Error ? err.message : 'Could not refresh stay invoice.'
+    invoiceError = err instanceof Error ? err.message : 'Could not issue the extension invoice.'
     void writeAuditLog({
       hotelId: profile.hotel_id,
       actorId: profile.id,
@@ -1644,7 +1647,7 @@ export async function extendStay(
       entityType: 'reservation',
       entityId: reservationId,
       action: 'invoice_failed',
-      summary: `Stay extension invoice refresh failed for ${reservation.guest_name}: ${invoiceError}`,
+      summary: `Stay extension invoice failed for ${reservation.guest_name}: ${invoiceError}`,
     })
   }
 
@@ -1840,7 +1843,7 @@ export async function reduceStay(
     balanceDue = issued.stayTotals.balance
     creditAmount = stayCreditAfterShorten(issued.stayTotals.total, issued.stayTotals.paid)
   } catch (err) {
-    invoiceError = err instanceof Error ? err.message : 'Could not refresh stay invoice.'
+    invoiceError = err instanceof Error ? err.message : 'Could not update stay bills after shortening.'
     void writeAuditLog({
       hotelId: profile.hotel_id,
       actorId: profile.id,
@@ -1848,7 +1851,7 @@ export async function reduceStay(
       entityType: 'reservation',
       entityId: reservationId,
       action: 'invoice_failed',
-      summary: `Stay shorten invoice refresh failed for ${reservation.guest_name}: ${invoiceError}`,
+      summary: `Stay shorten invoice update failed for ${reservation.guest_name}: ${invoiceError}`,
     })
   }
 
@@ -1899,7 +1902,7 @@ export async function reduceStay(
 export async function moveStayRoom(
   reservationId: string,
   newRoomId: string,
-): Promise<StayActionResult> {
+): Promise<StayActionResult<{ invoiceError?: string }>> {
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2020,15 +2023,26 @@ export async function moveStayRoom(
       ? reservation.payment_method
       : 'cash'
   ) as PaymentMethod
+  let invoiceError: string | undefined
   try {
     await createOrRefreshStayInvoice(admin, {
       reservation: { ...reservation, room_id: newRoomId },
       paymentMethod,
       markAsPaid: false,
       roomNumber: newRoom?.number ?? null,
+      repriceIssued: true,
     })
-  } catch {
-    // Room is already moved; desk can refresh invoices from Billing.
+  } catch (err) {
+    invoiceError = err instanceof Error ? err.message : 'Could not update stay bills after the room move.'
+    void writeAuditLog({
+      hotelId: profile.hotel_id,
+      actorId: profile.id,
+      actorName: profile.name,
+      entityType: 'reservation',
+      entityId: reservationId,
+      action: 'invoice_failed',
+      summary: `Room-move invoice refresh failed for ${reservation.guest_name}: ${invoiceError}`,
+    })
   }
 
   revalidateStayViews()
@@ -2056,7 +2070,7 @@ export async function moveStayRoom(
     summary: `${reservation.guest_name}: Room ${oldRoom?.number ?? '?'} → ${newRoom?.number ?? '?'}`,
   })
 
-  return { success: true }
+  return { success: true, data: invoiceError ? { invoiceError } : undefined }
 }
 
 export async function markNoShow(

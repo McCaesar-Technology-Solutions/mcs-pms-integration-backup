@@ -136,7 +136,7 @@ describe('outstanding balance', () => {
     expect(summary.invoiceOnlyCount).toBe(0)
   })
 
-  it('counts one stay when it has several monthly invoices', () => {
+  it('counts one stay when it has several stay invoices', () => {
     const summary = computeHotelOutstandingBalance(
       [baseReservation({ id: 'r1', status: 'checked_in', balanceDue: 7000 })],
       [

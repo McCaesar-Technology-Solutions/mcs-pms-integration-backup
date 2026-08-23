@@ -157,7 +157,7 @@ Open a confirmed booking → **Collect payment before check-in**. This creates o
 
 ### While in-house
 
-- **Extend stay** — updates nights and issues a **unique invoice for the extra nights** (the original stay invoice is not rewritten). Stay total on the reservation is informational.
+- **Extend stay** — updates nights and issues a **unique invoice for the extra nights**. The original stay invoice is not rewritten and stays printable from **Stay invoices**. Stay total on the reservation is informational.
 - **Shorten stay** — return unused nights from tomorrow onward, starting with the latest extension invoice. Extra already collected stays as credit until you refund.
 - **Move room** — reassign if free.
 - **Guest folio** — post extras from **Guests** (minibar, laundry). Shows as **Folio (unbilled)** on the reservation. You can also post a **Discount (credit)**.
@@ -176,7 +176,7 @@ Stay payment is taken **at check-in**. Checkout refreshes each stay/extension in
 5. **Early checkout** if leaving before booked date.
 6. Confirm → stay and extension invoices refreshed (no merged cumulative bill), room → **Cleaning**, clean task created, door access revoked (if enabled).
 
-Print, download PDF, or **WhatsApp** the invoice from the checkout dialog or Billing.
+Print, download PDF, or **WhatsApp** a specific invoice from the checkout dialog (**Choose invoice to print** when there is more than one), **Stay invoices** on the reservation or guest card, or Billing. The original stay bill stays available after an extension.
 
 **Walkout** — guest already left without paying. Keeps balance due and releases the room. Do not use if the guest is still at the desk.
 
@@ -204,8 +204,9 @@ Rules:
 - **Walk-in check-in** — for guests arriving now.
 - **Guest portal** — copy link, QR, WhatsApp, regenerate, revoke.
 - **Guest folio** (in-house) — post charges; discount credits allowed for you and managers.
+- **Stay invoices** — View, Print, or WhatsApp the original stay bill and each extension.
 - **Generate stay invoice & collect** if they are in house without an invoice.
-- **Extend stay** — pick a later check-out from the guest card (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice stays as issued.
+- **Extend stay** — pick a later check-out from the guest card (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice stays as issued and printable.
 - **Shorten stay** — return unused nights from tomorrow onward from the guest card (latest extension invoice first). Extra collected stays as credit.
 - **Check out** from the guest card (same two-step flow). **Dispute hold** stays stay in house — use Reservations to release the hold, begin checkout, or record a walkout.
 - **Export PII** — download guest personal data.

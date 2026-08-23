@@ -5,6 +5,7 @@ import { loadGuestRequestHousekeepingTasks } from '@/lib/housekeeping/guest-task
 import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
 import { roomImagePublicUrl } from '@/lib/rooms/image-storage'
+import { summarizeStayInvoices, stayInvoiceDisplayDates } from '@/lib/billing/stay-periods'
 import type { Guest } from '@/types'
 
 export interface GuestPortalPropertyInfo {
@@ -30,6 +31,9 @@ export interface GuestPortalInvoice {
   paymentStatus: string
   issuedAt: string | null
   paidAt: string | null
+  periodLabel?: string | null
+  periodStart?: string | null
+  periodEnd?: string | null
 }
 
 export interface GuestPortalRequest {
@@ -121,7 +125,9 @@ export async function loadGuestPortalContext(guest: Guest): Promise<GuestPortalC
       loadHotelPortalExtras(guest.hotel_id),
       admin
         .from('invoices')
-        .select('id, invoice_number, total_amount, payment_status, issued_at, paid_at')
+        .select(
+          'id, invoice_number, total_amount, payment_status, issued_at, paid_at, reservation_id, billing_period_start, billing_period_end, reservations(check_in, check_out)',
+        )
         .eq('guest_id', guest.id)
         .order('issued_at', { ascending: false })
         .limit(10),
@@ -156,14 +162,7 @@ export async function loadGuestPortalContext(guest: Guest): Promise<GuestPortalC
     },
     rules: rulesBundle?.rules ?? [],
     localGuide,
-    invoices: (invoicesRes.data ?? []).map((row) => ({
-      id: row.id,
-      invoiceNumber: row.invoice_number,
-      totalAmount: Number(row.total_amount),
-      paymentStatus: row.payment_status ?? 'pending',
-      issuedAt: row.issued_at,
-      paidAt: row.paid_at,
-    })),
+    invoices: mapGuestPortalStayInvoices(invoicesRes.data ?? []),
     requests: requestsRes.error
       ? []
       : (requestsRes.data ?? []).map((row) => ({
@@ -181,6 +180,93 @@ export async function loadGuestPortalContext(guest: Guest): Promise<GuestPortalC
     console.error('[guest-portal] loadGuestPortalContext failed:', err)
     return null
   }
+}
+
+export function mapGuestPortalStayInvoices(
+  rows: Array<{
+    id: string
+    invoice_number: string | null
+    total_amount: number | null
+    payment_status: string | null
+    issued_at: string | null
+    paid_at: string | null
+    reservation_id: string | null
+    billing_period_start?: string | null
+    billing_period_end?: string | null
+    reservations?: { check_in: string; check_out: string } | { check_in: string; check_out: string }[] | null
+  }>,
+): GuestPortalInvoice[] {
+  const reservationDates = new Map<string, { check_in: string; check_out: string }>()
+  const byReservation = new Map<string, typeof rows>()
+  const orphans: typeof rows = []
+
+  for (const row of rows) {
+    const nested = Array.isArray(row.reservations) ? row.reservations[0] : row.reservations
+    if (row.reservation_id && nested?.check_in && nested.check_out) {
+      reservationDates.set(row.reservation_id, {
+        check_in: nested.check_in,
+        check_out: nested.check_out,
+      })
+    }
+    if (!row.reservation_id) {
+      orphans.push(row)
+      continue
+    }
+    const list = byReservation.get(row.reservation_id) ?? []
+    list.push(row)
+    byReservation.set(row.reservation_id, list)
+  }
+
+  const labeled: GuestPortalInvoice[] = []
+  for (const [reservationId, invoiceRows] of byReservation) {
+    const stay = reservationDates.get(reservationId)
+    const summarized = summarizeStayInvoices(
+      invoiceRows.map((row) => ({
+        id: row.id,
+        invoice_number: row.invoice_number,
+        billing_period_start: row.billing_period_start ?? null,
+        billing_period_end: row.billing_period_end ?? null,
+        total_amount: row.total_amount,
+        amount_paid: 0,
+        payment_status: row.payment_status,
+      })),
+      stay?.check_in ?? invoiceRows[0]?.billing_period_start ?? '',
+      stay?.check_out ?? invoiceRows[invoiceRows.length - 1]?.billing_period_end ?? '',
+    )
+    const byId = new Map(summarized.items.map((item) => [item.id, item]))
+    for (const row of invoiceRows) {
+      const item = byId.get(row.id)
+      const dates = stayInvoiceDisplayDates(row, stay ?? null)
+      labeled.push({
+        id: row.id,
+        invoiceNumber: row.invoice_number,
+        totalAmount: Number(row.total_amount ?? 0),
+        paymentStatus: row.payment_status ?? 'pending',
+        issuedAt: row.issued_at,
+        paidAt: row.paid_at,
+        periodLabel: item?.label ?? null,
+        periodStart: dates.checkIn,
+        periodEnd: dates.checkOut,
+      })
+    }
+  }
+
+  for (const row of orphans) {
+    labeled.push({
+      id: row.id,
+      invoiceNumber: row.invoice_number,
+      totalAmount: Number(row.total_amount ?? 0),
+      paymentStatus: row.payment_status ?? 'pending',
+      issuedAt: row.issued_at,
+      paidAt: row.paid_at,
+    })
+  }
+
+  return labeled.sort((a, b) => {
+    const aStart = a.periodStart ?? a.issuedAt ?? ''
+    const bStart = b.periodStart ?? b.issuedAt ?? ''
+    return aStart.localeCompare(bStart)
+  })
 }
 
 export async function loadHotelGuestRequests(hotelId: string): Promise<GuestRequestPanelRow[]> {

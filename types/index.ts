@@ -145,6 +145,19 @@ export interface ReservationHold {
 /** UI booking status — aligned with stay lifecycle (legacy `pending` = provisional). */
 export type BookingStatus = ReservationStatus | 'pending'
 
+/** One stay or extension invoice on a reservation. */
+export interface StayInvoiceSummary {
+  id: string
+  invoiceNumber: string | null
+  periodStart: string | null
+  periodEnd: string | null
+  label: string
+  total: number
+  amountPaid: number
+  balanceDue: number
+  paymentStatus: string | null
+}
+
 export interface Reservation {
   id: string
   bookingRef: string
@@ -166,10 +179,12 @@ export interface Reservation {
   balanceDue: number
   paymentStatus: ReservationPaymentStatus
   depositAmount: number
-  /** Stay-linked invoice when one exists. */
+  /** Oldest unpaid stay invoice (collect). Print any row in stayInvoices. */
   invoiceId?: string | null
   /** Bill-to name on that invoice when it differs from the guest. */
   invoiceBillToName?: string | null
+  /** Original stay plus each unique extension invoice. */
+  stayInvoices?: StayInvoiceSummary[]
   discountType?: 'none' | 'percent' | 'fixed'
   discountValue?: number
   discountAmount?: number
@@ -543,6 +558,8 @@ export interface DbInvoice {
   issued_at: string | null
   due_at: string | null
   paid_at: string | null
+  billing_period_start?: string | null
+  billing_period_end?: string | null
 }
 
 export interface StaffInvite {

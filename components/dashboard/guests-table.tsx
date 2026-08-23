@@ -34,6 +34,7 @@ import {
 } from '@/app/actions/guest-privacy'
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
+import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
 import { GuestFolioPanel } from '@/components/dashboard/guest-folio-panel'
 import { GuestsBulkBar } from '@/components/dashboard/guests-bulk-bar'
 import { TablePagination } from '@/components/dashboard/table-pagination'
@@ -184,7 +185,19 @@ export function GuestsTable({
     guestName: string
     reservationId: string
     preview?: InvoiceExportRow
+    mode?: 'view' | 'collect'
   } | null>(null)
+
+  useEffect(() => {
+    if (!selectedGuest) return
+    const next = guests.find((guest) => guest.id === selectedGuest.id)
+    if (!next) return
+    setSelectedGuest((current) =>
+      current && current.id === next.id
+        ? { ...current, stayInvoices: next.stayInvoices, invoiceBillToName: next.invoiceBillToName }
+        : current,
+    )
+  }, [guests, selectedGuest?.id])
 
   useEffect(() => {
     setSearchQuery(initialSearch)
@@ -647,15 +660,30 @@ export function GuestsTable({
                 />
               )}
 
+              {selectedGuest.reservationId && (selectedGuest.stayInvoices?.length ?? 0) > 0 && (
+                <StayInvoicesList
+                  invoices={selectedGuest.stayInvoices ?? []}
+                  onView={(invoiceId, mode) => {
+                    setStayInvoice({
+                      id: invoiceId,
+                      guestName: selectedGuest.name,
+                      reservationId: selectedGuest.reservationId!,
+                      mode: readOnly ? 'view' : mode,
+                    })
+                  }}
+                />
+              )}
+
               {!readOnly && selectedGuest.isInHouse && selectedGuest.reservationId && (
                 <GuestStayInvoicePanel
                   guest={selectedGuest}
-                  onIssued={(invoiceId, preview) => {
+                  onIssued={(invoiceId, preview, mode) => {
                     setStayInvoice({
                       id: invoiceId,
                       guestName: selectedGuest.name,
                       reservationId: selectedGuest.reservationId!,
                       preview,
+                      mode,
                     })
                     router.refresh()
                   }}
@@ -775,9 +803,10 @@ export function GuestsTable({
           guestName={stayInvoice.guestName}
           initialInvoice={stayInvoice.preview}
           reservationId={stayInvoice.reservationId}
-          mode="collect"
-          requireMinimumBeforeClose={staffRole === 'receptionist'}
-          description={`${stayInvoice.guestName} — collect this month’s invoice.`}
+          mode={stayInvoice.mode ?? 'collect'}
+          requireMinimumBeforeClose={
+            (stayInvoice.mode ?? 'collect') === 'collect' && staffRole === 'receptionist'
+          }
           onClose={() => {
             setStayInvoice(null)
             router.refresh()
@@ -794,7 +823,11 @@ function GuestStayInvoicePanel({
   onIssued,
 }: {
   guest: GuestRow
-  onIssued: (invoiceId: string, preview?: InvoiceExportRow) => void
+  onIssued: (
+    invoiceId: string,
+    preview?: InvoiceExportRow,
+    mode?: 'view' | 'collect',
+  ) => void
 }) {
   const [open, setOpen] = useState(false)
   const [includeTax, setIncludeTax] = useState(false)
@@ -825,6 +858,10 @@ function GuestStayInvoicePanel({
     })
   }
 
+  if ((guest.stayInvoices?.length ?? 0) > 0 && !open) {
+    return null
+  }
+
   if (!open) {
     return (
       <button
@@ -842,10 +879,10 @@ function GuestStayInvoicePanel({
     <div className="space-y-3 rounded-xl surface-inset p-4">
       <p className="text-sm font-semibold">Generate stay invoice</p>
       <p className="text-xs text-muted-foreground">
-        Uses this guest&apos;s check-in ({formatDate(guest.checkIn)}) → check-out (
+        Creates the original stay invoice for check-in ({formatDate(guest.checkIn)}) → check-out (
         {formatDate(guest.checkOut)})
-        {guest.roomNumber ? ` · Room ${guest.roomNumber}` : ''}. Opens the collect dialog for full
-        or partial payment.
+        {guest.roomNumber ? ` · Room ${guest.roomNumber}` : ''}. Later extensions get their own
+        bills. Opens collect for full or partial payment.
       </p>
       <label className="flex items-center gap-2 text-sm">
         <input
@@ -1139,9 +1176,9 @@ function GuestExtendStayPanel({
     <div className="space-y-3 rounded-xl surface-inset p-4">
       <p className="text-sm font-semibold">Extend stay</p>
       <p className="text-xs text-muted-foreground">
-        Current check-out {currentOut}. New date must be later. Room total, stay invoice, and portal
-        access update automatically. Overstay and checkout-in-progress stays return to in house when
-        the new date is after today.
+        Current check-out {currentOut}. Extra nights get their own invoice — the original stay bill
+        is not rewritten and stays printable. Room total and portal access update. Overstay and
+        checkout-in-progress stays return to in house when the new date is after today.
       </p>
       <FormField label="New check-out date">
         <input
@@ -1242,7 +1279,8 @@ function GuestReduceStayPanel({
       <p className="text-sm font-semibold">Shorten stay</p>
       <p className="text-xs text-muted-foreground">
         Current check-out {currentOut}. New date must be tomorrow or later, and before the current
-        check-out. Unused nights come off the stay invoice; extra already collected stays as credit.
+        check-out. Unused nights come off the latest extension first; extra already collected stays
+        as credit.
       </p>
       <FormField label="New check-out date">
         <input
@@ -1345,9 +1383,9 @@ function GuestCheckoutPanel({
     <div className="space-y-3 rounded-xl surface-inset p-4">
       <p className="text-sm font-semibold">Complete checkout</p>
       <p className="text-xs text-muted-foreground">
-        Stay payment is taken at check-in. Checkout refreshes stay and extension invoices in
-        place (extras on the latest), then releases the room. Collect remaining balance if
-        outstanding — use Walkout on Reservations if they left unpaid.
+        Stay payment is taken at check-in. Checkout leaves earlier invoices as issued, puts
+        extras on the latest, then releases the room. Collect remaining balance if outstanding —
+        use Walkout on Reservations if they left unpaid.
       </p>
       <label className="flex items-center gap-2 text-sm">
         <input

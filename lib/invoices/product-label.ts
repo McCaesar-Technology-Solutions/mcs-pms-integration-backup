@@ -1,8 +1,9 @@
-/** Product column text for stay invoices: `Deluxe · Room 12 (3 nights)`. */
+/** Product column text for stay invoices: `Stay · Deluxe · Room 12 (3 nights)`. */
 export function invoiceProductLabel(input: {
   roomNumber?: string | null
   nights?: number | null
   roomCategoryName?: string | null
+  periodLabel?: string | null
 }): string {
   const nights = input.nights ?? 1
   const room = input.roomNumber ? `Room ${input.roomNumber}` : 'Accommodation'
@@ -16,5 +17,7 @@ export function invoiceProductLabel(input: {
     stay = `${room} (${nights} night${nights === 1 ? '' : 's'})`
   }
   const category = input.roomCategoryName?.trim()
-  return category ? `${category} · ${stay}` : stay
+  const product = category ? `${category} · ${stay}` : stay
+  const period = input.periodLabel?.trim()
+  return period ? `${period} · ${product}` : product
 }

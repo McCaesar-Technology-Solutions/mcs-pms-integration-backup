@@ -95,6 +95,22 @@ function money(value: number | null | undefined) {
   return formatGhs(value)
 }
 
+function stayPeriodCaption(inv: InvoiceWithRoom): string | null {
+  const dates =
+    inv.checkIn && inv.checkOut
+      ? `${new Date(inv.checkIn + 'T12:00:00').toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+        })} – ${new Date(inv.checkOut + 'T12:00:00').toLocaleDateString('en-GB', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}`
+      : null
+  if (inv.periodLabel && dates) return `${inv.periodLabel} · ${dates}`
+  return inv.periodLabel ?? dates
+}
+
 function toExportRow(inv: InvoiceWithRoom): InvoiceExportRow {
   return {
     invoiceNumber: formatInvoiceNumber(inv),
@@ -214,7 +230,8 @@ export function BillingOverview({
       const matchesText =
         inv.id.toLowerCase().includes(q) ||
         inv.guestName.toLowerCase().includes(q) ||
-        String(inv.roomNumber).toLowerCase().includes(q)
+        String(inv.roomNumber).toLowerCase().includes(q) ||
+        (inv.invoice?.periodLabel ?? '').toLowerCase().includes(q)
       return matchesStatus && matchesText
     })
   }, [rows, statusFilter, textFilter])
@@ -533,7 +550,12 @@ export function BillingOverview({
                 <div className="min-w-0">
                   <p className="font-semibold text-foreground">{invoice.id}</p>
                   <p className="mt-0.5 text-sm text-foreground">{invoice.guestName}</p>
-                  <p className="text-xs text-muted-foreground">Room {invoice.roomNumber}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Room {invoice.roomNumber}
+                    {invoice.invoice && stayPeriodCaption(invoice.invoice)
+                      ? ` · ${stayPeriodCaption(invoice.invoice)}`
+                      : ''}
+                  </p>
                 </div>
                 <span className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-semibold ${getStatusColor(invoice.status)}`}>
                   {invoice.status.charAt(0).toUpperCase() + invoice.status.slice(1)}
@@ -592,7 +614,12 @@ export function BillingOverview({
                   </td>
                   <td className="py-4 px-6">
                     <p className="text-foreground">{invoice.guestName}</p>
-                    <p className="text-xs text-muted-foreground">Room {invoice.roomNumber}</p>
+                    <p className="text-xs text-muted-foreground">
+                    Room {invoice.roomNumber}
+                    {invoice.invoice && stayPeriodCaption(invoice.invoice)
+                      ? ` · ${stayPeriodCaption(invoice.invoice)}`
+                      : ''}
+                  </p>
                   </td>
                   <td className="py-4 px-6">
                     <p className="text-foreground">{new Date(invoice.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</p>
@@ -657,6 +684,7 @@ export function BillingOverview({
               <p className="modal-panel-subtle text-sm">
                 {detail.bill_to_name?.trim() || detail.guest_name}
                 {detail.roomNumber ? ` · Room ${detail.roomNumber}` : ''}
+                {stayPeriodCaption(detail) ? ` · ${stayPeriodCaption(detail)}` : ''}
               </p>
               {detail.bill_to_name?.trim() &&
                 detail.bill_to_name.trim().toLowerCase() !== detail.guest_name.trim().toLowerCase() && (

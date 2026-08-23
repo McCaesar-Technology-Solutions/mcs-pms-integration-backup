@@ -38,6 +38,7 @@ import {
   coverStayInvoicePeriods,
   lifoShortenStayInvoices,
   remainingFixedDiscount,
+  shouldFreezeIssuedStayInvoice,
   waterfallAllocate,
 } from '@/lib/billing/stay-periods'
 import type { InvoiceExportRow } from '@/lib/export/types'
@@ -202,10 +203,14 @@ type ExistingStayInvoice = {
   billing_period_start: string | null
   billing_period_end: string | null
   discount_amount: number | null
+  subtotal: number | null
+  total_amount: number | null
 }
 
 export type StayInvoiceIssueResult = {
   invoiceId: string
+  /** Oldest unpaid stay invoice — open collect on this id. */
+  collectInvoiceId: string
   invoiceNumber: string
   taxes: InvoiceTaxes
   folioSubtotal: number
@@ -238,6 +243,8 @@ export async function createOrRefreshStayInvoice(
     preserveOverpayment?: boolean
     includeFolio?: boolean
     preferLatest?: boolean
+    /** Recalculate issued invoices (move room). Default keeps original stay totals frozen. */
+    repriceIssued?: boolean
   },
 ): Promise<StayInvoiceIssueResult> {
   const effectiveCheckOut = input.effectiveCheckOut ?? input.reservation.check_out
@@ -250,7 +257,7 @@ export async function createOrRefreshStayInvoice(
   const { data: existingRows } = await admin
     .from('invoices')
     .select(
-      'id, invoice_number, amount_paid, payment_status, paid_at, guest_tax_id, tax_snapshot, nhil_amount, getfund_amount, covid_levy_amount, vat_amount, elevy_amount, tourism_levy_amount, bill_to_name, room_category_name, billing_period_start, billing_period_end, discount_amount',
+      'id, invoice_number, amount_paid, payment_status, paid_at, guest_tax_id, tax_snapshot, nhil_amount, getfund_amount, covid_levy_amount, vat_amount, elevy_amount, tourism_levy_amount, bill_to_name, room_category_name, billing_period_start, billing_period_end, discount_amount, subtotal, total_amount',
     )
     .eq('reservation_id', reservation.id)
     .eq('hotel_id', reservation.hotel_id)
@@ -482,24 +489,52 @@ export async function createOrRefreshStayInvoice(
     if (row.existing) {
       const priorPaid = paidByPeriod[i] ?? Number(row.existing.amount_paid ?? 0)
       const balance = paidNow ? invoiceBalanceDue(row.taxes.total, priorPaid) : 0
+      const freezeIssued = shouldFreezeIssuedStayInvoice({
+        repriceIssued: input.repriceIssued,
+        paidNow,
+        attachingFolio: row.folioCharges.length > 0,
+        existingStart: row.existing.billing_period_start,
+        existingEnd: row.existing.billing_period_end,
+        periodStart: row.period.start,
+        periodEnd: row.period.end,
+      })
+      const frozenTaxes: InvoiceTaxes = {
+        subtotal: Number(row.existing.subtotal ?? row.taxes.subtotal),
+        nhil: Number(row.existing.nhil_amount ?? 0),
+        getfund: Number(row.existing.getfund_amount ?? 0),
+        covid: Number(row.existing.covid_levy_amount ?? 0),
+        vat: Number(row.existing.vat_amount ?? 0),
+        elevy: Number(row.existing.elevy_amount ?? 0),
+        tourism: Number(row.existing.tourism_levy_amount ?? 0),
+        total: Number(row.existing.total_amount ?? row.taxes.total),
+      }
 
       await admin
         .from('invoices')
-        .update({
-          subtotal: row.taxes.subtotal,
-          ...discountFields,
-          ...taxPersist,
-          ...partyPersist,
-          guest_tax_id: guestTaxId,
-          total_amount: row.taxes.total,
-          payment_method: input.paymentMethod,
-          payment_status: paymentStatus,
-          amount_paid: amountPaid,
-          billing_period_start: row.period.start,
-          billing_period_end: row.period.end,
-          due_at: paidNow ? now : undefined,
-          paid_at: paymentStatus === 'paid' ? (row.existing.paid_at ?? now) : null,
-        })
+        .update(
+          freezeIssued
+            ? {
+                payment_method: input.paymentMethod,
+                payment_status: paymentStatus,
+                amount_paid: amountPaid,
+                paid_at: paymentStatus === 'paid' ? (row.existing.paid_at ?? now) : null,
+              }
+            : {
+                subtotal: row.taxes.subtotal,
+                ...discountFields,
+                ...taxPersist,
+                ...partyPersist,
+                guest_tax_id: guestTaxId,
+                total_amount: row.taxes.total,
+                payment_method: input.paymentMethod,
+                payment_status: paymentStatus,
+                amount_paid: amountPaid,
+                billing_period_start: row.period.start,
+                billing_period_end: row.period.end,
+                due_at: paidNow ? now : undefined,
+                paid_at: paymentStatus === 'paid' ? (row.existing.paid_at ?? now) : null,
+              },
+        )
         .eq('id', row.existing.id)
         .eq('hotel_id', reservation.hotel_id)
 
@@ -534,11 +569,13 @@ export async function createOrRefreshStayInvoice(
       issued.push({
         id: row.existing.id,
         invoiceNumber: row.existing.invoice_number ?? row.existing.id,
-        taxes: row.taxes,
+        taxes: freezeIssued ? frozenTaxes : row.taxes,
         amountPaid,
         paymentStatus,
         created: false,
-        discountAmount: row.discountAmount,
+        discountAmount: freezeIssued
+          ? Number(row.existing.discount_amount ?? 0)
+          : row.discountAmount,
         period: row.period,
       })
       continue
@@ -620,6 +657,7 @@ export async function createOrRefreshStayInvoice(
 
   return {
     invoiceId: focus.id,
+    collectInvoiceId: open.id,
     invoiceNumber: focus.invoiceNumber,
     taxes: focus.taxes,
     folioSubtotal: stayFolioSubtotal,
@@ -666,7 +704,7 @@ export async function createOrRefreshStayInvoice(
 }
 
 const STAY_INVOICE_SELECT =
-  'id, invoice_number, amount_paid, payment_status, paid_at, guest_tax_id, tax_snapshot, nhil_amount, getfund_amount, covid_levy_amount, vat_amount, elevy_amount, tourism_levy_amount, bill_to_name, room_category_name, billing_period_start, billing_period_end, discount_amount'
+  'id, invoice_number, amount_paid, payment_status, paid_at, guest_tax_id, tax_snapshot, nhil_amount, getfund_amount, covid_levy_amount, vat_amount, elevy_amount, tourism_levy_amount, bill_to_name, room_category_name, billing_period_start, billing_period_end, discount_amount, subtotal, total_amount'
 
 /** Freeze the original stay invoice to the pre-extension check-out, then issue a unique invoice for the extra nights. */
 export async function issueStayExtensionInvoice(
@@ -699,7 +737,7 @@ export async function issueStayExtensionInvoice(
     reservation: { ...input.reservation, check_out: newCheckOut },
     markAsPaid: false,
     effectiveCheckOut: newCheckOut,
-    preferLatest: true,
+    preferLatest: false,
   })
 }
 

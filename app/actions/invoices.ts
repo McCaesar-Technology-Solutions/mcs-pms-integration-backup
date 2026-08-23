@@ -31,7 +31,12 @@ import {
 } from '@/lib/billing/invoice-payments'
 import { applyInvoicePaymentRecord } from '@/lib/billing/apply-payment'
 import { createOrRefreshStayInvoice } from '@/lib/billing/build-stay-invoice'
-import { billingPeriodLabel, coverStayInvoicePeriods } from '@/lib/billing/stay-periods'
+import {
+  billingPeriodLabel,
+  coverStayInvoicePeriods,
+  summarizeStayInvoices,
+  visibleStayInvoices,
+} from '@/lib/billing/stay-periods'
 import { resolveBillToName } from '@/lib/billing/bill-to'
 import { computeDiscountAmount, normalizeDiscountType } from '@/lib/billing/discount'
 import { syncReservationPaymentFromInvoice } from '@/lib/billing/reservation-payment'
@@ -51,7 +56,7 @@ import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { stayNights } from '@/lib/stays/helpers'
 import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
 import type { ExportHotelInfo, InvoiceExportRow } from '@/lib/export/types'
-import type { PaymentMethod, PaymentStatus } from '@/types'
+import type { PaymentMethod, PaymentStatus, StayInvoiceSummary } from '@/types'
 
 export type InvoiceActionResult = { success: true } | { success: false; error: string }
 
@@ -94,6 +99,8 @@ export type StayCollectContextResult =
         stayPaid: number
         stayBalance: number
         periodLabel: string | null
+        stayInvoices: StayInvoiceSummary[]
+        collectInvoiceId: string | null
       }
     }
   | { success: false; error: string }
@@ -822,7 +829,9 @@ export async function getStayCollectContext(
 
   const { data: invoices } = await admin
     .from('invoices')
-    .select('total_amount, amount_paid, billing_period_start, billing_period_end')
+    .select(
+      'id, invoice_number, total_amount, amount_paid, payment_status, billing_period_start, billing_period_end',
+    )
     .eq('reservation_id', reservationId)
     .eq('hotel_id', profile.hotel_id)
     .order('billing_period_start', { ascending: true })
@@ -831,6 +840,11 @@ export async function getStayCollectContext(
   const stayPaid = (invoices ?? []).reduce((sum, row) => sum + Number(row.amount_paid ?? 0), 0)
   const invoiceTotal = stayTotal > 0 ? stayTotal : Number(reservation.total_amount ?? 0)
   const amountPaid = stayTotal > 0 ? stayPaid : Number(reservation.amount_paid ?? 0)
+  const summarizedStay = summarizeStayInvoices(
+    invoices ?? [],
+    reservation.check_in,
+    reservation.check_out,
+  )
   const periods = coverStayInvoicePeriods(
     invoices ?? [],
     reservation.check_in,
@@ -838,19 +852,13 @@ export async function getStayCollectContext(
   )
   const activePeriods = periods.filter((period) => period.nights > 0)
   const periodCount = activePeriods.length
-  const open = (invoices ?? []).find(
-    (row) => Number(row.total_amount ?? 0) - Number(row.amount_paid ?? 0) > 0.009,
-  )
-  const focusIndex = Math.max(
-    0,
-    invoices?.indexOf(open ?? invoices![invoices!.length - 1]!) ?? 0,
-  )
-  const focusPeriod = periods[focusIndex] ?? activePeriods[activePeriods.length - 1]
-  const periodLabel = periodCount > 1 && focusPeriod ? billingPeriodLabel({
-    ...focusPeriod,
-    index: Math.max(1, activePeriods.findIndex((p) => p.start === focusPeriod.start) + 1),
-    count: periodCount,
-  }) : null
+  const collectItem = summarizedStay.items.find((item) => item.id === summarizedStay.collectInvoiceId)
+  const periodLabel =
+    periodCount > 1 && collectItem ? collectItem.label : periodCount > 1 ? billingPeriodLabel({
+      ...(activePeriods[0] ?? periods[0]!),
+      index: 1,
+      count: periodCount,
+    }) : null
   const policy = await getHotelCheckInPaymentPolicy(profile.hotel_id)
   const nights = stayNights(reservation.check_in, reservation.check_out)
   const nightlyRate = reservationNightlyRate(reservation)
@@ -894,6 +902,8 @@ export async function getStayCollectContext(
       stayPaid: amountPaid,
       stayBalance: invoiceBalanceDue(invoiceTotal, amountPaid),
       periodLabel,
+      stayInvoices: visibleStayInvoices(summarizedStay.items),
+      collectInvoiceId: summarizedStay.collectInvoiceId,
     },
   }
 }
@@ -991,7 +1001,7 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : 'Could not refresh stay invoice.',
+      error: err instanceof Error ? err.message : 'Could not update stay bills.',
     }
   }
 
@@ -1144,7 +1154,7 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     entityType: 'invoice',
     entityId: issued.invoiceId,
     action: 'updated',
-    summary: `Collected ₵${amountApplied.toFixed(2)} on stay invoice ${issued.invoiceNumber} at check-in`,
+    summary: `Collected ₵${amountApplied.toFixed(2)} across stay invoices (${issued.invoiceNumber}) at check-in`,
   })
 
   revalidateBilling()

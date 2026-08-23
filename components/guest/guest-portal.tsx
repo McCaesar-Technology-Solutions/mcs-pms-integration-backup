@@ -788,9 +788,20 @@ export function GuestPortal({
                     >
                       <div>
                         <p className="text-sm font-medium">
+                          {inv.periodLabel ? `${inv.periodLabel} · ` : ''}
                           {inv.invoiceNumber ?? 'Invoice'}
                         </p>
                         <p className="text-xs guest-text-subtle">
+                          {inv.periodStart && inv.periodEnd
+                            ? `${new Date(`${inv.periodStart}T12:00:00`).toLocaleDateString('en-GB', {
+                                day: 'numeric',
+                                month: 'short',
+                              })} – ${new Date(`${inv.periodEnd}T12:00:00`).toLocaleDateString('en-GB', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })} · `
+                            : ''}
                           {money(inv.totalAmount)} · {inv.paymentStatus}
                         </p>
                       </div>

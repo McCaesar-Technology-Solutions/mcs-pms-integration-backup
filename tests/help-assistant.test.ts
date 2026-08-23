@@ -22,6 +22,18 @@ describe('help assistant', () => {
     expect(ranked[0]?.id).toBe('walkout')
   })
 
+  it('surfaces extension invoices for desk roles', () => {
+    expect(
+      rankHelpTopics(getHelpPack('receptionist').topics, '/', 'unique invoice')[0]?.id,
+    ).toBe('extension-invoices')
+    expect(rankHelpTopics(getHelpPack('manager').topics, '/', 'unique invoice')[0]?.id).toBe(
+      'extension-invoices',
+    )
+    expect(rankHelpTopics(getHelpPack('owner').topics, '/', 'unique invoice')[0]?.id).toBe(
+      'extension-invoices',
+    )
+  })
+
   it('surfaces dispute hold for desk roles', () => {
     expect(rankHelpTopics(getHelpPack('receptionist').topics, '/', 'dispute')[0]?.id).toBe(
       'dispute-hold',

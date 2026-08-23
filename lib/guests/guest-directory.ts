@@ -1,4 +1,4 @@
-import type { ReservationChannel } from '@/types'
+import type { ReservationChannel, StayInvoiceSummary } from '@/types'
 import type { GuestIdDocumentType } from '@/lib/guests/id-document'
 import {
   isInHouseReservationStatus,
@@ -111,6 +111,8 @@ export interface GuestRow {
   reservationId: string | null
   /** Bill-to name on the stay invoice when it differs from the guest. */
   invoiceBillToName: string | null
+  /** Original stay plus each unique extension invoice for the current reservation. */
+  stayInvoices?: StayInvoiceSummary[]
   isInHouse: boolean
   canCheckOut: boolean
   doNotDisturb: boolean

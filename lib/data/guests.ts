@@ -1,6 +1,7 @@
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
 import { revealStoredPortalPin } from '@/lib/guest/portal-pin-crypto'
+import { summarizeStayInvoices, visibleStayInvoices } from '@/lib/billing/stay-periods'
 import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
   buildGuestDirectoryFields,
@@ -103,6 +104,7 @@ async function mapGuestRows(
         portalPin: await revealStoredPortalPin(guest.portal_pin),
     reservationId: derived.reservationId,
     invoiceBillToName: null as string | null,
+    stayInvoices: [] as GuestRow['stayInvoices'],
     isInHouse: derived.isInHouse,
         canCheckOut: derived.canCheckOut,
         doNotDisturb: Boolean(guest.do_not_disturb),
@@ -125,23 +127,41 @@ async function attachInvoiceBillTo(
 
   const { data } = await supabase
     .from('invoices')
-    .select('reservation_id, bill_to_name')
+    .select(
+      'reservation_id, bill_to_name, id, invoice_number, total_amount, amount_paid, payment_status, billing_period_start, billing_period_end',
+    )
     .eq('hotel_id', hotelId)
     .in('reservation_id', reservationIds)
 
-  const byReservation = new Map<string, string | null>()
+  const invoicesByReservation = new Map<string, NonNullable<typeof data>>()
   for (const inv of data ?? []) {
-    if (inv.reservation_id) {
-      byReservation.set(inv.reservation_id, inv.bill_to_name?.trim() || null)
-    }
+    if (!inv.reservation_id) continue
+    const list = invoicesByReservation.get(inv.reservation_id) ?? []
+    list.push(inv)
+    invoicesByReservation.set(inv.reservation_id, list)
   }
 
-  return rows.map((row) => ({
-    ...row,
-    invoiceBillToName: row.reservationId
-      ? (byReservation.get(row.reservationId) ?? null)
-      : null,
-  }))
+  const guestByReservation = new Map(
+    rows.filter((row) => row.reservationId).map((row) => [row.reservationId!, row]),
+  )
+
+  return rows.map((row) => {
+    if (!row.reservationId) return row
+    const invoiceRows = invoicesByReservation.get(row.reservationId) ?? []
+    const guest = guestByReservation.get(row.reservationId)
+    const summarized = summarizeStayInvoices(
+      invoiceRows,
+      guest?.checkIn ?? invoiceRows[0]?.billing_period_start ?? '',
+      guest?.checkOut ?? invoiceRows[invoiceRows.length - 1]?.billing_period_end ?? '',
+    )
+    const collect =
+      invoiceRows.find((inv) => inv.id === summarized.collectInvoiceId) ?? invoiceRows[0]
+    return {
+      ...row,
+      invoiceBillToName: collect?.bill_to_name?.trim() || null,
+      stayInvoices: visibleStayInvoices(summarized.items),
+    }
+  })
 }
 
 async function loadReservationsForGuests(

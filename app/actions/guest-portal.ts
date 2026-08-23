@@ -17,6 +17,7 @@ import { hasAcceptedPropertyRules } from '@/lib/guest-rules-cookie'
 import { getHotelGuestRules } from '@/lib/data/guest-rules'
 import { guestRoomEntrySchema, submitComplaintSchema } from '@/lib/validations'
 import { stayNights, tokenExpiryISO } from '@/lib/stays/helpers'
+import { stayInvoiceDisplayDates } from '@/lib/billing/stay-periods'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
 import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
@@ -658,8 +659,12 @@ export async function getGuestInvoiceReceiptExport(
     rooms?: { number: string; room_categories?: { name: string } | null } | null
   } | null
 
-  const checkIn = reservation?.check_in ?? auth.guest.check_in
-  const checkOut = reservation?.check_out ?? auth.guest.check_out
+  const dates = stayInvoiceDisplayDates(row, {
+    check_in: reservation?.check_in ?? auth.guest.check_in,
+    check_out: reservation?.check_out ?? auth.guest.check_out,
+  })
+  const checkIn = dates.checkIn
+  const checkOut = dates.checkOut
 
   return {
     success: true,

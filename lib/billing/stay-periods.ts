@@ -1,4 +1,5 @@
 import { stayNights } from '@/lib/stays/helpers'
+import { invoiceBalanceDue } from '@/lib/billing/invoice-payments'
 import { roundMoney } from '@/lib/pricing/stay-totals'
 
 export type StayBillingPeriod = {
@@ -186,4 +187,94 @@ export function billingPeriodLabel(period: StayBillingPeriod): string {
   const extensionCount = period.count - 1
   const extensionIndex = period.index - 1
   return `Extension ${extensionIndex} of ${extensionCount}`
+}
+
+/** Issued stay invoices keep number, dates, and room total unless shortened, repriced, or folio is attached. */
+export function shouldFreezeIssuedStayInvoice(input: {
+  repriceIssued?: boolean
+  paidNow?: boolean
+  attachingFolio?: boolean
+  existingStart: string | null
+  existingEnd: string | null
+  periodStart: string
+  periodEnd: string
+}): boolean {
+  if (input.repriceIssued || input.paidNow || input.attachingFolio) return false
+  if (!input.existingStart || !input.existingEnd) return false
+  return input.existingStart === input.periodStart && input.existingEnd === input.periodEnd
+}
+
+export type StayInvoiceListItem = {
+  id: string
+  invoiceNumber: string | null
+  periodStart: string | null
+  periodEnd: string | null
+  label: string
+  total: number
+  amountPaid: number
+  balanceDue: number
+  paymentStatus: string | null
+}
+
+export type StayInvoiceListRow = {
+  id: string
+  invoice_number: string | null
+  billing_period_start: string | null
+  billing_period_end: string | null
+  total_amount: number | null
+  amount_paid: number | null
+  payment_status: string | null
+  bill_to_name?: string | null
+}
+
+/** Dates printed on a stay invoice: the period, not the current reservation check-out. */
+export function stayInvoiceDisplayDates(
+  row: { billing_period_start?: string | null; billing_period_end?: string | null },
+  reservation?: { check_in?: string | null; check_out?: string | null } | null,
+): { checkIn: string | null; checkOut: string | null } {
+  return {
+    checkIn: row.billing_period_start ?? reservation?.check_in ?? null,
+    checkOut: row.billing_period_end ?? reservation?.check_out ?? null,
+  }
+}
+
+export function summarizeStayInvoices(
+  rows: StayInvoiceListRow[],
+  checkIn: string,
+  checkOut: string,
+): { items: StayInvoiceListItem[]; collectInvoiceId: string | null } {
+  const ordered = [...rows].sort((a, b) => {
+    const aStart = a.billing_period_start ?? checkIn
+    const bStart = b.billing_period_start ?? checkIn
+    return aStart.localeCompare(bStart)
+  })
+  const periods = coverStayInvoicePeriods(ordered, checkIn, checkOut)
+  const items: StayInvoiceListItem[] = ordered.map((row) => {
+    const start = row.billing_period_start ?? checkIn
+    const period = periods.find((p) => p.start === start) ?? periods[0]
+    const total = Number(row.total_amount ?? 0)
+    const amountPaid = Number(row.amount_paid ?? 0)
+    return {
+      id: row.id,
+      invoiceNumber: row.invoice_number,
+      periodStart: row.billing_period_start ?? period?.start ?? checkIn,
+      periodEnd: row.billing_period_end ?? period?.end ?? checkOut,
+      label: period ? billingPeriodLabel(period) : 'Stay',
+      total,
+      amountPaid,
+      balanceDue: invoiceBalanceDue(total, amountPaid),
+      paymentStatus: row.payment_status,
+    }
+  })
+  const collect =
+    items.find((item) => item.balanceDue > 0.009 && (item.periodStart ?? '') < (item.periodEnd ?? '')) ??
+    items.find((item) => item.balanceDue > 0.009) ??
+    items[0] ??
+    null
+  return { items, collectInvoiceId: collect?.id ?? null }
+}
+
+/** Desk/print list: keep numbered rows, including shortened ₵0 extensions. */
+export function visibleStayInvoices(items: StayInvoiceListItem[]): StayInvoiceListItem[] {
+  return items
 }

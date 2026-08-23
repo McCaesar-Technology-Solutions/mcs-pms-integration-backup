@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { ChevronRight, LogIn, LogOut, Plus, Receipt, Search, X, XCircle, CalendarPlus, CalendarMinus, ArrowRightLeft, UserX, Pencil, Unlock } from 'lucide-react'
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
+import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
 import {
   bookAndCheckIn,
@@ -1164,7 +1165,8 @@ function ReservationDrawer({
   }
 
   const balance = reservation.balanceDue
-  const hasStayInvoice = Boolean(reservation.invoiceId)
+  const stayInvoiceRows = reservation.stayInvoices ?? []
+  const hasStayInvoice = stayInvoiceRows.length > 0 || Boolean(reservation.invoiceId)
   const hasCollectedDeposit = reservation.paidAmount > 0.009
   const canRefundDeposit = staffRole === 'owner'
   const canDiscount = canApplyGuestDiscount(staffRole)
@@ -1367,7 +1369,9 @@ function ReservationDrawer({
               )}
               {hasStayInvoice && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Stay invoice total</span>
+                  <span className="text-muted-foreground">
+                    {stayInvoiceRows.length > 1 ? 'Stay total (informational)' : 'Stay invoice total'}
+                  </span>
                   <span className="font-bold text-foreground">₵{reservation.estimatedTotal}</span>
                 </div>
               )}
@@ -1440,6 +1444,19 @@ function ReservationDrawer({
                   billToName={billToName}
                   onBillToNameChange={setBillToName}
                 />
+                {stayInvoiceRows.length > 0 && onCheckoutInvoice && (
+                  <StayInvoicesList
+                    invoices={stayInvoiceRows}
+                    onView={(invoiceId, invoiceMode) =>
+                      onCheckoutInvoice(invoiceId, reservation.guestName, undefined, {
+                        reservationId: reservation.id,
+                        mode: invoiceMode,
+                        requireMinimumBeforeClose:
+                          invoiceMode === 'collect' && staffRole === 'receptionist',
+                      })
+                    }
+                  />
+                )}
                 <button
                   type="button"
                   disabled={pending || (!billToSameAsGuest && billToName.trim().length < 2)}
@@ -2292,7 +2309,9 @@ function ReservationDrawer({
                 <div className="space-y-3 rounded-xl surface-inset p-4">
                   <p className="text-sm font-semibold">Extend stay</p>
                   <p className="text-xs text-muted-foreground">
-                    Adds nights, updates the room total and stay invoice, and restores in-house status when the new check-out is after today.
+                    Adds nights and issues a unique invoice for the extra nights. The original stay
+                    invoice stays as issued and stays printable. Room total and portal access update.
+                    Restores in-house when the new check-out is after today.
                     {reservation.status === 'checkout_in_progress'
                       ? ' Checkout is cancelled and the folio unlocks.'
                       : ''}
@@ -2331,8 +2350,9 @@ function ReservationDrawer({
                 <div className="space-y-3 rounded-xl surface-inset p-4">
                   <p className="text-sm font-semibold">Shorten stay</p>
                   <p className="text-xs text-muted-foreground">
-                    Returns unused nights from tomorrow onward. Nights already started stay billed.
-                    Extra already collected stays as credit — refunds are owner-only.
+                    Returns unused nights from tomorrow onward, latest extension invoice first.
+                    Nights already started stay billed. Extra already collected stays as credit —
+                    refunds are owner-only.
                     {reservation.status === 'checkout_in_progress'
                       ? ' Checkout is cancelled and the folio unlocks.'
                       : ''}
@@ -2387,7 +2407,26 @@ function ReservationDrawer({
                     <button
                       type="button"
                       disabled={pending || newRoomId === reservation.roomId}
-                      onClick={() => run(() => moveStayRoom(reservation.id, newRoomId))}
+                      onClick={() => {
+                        setError(null)
+                        startTransition(async () => {
+                          const result = await moveStayRoom(reservation.id, newRoomId)
+                          if (!result.success) {
+                            setError(result.error)
+                            toast.error(result.error)
+                            return
+                          }
+                          if (result.data?.invoiceError) {
+                            toast.error(
+                              `Guest moved, but stay bills were not updated: ${result.data.invoiceError}`,
+                            )
+                          } else {
+                            toast.success('Guest moved')
+                          }
+                          setMoving(false)
+                          onMutated()
+                        })
+                      }}
                       className="flex-[2] rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground"
                     >
                       {pending ? 'Moving…' : 'Move guest'}

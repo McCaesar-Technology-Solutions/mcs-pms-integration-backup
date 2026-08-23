@@ -9,6 +9,7 @@ import {
 import type { RoomOption } from '@/lib/data/dashboard'
 import { pageToOffset, totalPagesForCount } from '@/lib/data/pagination'
 import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import { summarizeStayInvoices, visibleStayInvoices } from '@/lib/billing/stay-periods'
 import { folioSubtotalForStay, loadFolioSubtotalMap } from '@/lib/folio/batch-totals'
 import { reservationBalanceDue } from '@/lib/billing/reservation-payment'
 import { normalizeDiscountType } from '@/lib/billing/discount'
@@ -89,6 +90,7 @@ function mapReservation(
     billToName: string | null
     totalAmount: number
     amountPaid: number
+    stayInvoices: Reservation['stayInvoices']
   } | null = null,
 ): Reservation {
   const nights = nightsBetween(row.check_in, row.check_out)
@@ -152,6 +154,7 @@ function mapReservation(
     depositAmount,
     invoiceId: invoiceSnapshot?.id ?? null,
     invoiceBillToName: invoiceSnapshot?.billToName ?? null,
+    stayInvoices: invoiceSnapshot?.stayInvoices ?? [],
     discountType,
     discountValue,
     discountAmount,
@@ -515,12 +518,20 @@ async function finalizePage(
 
   const invoiceByReservation = new Map<
     string,
-    { id: string; billToName: string | null; totalAmount: number; amountPaid: number }
+    {
+      id: string
+      billToName: string | null
+      totalAmount: number
+      amountPaid: number
+      stayInvoices: Reservation['stayInvoices']
+    }
   >()
   if (admin && pageRows.length > 0) {
     const { data: invoiceRows } = await admin
       .from('invoices')
-      .select('id, reservation_id, bill_to_name, total_amount, amount_paid')
+      .select(
+        'id, reservation_id, bill_to_name, invoice_number, total_amount, amount_paid, payment_status, billing_period_start, billing_period_end',
+      )
       .eq('hotel_id', hotelId)
       .in(
         'reservation_id',
@@ -531,8 +542,12 @@ async function finalizePage(
       Array<{
         id: string
         bill_to_name: string | null
+        invoice_number: string | null
         total_amount: number
         amount_paid: number
+        payment_status: string | null
+        billing_period_start: string | null
+        billing_period_end: string | null
       }>
     >()
     for (const inv of invoiceRows ?? []) {
@@ -541,19 +556,33 @@ async function finalizePage(
       list.push({
         id: inv.id,
         bill_to_name: inv.bill_to_name,
+        invoice_number: inv.invoice_number,
         total_amount: Number(inv.total_amount ?? 0),
         amount_paid: Number(inv.amount_paid ?? 0),
+        payment_status: inv.payment_status,
+        billing_period_start: inv.billing_period_start,
+        billing_period_end: inv.billing_period_end,
       })
       invoicesByReservation.set(inv.reservation_id, list)
     }
+    const reservationById = new Map(pageRows.map((row) => [row.id, row]))
     for (const [reservationId, rows] of invoicesByReservation) {
-      const open =
-        rows.find((row) => row.total_amount - row.amount_paid > 0.009) ?? rows[rows.length - 1]!
+      const reservation = reservationById.get(reservationId)
+      const summarized = summarizeStayInvoices(
+        rows,
+        reservation?.check_in ?? rows[0]?.billing_period_start ?? '',
+        reservation?.check_out ?? rows[rows.length - 1]?.billing_period_end ?? '',
+      )
+      const collect =
+        rows.find((row) => row.id === summarized.collectInvoiceId) ??
+        rows.find((row) => row.total_amount - row.amount_paid > 0.009) ??
+        rows[0]!
       invoiceByReservation.set(reservationId, {
-        id: open.id,
-        billToName: open.bill_to_name?.trim() || null,
+        id: collect.id,
+        billToName: collect.bill_to_name?.trim() || null,
         totalAmount: rows.reduce((sum, row) => sum + row.total_amount, 0),
         amountPaid: rows.reduce((sum, row) => sum + row.amount_paid, 0),
+        stayInvoices: visibleStayInvoices(summarized.items),
       })
     }
   }
