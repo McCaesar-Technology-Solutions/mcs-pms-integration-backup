@@ -4,6 +4,7 @@ import { datesOverlap, type RoomRef } from '@/lib/data/occupancy'
 import { floorLabel } from '@/lib/data/front-desk-ops'
 import { OCCUPANCY_BLOCKING_STATUSES, OCCUPYING_STATUSES, isOccupyingReservationStatus } from '@/lib/reservations/lifecycle'
 import type { Reservation } from '@/types'
+import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
 
 type Client = SupabaseClient<Database>
 
@@ -99,7 +100,8 @@ export async function getOccupancyTimelineBars(
       .from('guests')
       .select('id, room_id, check_in, check_out, name, rooms(number)')
       .eq('hotel_id', hotelId)
-      .not('room_id', 'is', null),
+      .not('room_id', 'is', null)
+      .neq('name', REDACTED_GUEST_NAME),
   ])
 
   const rooms = (roomsRes.data ?? []) as RoomRef[]

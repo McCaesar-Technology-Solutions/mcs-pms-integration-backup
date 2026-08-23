@@ -4,6 +4,8 @@ import {
   deriveGuestLoyalty,
   deriveGuestOccupancy,
   guestMatchesDirectoryFilter,
+  isRedactedGuestName,
+  REDACTED_GUEST_NAME,
   guestRoomLabel,
   parseGuestDirectoryFilter,
   sortGuestDirectory,
@@ -270,5 +272,14 @@ describe('sortGuestDirectory', () => {
     ])
 
     expect(sorted.map((g) => g.id)).toEqual(['2', '3', '1'])
+  })
+})
+
+describe('isRedactedGuestName', () => {
+  it('matches the directory-hidden erase label', () => {
+    expect(isRedactedGuestName(REDACTED_GUEST_NAME)).toBe(true)
+    expect(isRedactedGuestName(` ${REDACTED_GUEST_NAME} `)).toBe(true)
+    expect(isRedactedGuestName('Jane Mensah')).toBe(false)
+    expect(isRedactedGuestName(null)).toBe(false)
   })
 })

@@ -9,7 +9,9 @@ import { writeAuditLog } from '@/lib/audit/log'
 import { revokeGuestAccess } from '@/lib/access/lifecycle'
 import { transitionReservation } from '@/lib/reservations/state-machine'
 import { normalizeActorRole } from '@/lib/reservations/transitions'
-import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
+import { canCancelReservationStatus, OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
+import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
+import { PROFILE_PHOTO_BUCKET } from '@/lib/profile-photos/storage'
 
 const GUEST_ID_DOCUMENT_BUCKET = 'guest-id-documents'
 
@@ -42,6 +44,12 @@ function revalidateGuestViews() {
   revalidatePath('/owner/reservations')
   revalidatePath('/manager/reservations')
   revalidatePath('/receptionist/reservations')
+  revalidatePath('/owner/messages')
+  revalidatePath('/manager/messages')
+  revalidatePath('/receptionist/messages')
+  revalidatePath('/owner/dashboard')
+  revalidatePath('/manager/dashboard')
+  revalidatePath('/receptionist/dashboard')
 }
 
 async function countGuestLinks(
@@ -113,8 +121,80 @@ async function guestHasActiveStay(
   return (count ?? 0) > 0
 }
 
-/** End occupying stays so erase/delete frees the room (does not require prior checkout). */
-async function releaseInHouseStaysForGuest(input: {
+async function endOccupyingStay(input: {
+  reservationId: string
+  hotelId: string
+  actorId: string
+  actorRole: ReturnType<typeof normalizeActorRole>
+  fromStatus: string
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { reservationId, hotelId, actorId, actorRole, fromStatus } = input
+  const payload = { reason: 'guest_erase' }
+
+  const walkout = await transitionReservation({
+    reservationId,
+    hotelId,
+    toStatus: 'walkout',
+    actorId,
+    actorRole,
+    payload,
+  })
+  if (walkout.success) return { ok: true }
+
+  if (fromStatus === 'checkout_in_progress') {
+    const done = await transitionReservation({
+      reservationId,
+      hotelId,
+      toStatus: 'checked_out',
+      actorId,
+      actorRole,
+      payload,
+    })
+    return done.success
+      ? { ok: true }
+      : { ok: false, error: done.error ?? walkout.error ?? 'Could not end active stay.' }
+  }
+
+  const started = await transitionReservation({
+    reservationId,
+    hotelId,
+    toStatus: 'checkout_in_progress',
+    actorId,
+    actorRole,
+    payload,
+  })
+  if (!started.success) {
+    return { ok: false, error: walkout.error ?? started.error ?? 'Could not end active stay.' }
+  }
+
+  const done = await transitionReservation({
+    reservationId,
+    hotelId,
+    toStatus: 'checked_out',
+    actorId,
+    actorRole,
+    payload,
+  })
+  if (done.success) return { ok: true }
+
+  const afterCheckout = await transitionReservation({
+    reservationId,
+    hotelId,
+    toStatus: 'walkout',
+    actorId,
+    actorRole,
+    payload,
+  })
+  return afterCheckout.success
+    ? { ok: true }
+    : { ok: false, error: done.error ?? 'Could not complete checkout for erase.' }
+}
+
+/**
+ * Free the room and drop open bookings so delete/erase does not leave a
+ * Redacted guest holding inventory. Walkout first — paid checkout often fails.
+ */
+async function releaseGuestBookings(input: {
   admin: ReturnType<typeof createAdminClient>
   hotelId: string
   guestId: string
@@ -125,67 +205,42 @@ async function releaseInHouseStaysForGuest(input: {
   const { admin, hotelId, guestId, actorId, actorRole, roomId } = input
   const role = normalizeActorRole(actorRole)
 
-  const { data: active } = await admin
+  const { data: open } = await admin
     .from('reservations')
     .select('id, status')
     .eq('hotel_id', hotelId)
     .eq('guest_id', guestId)
-    .in('status', [...OCCUPYING_STATUSES])
+    .in('status', [...OCCUPYING_STATUSES, 'inquiry', 'provisional', 'confirmed', 'pre_arrival'])
 
-  for (const row of active ?? []) {
-    if (row.status === 'checkout_in_progress') {
-      const done = await transitionReservation({
+  let occupyingCount = 0
+  for (const row of open ?? []) {
+    if (canCancelReservationStatus(row.status)) {
+      const cancelled = await transitionReservation({
         reservationId: row.id,
         hotelId,
-        toStatus: 'checked_out',
+        toStatus: 'cancelled',
         actorId,
         actorRole: role,
         payload: { reason: 'guest_erase' },
       })
-      if (!done.success) {
-        return { ok: false, error: done.error ?? 'Could not end active stay.' }
+      if (!cancelled.success) {
+        return { ok: false, error: cancelled.error ?? 'Could not cancel upcoming stay.' }
       }
       continue
     }
 
-    const started = await transitionReservation({
+    occupyingCount += 1
+    const ended = await endOccupyingStay({
       reservationId: row.id,
       hotelId,
-      toStatus: 'checkout_in_progress',
       actorId,
       actorRole: role,
-      payload: { reason: 'guest_erase' },
+      fromStatus: row.status,
     })
-    if (!started.success) {
-      const walkout = await transitionReservation({
-        reservationId: row.id,
-        hotelId,
-        toStatus: 'walkout',
-        actorId,
-        actorRole: role,
-        payload: { reason: 'guest_erase' },
-      })
-      if (!walkout.success) {
-        return { ok: false, error: walkout.error ?? 'Could not end active stay.' }
-      }
-      continue
-    }
-
-    const done = await transitionReservation({
-      reservationId: row.id,
-      hotelId,
-      toStatus: 'checked_out',
-      actorId,
-      actorRole: role,
-      payload: { reason: 'guest_erase' },
-    })
-    if (!done.success) {
-      return { ok: false, error: done.error ?? 'Could not complete checkout for erase.' }
-    }
+    if (!ended.ok) return ended
   }
 
-  // Legacy guest row with a room but no reservation — free the room.
-  if (roomId && !(active?.length)) {
+  if (roomId && occupyingCount === 0) {
     await admin
       .from('rooms')
       .update({ status: 'cleaning', updated_by: actorId })
@@ -196,6 +251,29 @@ async function releaseInHouseStaysForGuest(input: {
   return { ok: true }
 }
 
+async function removeGuestStoredFiles(
+  admin: ReturnType<typeof createAdminClient>,
+  guest: {
+    pre_arrival_id_path: string | null
+    profile_image_path: string | null
+    guest_photo_path?: string | null
+  },
+) {
+  const idDocs = [guest.pre_arrival_id_path].filter((path): path is string => Boolean(path))
+  if (idDocs.length) {
+    await admin.storage.from(GUEST_ID_DOCUMENT_BUCKET).remove(idDocs)
+  }
+  const photos = [guest.profile_image_path, guest.guest_photo_path].filter(
+    (path): path is string => Boolean(path),
+  )
+  if (photos.length) {
+    await admin.storage.from(PROFILE_PHOTO_BUCKET).remove(photos)
+  }
+}
+
+const GUEST_PRIVACY_SELECT =
+  'id, name, hotel_id, room_id, pre_arrival_id_path, profile_image_path, guest_photo_path'
+
 export async function getGuestDeleteEligibility(
   guestId: string,
 ): Promise<GuestDeleteEligibility> {
@@ -205,16 +283,24 @@ export async function getGuestDeleteEligibility(
   }
 
   const admin = createAdminClient()
-  const { data: guest } = await admin
+  const { data: guest, error: guestError } = await admin
     .from('guests')
     .select('id, name, room_id')
     .eq('id', guestId)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
+  if (guestError) return { success: false, error: guestError.message }
   if (!guest) return { success: false, error: 'Guest not found.' }
 
   const isInHouse = Boolean(guest.room_id) || (await guestHasActiveStay(admin, profile.hotel_id, guestId))
+  const { count: upcomingCount } = await admin
+    .from('reservations')
+    .select('id', { count: 'exact', head: true })
+    .eq('hotel_id', profile.hotel_id)
+    .eq('guest_id', guestId)
+    .in('status', ['inquiry', 'provisional', 'confirmed', 'pre_arrival'])
+  const hasUpcoming = (upcomingCount ?? 0) > 0
   const counts = await countGuestLinks(admin, profile.hotel_id, guestId)
   const hasHistory =
     counts.reservations > 0 ||
@@ -232,8 +318,10 @@ export async function getGuestDeleteEligibility(
       canSoftErase: true,
       canHardDelete: !hasHistory,
       blockReason: isInHouse
-        ? 'This guest is still in-house. Erasing will end their stay and free the room.'
-        : null,
+        ? 'This guest is still in-house. Deleting will end their stay and free the room.'
+        : hasUpcoming
+          ? 'This guest has an upcoming booking. Deleting will cancel it and free the room.'
+          : null,
       historyCounts: {
         reservations: counts.reservations,
         invoices: counts.invoices,
@@ -301,18 +389,17 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
   }
 
   const admin = createAdminClient()
-  const { data: guest } = await admin
+  const { data: guest, error: guestError } = await admin
     .from('guests')
-    .select(
-      'id, name, hotel_id, room_id, pre_arrival_id_path, guest_photo_path, profile_image_path',
-    )
+    .select(GUEST_PRIVACY_SELECT)
     .eq('id', guestId)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
+  if (guestError) return { success: false, error: guestError.message }
   if (!guest) return { success: false, error: 'Guest not found.' }
 
-  const released = await releaseInHouseStaysForGuest({
+  const released = await releaseGuestBookings({
     admin,
     hotelId: profile.hotel_id,
     guestId,
@@ -322,11 +409,9 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
   })
   if (!released.ok) return { success: false, error: released.error }
 
-  if (guest.pre_arrival_id_path) {
-    await admin.storage.from(GUEST_ID_DOCUMENT_BUCKET).remove([guest.pre_arrival_id_path])
-  }
+  await removeGuestStoredFiles(admin, guest)
 
-  void revokeGuestAccess({
+  await revokeGuestAccess({
     hotelId: profile.hotel_id,
     guestId,
   })
@@ -334,7 +419,7 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
   const { error } = await admin
     .from('guests')
     .update({
-      name: 'Redacted guest',
+      name: REDACTED_GUEST_NAME,
       email: null,
       phone: null,
       ghana_card_number: null,
@@ -343,11 +428,13 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
       id_document_country: null,
       pre_arrival_notes: null,
       pre_arrival_eta: null,
+      pre_arrival_submitted_at: null,
       pre_arrival_id_path: null,
       pre_arrival_id_mime: null,
       guest_photo_path: null,
       guest_photo_mime: null,
       profile_image_path: null,
+      guest_rules_accepted_version: null,
       portal_pin: null,
       portal_pin_hash: null,
       room_id: null,
@@ -364,7 +451,7 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
 
   await admin
     .from('reservations')
-    .update({ guest_name: 'Redacted guest' })
+    .update({ guest_name: REDACTED_GUEST_NAME })
     .eq('hotel_id', profile.hotel_id)
     .eq('guest_id', guestId)
 
@@ -396,13 +483,14 @@ export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResu
   }
 
   const admin = createAdminClient()
-  const { data: guest } = await admin
+  const { data: guest, error: guestError } = await admin
     .from('guests')
-    .select('id, name, room_id, pre_arrival_id_path, guest_photo_path, profile_image_path')
+    .select(GUEST_PRIVACY_SELECT)
     .eq('id', guestId)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
+  if (guestError) return { success: false, error: guestError.message }
   if (!guest) return { success: false, error: 'Guest not found.' }
 
   const counts = await countGuestLinks(admin, profile.hotel_id, guestId)
@@ -418,11 +506,11 @@ export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResu
     return {
       success: false,
       error:
-        'This guest has stay or billing history. Use Erase personal data instead — invoices stay printable.',
+        'This guest has stay or billing history. Delete removes them from the directory and erases personal data — invoices stay printable.',
     }
   }
 
-  const released = await releaseInHouseStaysForGuest({
+  const released = await releaseGuestBookings({
     admin,
     hotelId: profile.hotel_id,
     guestId,
@@ -432,11 +520,9 @@ export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResu
   })
   if (!released.ok) return { success: false, error: released.error }
 
-  if (guest.pre_arrival_id_path) {
-    await admin.storage.from(GUEST_ID_DOCUMENT_BUCKET).remove([guest.pre_arrival_id_path])
-  }
+  await removeGuestStoredFiles(admin, guest)
 
-  void revokeGuestAccess({
+  await revokeGuestAccess({
     hotelId: profile.hotel_id,
     guestId,
   })
@@ -461,4 +547,12 @@ export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResu
 
   revalidateGuestViews()
   return { success: true }
+}
+
+/** Single desk action: hard-delete orphans, otherwise erase PII and hide from the directory. */
+export async function deleteGuest(guestId: string): Promise<GuestPrivacyResult> {
+  const eligibility = await getGuestDeleteEligibility(guestId)
+  if (!eligibility.success) return { success: false, error: eligibility.error }
+  if (eligibility.data.canHardDelete) return hardDeleteGuest(guestId)
+  return eraseGuestPersonalData(guestId)
 }

@@ -1,6 +1,7 @@
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
 import { profilePhotoPublicUrl } from '@/lib/profile-photos/storage'
+import { isRedactedGuestName } from '@/lib/guests/guest-directory'
 
 export interface GuestConversationListItem {
   id: string
@@ -51,7 +52,7 @@ export async function loadGuestConversations(hotelId: string): Promise<GuestConv
       }
     }
 
-    return conversations.map((c) => {
+    return conversations.flatMap((c) => {
       const guest = c.guests as {
         name?: string
         profile_image_path?: string | null
@@ -65,7 +66,9 @@ export async function loadGuestConversations(hotelId: string): Promise<GuestConv
         latest?.author_role === 'guest' &&
         (!staffRead || (lastAt !== null && lastAt > staffRead))
 
-      return {
+      if (isRedactedGuestName(guest?.name)) return []
+
+      return [{
         id: c.id,
         guestId: c.guest_id,
         guestName: guest?.name ?? 'Guest',
@@ -76,7 +79,7 @@ export async function loadGuestConversations(hotelId: string): Promise<GuestConv
         lastAuthorRole: (latest?.author_role as 'guest' | 'staff') ?? null,
         unread,
         doNotDisturb: Boolean(guest?.do_not_disturb),
-      }
+      }]
     })
   } catch (err) {
     console.error('[guest-conversations] loadGuestConversations failed:', err)

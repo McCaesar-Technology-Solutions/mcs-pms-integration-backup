@@ -6,6 +6,8 @@ import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
   buildGuestDirectoryFields,
   guestMatchesDirectoryFilter,
+  isRedactedGuestName,
+  REDACTED_GUEST_NAME,
   sortGuestDirectory,
   type GuestDirectoryFilter,
   type GuestRow,
@@ -71,7 +73,7 @@ async function mapGuestRows(
   }
 
   const rows = await Promise.all(
-    guests.map(async (guest) => {
+    guests.filter((guest) => !isRedactedGuestName(guest.name)).map(async (guest) => {
       const derived = buildGuestDirectoryFields({
         reservations: byGuest.get(guest.id) ?? [],
         guestRoomId: guest.room_id,
@@ -192,7 +194,12 @@ async function loadOccupyingGuestIds(
       .eq('hotel_id', hotelId)
       .in('status', [...OCCUPYING_STATUSES])
       .not('guest_id', 'is', null),
-    supabase.from('guests').select('id').eq('hotel_id', hotelId).not('room_id', 'is', null),
+    supabase
+      .from('guests')
+      .select('id')
+      .eq('hotel_id', hotelId)
+      .neq('name', REDACTED_GUEST_NAME)
+      .not('room_id', 'is', null),
   ])
 
   const ids = new Set<string>()
@@ -200,7 +207,16 @@ async function loadOccupyingGuestIds(
     if (row.guest_id) ids.add(row.guest_id)
   }
   for (const row of occupying ?? []) ids.add(row.id)
-  return [...ids]
+  if (ids.size === 0) return []
+
+  const { data: visible } = await supabase
+    .from('guests')
+    .select('id')
+    .eq('hotel_id', hotelId)
+    .neq('name', REDACTED_GUEST_NAME)
+    .in('id', [...ids])
+
+  return (visible ?? []).map((row) => row.id)
 }
 
 function excludeGuestIdsFilter(ids: string[]): string | null {
@@ -259,6 +275,7 @@ export async function getGuestsPage(options?: {
       .from('guests')
       .select(GUEST_LIST_COLUMNS)
       .eq('hotel_id', hotelId)
+      .neq('name', REDACTED_GUEST_NAME)
       .order('created_at', { ascending: false })
       .limit(MAX_LIST_LIMIT)
 
@@ -287,6 +304,7 @@ export async function getGuestsPage(options?: {
     .from('guests')
     .select('id', { count: 'exact', head: true })
     .eq('hotel_id', hotelId)
+    .neq('name', REDACTED_GUEST_NAME)
   if (occupyingFilter) {
     otherCountQuery = otherCountQuery.not('id', 'in', occupyingFilter)
   }
@@ -303,6 +321,7 @@ export async function getGuestsPage(options?: {
       .from('guests')
       .select(GUEST_LIST_COLUMNS)
       .eq('hotel_id', hotelId)
+      .neq('name', REDACTED_GUEST_NAME)
       .in('id', occupyingIds)
 
     const occupyingMapped = await mapGuestRows(
@@ -319,6 +338,7 @@ export async function getGuestsPage(options?: {
         .from('guests')
         .select(GUEST_LIST_COLUMNS)
         .eq('hotel_id', hotelId)
+        .neq('name', REDACTED_GUEST_NAME)
         .order('check_out', { ascending: false, nullsFirst: false })
         .range(0, remaining - 1)
       if (occupyingFilter) {
@@ -359,6 +379,7 @@ export async function getGuestsPage(options?: {
     .from('guests')
     .select(GUEST_LIST_COLUMNS)
     .eq('hotel_id', hotelId)
+    .neq('name', REDACTED_GUEST_NAME)
     .order('check_out', { ascending: false, nullsFirst: false })
     .range(otherOffset, otherOffset + pageSize - 1)
   if (occupyingFilter) {

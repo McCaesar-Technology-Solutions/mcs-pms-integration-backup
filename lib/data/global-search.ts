@@ -3,6 +3,7 @@ import { staffRoutePrefix } from '@/lib/dashboard/search-hrefs'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { createClient } from '@/lib/supabase/server'
 import type { Profile } from '@/types'
+import { isRedactedGuestName } from '@/lib/guests/guest-directory'
 
 export type GlobalSearchResultKind =
   | 'guest'
@@ -74,6 +75,7 @@ export async function searchGlobal(
           .limit(perKind)
 
         for (const row of data ?? []) {
+          if (isRedactedGuestName(row.name)) continue
           const room = row.rooms as { number?: string } | null
           results.push({
             id: `guest-${row.id}`,
@@ -105,6 +107,7 @@ export async function searchGlobal(
           .limit(perKind)
 
         for (const row of data ?? []) {
+          if (isRedactedGuestName(row.guest_name)) continue
           const room = row.rooms as { number?: string } | null
           results.push({
             id: `res-${row.id}`,

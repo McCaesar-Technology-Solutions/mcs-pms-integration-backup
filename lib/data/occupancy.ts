@@ -6,6 +6,7 @@ import {
 } from '@/lib/reservations/lifecycle'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/types'
+import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
 
 /**
  * Unified room-occupancy layer. A room is unavailable for a date window when
@@ -178,6 +179,7 @@ export async function getOccupancySpans(client: Client, hotelId: string): Promis
       .from('guests')
       .select('room_id, check_in, check_out')
       .eq('hotel_id', hotelId)
+      .neq('name', REDACTED_GUEST_NAME)
       .gte('check_out', today),
     client
       .from('reservations')

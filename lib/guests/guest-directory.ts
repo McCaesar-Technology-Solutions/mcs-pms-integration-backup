@@ -56,6 +56,13 @@ export const DIRECTORY_FILTER_LABEL: Record<GuestDirectoryFilter, string> = {
   new: 'First stay',
 }
 
+/** Soft-erased rows stay for invoice/stay FKs but are hidden from the guest directory. */
+export const REDACTED_GUEST_NAME = 'Redacted guest'
+
+export function isRedactedGuestName(name: string | null | undefined): boolean {
+  return (name ?? '').trim() === REDACTED_GUEST_NAME
+}
+
 export const VIP_SPEND_THRESHOLD = 5000
 export const VIP_STAYS_THRESHOLD = 4
 

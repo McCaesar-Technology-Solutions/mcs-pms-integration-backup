@@ -210,7 +210,7 @@ Rules:
 - **Shorten stay** — return unused nights from tomorrow onward from the guest card (latest extension invoice first). Extra collected stays as credit.
 - **Check out** from the guest card (same two-step flow). **Dispute hold** stays stay in house — use Reservations to release the hold, begin checkout, or record a walkout.
 - **Export PII** — download guest personal data.
-- **Erase PII** — permanently remove guest personal data (you and managers). Hard-delete only orphan rows with no history.
+- **Delete guest** — manager/owner. Removes the guest from the directory, ends an in-house stay or cancels an upcoming booking, and erases personal data. Invoices stay printable. Orphan rows with no history are permanently deleted.
 
 ---
 

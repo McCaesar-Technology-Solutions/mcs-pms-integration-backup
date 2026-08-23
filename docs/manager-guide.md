@@ -162,7 +162,7 @@ For people already staying: real arrival (can be past) + planned departure. A st
 - **Guest folio** — post incidentals; you can post a **Discount (credit)**.
 - **Stay invoices** — View, Print, or WhatsApp the original stay bill and each extension (the original stays printable after an extension).
 - **Generate stay invoice & collect** if they have no invoice yet.
-- **Export PII** or **Erase / delete** (reception cannot erase). Erasing an in-house guest ends the stay and frees the room.
+- **Export PII** or **Delete guest** (manager/owner). Deletes remove the guest from the directory, end an in-house stay or cancel an upcoming booking, and erase personal data. Invoices stay printable.
 - **Extend stay** — pick a later check-out (same as Reservations). A unique invoice is issued for the extra nights; the original stay invoice stays as issued and printable. Stay total on the reservation is informational.
 - **Shorten stay** — return unused nights from tomorrow onward (latest extension invoice first). Extra already collected stays as credit (refunds are owner-only).
 - **Check out** from guest card when useful. **Dispute hold** stays stay in house — use Reservations to release the hold, begin checkout, or record a walkout.
