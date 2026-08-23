@@ -11,8 +11,8 @@ export type StayBillingPeriod = {
 }
 
 export type StayInvoicePeriodRow = {
-  billing_period_start: string | null
-  billing_period_end: string | null
+  billing_period_start?: string | null
+  billing_period_end?: string | null
 }
 
 export type LifoShortenAction = {
@@ -218,12 +218,12 @@ export type StayInvoiceListItem = {
 
 export type StayInvoiceListRow = {
   id: string
-  invoice_number: string | null
-  billing_period_start: string | null
-  billing_period_end: string | null
-  total_amount: number | null
-  amount_paid: number | null
-  payment_status: string | null
+  invoice_number?: string | null
+  billing_period_start?: string | null
+  billing_period_end?: string | null
+  total_amount?: number | null
+  amount_paid?: number | null
+  payment_status?: string | null
   bill_to_name?: string | null
 }
 

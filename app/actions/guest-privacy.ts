@@ -229,6 +229,8 @@ async function releaseGuestBookings(input: {
       continue
     }
 
+    if (!row.status) continue
+
     occupyingCount += 1
     const ended = await endOccupyingStay({
       reservationId: row.id,

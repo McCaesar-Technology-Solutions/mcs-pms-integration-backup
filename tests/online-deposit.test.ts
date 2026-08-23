@@ -17,6 +17,7 @@ function invoiceLookupNull() {
       eq: () => ({
         eq: () => ({
           maybeSingle: async () => ({ data: null }),
+          order: async () => ({ data: [] }),
         }),
       }),
     }),
@@ -205,12 +206,18 @@ describe('applyOnlineReservationDeposit', () => {
         if (table === 'invoices') {
           return {
             select: () => ({
-              eq: () => ({
-                eq: () => ({
+              eq: (column: string) => {
+                if (column === 'reservation_id') {
+                  return Promise.resolve({ data: [{ ...invoiceState }] })
+                }
+                return {
+                  eq: () => ({
+                    maybeSingle: async () => ({ data: { ...invoiceState } }),
+                    order: async () => ({ data: [{ ...invoiceState }] }),
+                  }),
                   maybeSingle: async () => ({ data: { ...invoiceState } }),
-                }),
-                maybeSingle: async () => ({ data: { ...invoiceState } }),
-              }),
+                }
+              },
             }),
             update: (payload: Record<string, unknown>) => {
               Object.assign(invoiceState, payload)
