@@ -30,7 +30,16 @@ import {
   invoiceBalanceDue,
 } from '@/lib/billing/invoice-payments'
 import { applyInvoicePaymentRecord } from '@/lib/billing/apply-payment'
-import { createOrRefreshStayInvoice } from '@/lib/billing/build-stay-invoice'
+import {
+  createOrRefreshStayInvoice,
+  splitStayInvoicesFromHistory,
+} from '@/lib/billing/build-stay-invoice'
+import { loadStayHistoryDateEvents } from '@/lib/billing/load-stay-history-events'
+import {
+  reconstructStaySlicesFromHistory,
+  stayInvoicesNeedHistorySplit,
+  type StayHistorySlice,
+} from '@/lib/billing/stay-history-split'
 import {
   billingPeriodLabel,
   coverStayInvoicePeriods,
@@ -102,6 +111,25 @@ export type StayCollectContextResult =
         stayInvoices: StayInvoiceSummary[]
         collectInvoiceId: string | null
       }
+    }
+  | { success: false; error: string }
+
+export type StayHistorySplitPreviewResult =
+  | {
+      success: true
+      data: {
+        canSplit: boolean
+        slices: StayHistorySlice[]
+        reason: string | null
+      }
+    }
+  | { success: false; error: string }
+
+export type StayHistorySplitResult =
+  | {
+      success: true
+      invoiceId: string
+      createdCount: number
     }
   | { success: false; error: string }
 
@@ -905,6 +933,178 @@ export async function getStayCollectContext(
       stayInvoices: visibleStayInvoices(summarizedStay.items),
       collectInvoiceId: summarizedStay.collectInvoiceId,
     },
+  }
+}
+
+async function loadHistorySlicesForReservation(
+  admin: ReturnType<typeof createAdminClient>,
+  hotelId: string,
+  reservationId: string,
+  checkIn: string,
+  checkOut: string,
+) {
+  const events = await loadStayHistoryDateEvents(admin, hotelId, reservationId)
+  return reconstructStaySlicesFromHistory(checkIn, checkOut, events)
+}
+
+export async function getStayHistorySplitPreview(
+  reservationId: string,
+): Promise<StayHistorySplitPreviewResult> {
+  const profile = await requirePaymentStaff()
+  if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
+  if (!canIssueStayInvoice(profile.role)) {
+    return { success: false, error: 'Not authorized.' }
+  }
+
+  const admin = createAdminClient()
+  const { data: reservation } = await admin
+    .from('reservations')
+    .select('id, check_in, check_out, status')
+    .eq('id', reservationId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (!reservation) return { success: false, error: 'Reservation not found.' }
+
+  const { data: invoices } = await admin
+    .from('invoices')
+    .select('billing_period_start, billing_period_end')
+    .eq('reservation_id', reservationId)
+    .eq('hotel_id', profile.hotel_id)
+
+  const slices = await loadHistorySlicesForReservation(
+    admin,
+    profile.hotel_id,
+    reservationId,
+    reservation.check_in,
+    reservation.check_out,
+  )
+
+  if (slices.length < 2) {
+    return {
+      success: true,
+      data: {
+        canSplit: false,
+        slices,
+        reason: 'No extension dates in stay history for this reservation.',
+      },
+    }
+  }
+  if (!invoices?.length) {
+    return {
+      success: true,
+      data: {
+        canSplit: false,
+        slices,
+        reason: 'Issue a stay invoice first, then split it from history.',
+      },
+    }
+  }
+  if (!stayInvoicesNeedHistorySplit(invoices, slices)) {
+    return {
+      success: true,
+      data: {
+        canSplit: false,
+        slices,
+        reason: 'This stay already has unique invoices.',
+      },
+    }
+  }
+
+  return { success: true, data: { canSplit: true, slices, reason: null } }
+}
+
+export async function splitStayInvoicesFromStayHistory(
+  reservationId: string,
+): Promise<StayHistorySplitResult> {
+  const result = await requireVerifiedStaff({ roles: ['owner', 'manager', 'receptionist'] })
+  const hotelId = result.ok ? result.profile.hotel_id : null
+  if (!result.ok || !hotelId || !canIssueStayInvoice(result.profile.role)) {
+    return { success: false, error: result.ok ? 'Not authorized.' : (result.error ?? 'Not authorized.') }
+  }
+  const profile = result.profile
+
+  const admin = createAdminClient()
+  const { data: reservation } = await admin
+    .from('reservations')
+    .select(
+      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, amount_paid, payment_method, status, discount_type, discount_value, discount_amount, discount_reason',
+    )
+    .eq('id', reservationId)
+    .eq('hotel_id', hotelId)
+    .maybeSingle()
+
+  if (!reservation) return { success: false, error: 'Reservation not found.' }
+
+  const blocked = ['cancelled', 'no_show']
+  if (blocked.includes(reservation.status ?? '')) {
+    return { success: false, error: 'Cannot split invoices on a cancelled or no-show stay.' }
+  }
+
+  const slices = await loadHistorySlicesForReservation(
+    admin,
+    hotelId,
+    reservationId,
+    reservation.check_in,
+    reservation.check_out,
+  )
+  if (slices.length < 2) {
+    return { success: false, error: 'No extension dates in stay history for this reservation.' }
+  }
+
+  const paymentMethod = (
+    reservation.payment_method && VALID_PAYMENT_METHODS.includes(reservation.payment_method as PaymentMethod)
+      ? reservation.payment_method
+      : 'cash'
+  ) as PaymentMethod
+
+  let guestPhone: string | null = null
+  let roomNumber: string | null = null
+  if (reservation.guest_id) {
+    const { data: guestRow } = await admin
+      .from('guests')
+      .select('phone')
+      .eq('id', reservation.guest_id)
+      .maybeSingle()
+    guestPhone = guestRow?.phone?.trim() ?? null
+  }
+  if (reservation.room_id) {
+    const { data: roomRow } = await admin
+      .from('rooms')
+      .select('number')
+      .eq('id', reservation.room_id)
+      .maybeSingle()
+    roomNumber = roomRow?.number ?? null
+  }
+
+  try {
+    const issued = await splitStayInvoicesFromHistory(admin, {
+      reservation,
+      slices,
+      paymentMethod,
+      guestPhone,
+      roomNumber,
+    })
+    void writeAuditLog({
+      hotelId,
+      actorId: profile.id,
+      actorName: profile.name,
+      entityType: 'invoice',
+      entityId: issued.invoiceId,
+      action: 'updated',
+      summary: `Split stay invoices from history for ${reservation.guest_name} (${slices.length} bills)`,
+    })
+    revalidateBilling()
+    return {
+      success: true,
+      invoiceId: issued.collectInvoiceId,
+      createdCount: Math.max(0, slices.length - 1),
+    }
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Could not split stay invoices from history.',
+    }
   }
 }
 

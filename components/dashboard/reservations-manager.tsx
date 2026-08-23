@@ -7,6 +7,7 @@ import { ChevronRight, LogIn, LogOut, Plus, Receipt, Search, X, XCircle, Calenda
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
 import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
+import { StayHistorySplitPanel } from '@/components/dashboard/stay-history-split-panel'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
 import {
   bookAndCheckIn,
@@ -1409,6 +1410,21 @@ function ReservationDrawer({
                   Method: {PAYMENT_METHOD_LABELS[reservation.paymentMethod]}
                 </p>
               )}
+            </div>
+
+            <div className="mt-3">
+              <StayHistorySplitPanel
+                reservationId={reservation.id}
+                onSplit={(invoiceId) => {
+                  onMutated()
+                  if (onCheckoutInvoice) {
+                    onCheckoutInvoice(invoiceId, reservation.guestName, undefined, {
+                      reservationId: reservation.id,
+                      mode: reservation.balanceDue > 0.009 ? 'collect' : 'view',
+                    })
+                  }
+                }}
+              />
             </div>
 
             {(reservation.status === 'confirmed' ||

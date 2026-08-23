@@ -31,7 +31,7 @@ import {
   syncReservationPaymentFromInvoice,
 } from '@/lib/billing/reservation-payment'
 import { resolveCollectedAmount } from '@/lib/billing/invoice-ledger'
-import { invoiceBalanceDue } from '@/lib/billing/invoice-payments'
+import { deriveInvoicePaymentStatus, invoiceBalanceDue } from '@/lib/billing/invoice-payments'
 import { resolveBillToName } from '@/lib/billing/bill-to'
 import {
   billingPeriodLabel,
@@ -41,6 +41,11 @@ import {
   shouldFreezeIssuedStayInvoice,
   waterfallAllocate,
 } from '@/lib/billing/stay-periods'
+import {
+  allocatePaidAcrossHistorySlices,
+  stayInvoicesNeedHistorySplit,
+  type StayHistorySlice,
+} from '@/lib/billing/stay-history-split'
 import type { InvoiceExportRow } from '@/lib/export/types'
 import type { PaymentMethod, PaymentStatus } from '@/types'
 
@@ -799,4 +804,116 @@ export async function shortenStayInvoicesLifo(
     includeFolio: input.includeFolio,
     preferLatest: input.preferLatest ?? true,
   })
+}
+
+/** Stamp the original invoice to the first history slice and issue unique invoices for later slices. */
+export async function splitStayInvoicesFromHistory(
+  admin: AdminClient,
+  input: {
+    reservation: StayInvoiceReservation
+    slices: StayHistorySlice[]
+    paymentMethod: PaymentMethod
+    guestPhone?: string | null
+    roomNumber?: string | null
+  },
+): Promise<StayInvoiceIssueResult> {
+  const { data: existingRows } = await admin
+    .from('invoices')
+    .select(STAY_INVOICE_SELECT)
+    .eq('reservation_id', input.reservation.id)
+    .eq('hotel_id', input.reservation.hotel_id)
+    .order('billing_period_start', { ascending: true })
+
+  const existingList = (existingRows ?? []) as ExistingStayInvoice[]
+  if (!stayInvoicesNeedHistorySplit(existingList, input.slices)) {
+    throw new Error('This stay already has unique invoices, or has no extension history to split.')
+  }
+  const primary = existingList[0]
+  if (!primary) {
+    throw new Error('Issue a stay invoice first, then split it from history.')
+  }
+
+  const paidPool = roundMoney(
+    existingList.reduce((sum, row) => sum + Number(row.amount_paid ?? 0), 0),
+  )
+  const first = input.slices[0]!
+  await admin
+    .from('invoices')
+    .update({
+      billing_period_start: first.start,
+      billing_period_end: first.end,
+    })
+    .eq('id', primary.id)
+    .eq('hotel_id', input.reservation.hotel_id)
+
+  const now = new Date().toISOString()
+  const existingStarts = new Set(
+    [first.start, ...existingList.slice(1).map((row) => row.billing_period_start)].filter(Boolean),
+  )
+
+  for (const slice of input.slices.slice(1)) {
+    if (existingStarts.has(slice.start)) continue
+    const invoiceNumber = await allocateInvoiceNumber(input.reservation.hotel_id)
+    const { error } = await admin.from('invoices').insert({
+      hotel_id: input.reservation.hotel_id,
+      reservation_id: input.reservation.id,
+      guest_id: input.reservation.guest_id,
+      guest_name: input.reservation.guest_name,
+      invoice_number: invoiceNumber,
+      subtotal: 0,
+      total_amount: 0,
+      tourism_levy_amount: 0,
+      amount_paid: 0,
+      payment_method: input.paymentMethod,
+      payment_status: 'pending',
+      billing_period_start: slice.start,
+      billing_period_end: slice.end,
+      issued_at: now,
+    })
+    if (error) {
+      throw new Error(error.message)
+    }
+    existingStarts.add(slice.start)
+  }
+
+  const issued = await createOrRefreshStayInvoice(admin, {
+    reservation: input.reservation,
+    paymentMethod: input.paymentMethod,
+    markAsPaid: false,
+    guestPhone: input.guestPhone,
+    roomNumber: input.roomNumber,
+    preserveOverpayment: true,
+    includeFolio: true,
+    repriceIssued: true,
+    preferLatest: false,
+  })
+
+  const { data: afterRows } = await admin
+    .from('invoices')
+    .select('id, total_amount, amount_paid')
+    .eq('reservation_id', input.reservation.id)
+    .eq('hotel_id', input.reservation.hotel_id)
+    .order('billing_period_start', { ascending: true })
+
+  const allocated = allocatePaidAcrossHistorySlices(
+    (afterRows ?? []).map((row) => Number(row.total_amount ?? 0)),
+    paidPool,
+  )
+  for (let i = 0; i < (afterRows ?? []).length; i++) {
+    const row = afterRows![i]!
+    const amountPaid = allocated[i] ?? 0
+    const total = Number(row.total_amount ?? 0)
+    await admin
+      .from('invoices')
+      .update({
+        amount_paid: amountPaid,
+        payment_status: deriveInvoicePaymentStatus(total, amountPaid, null),
+        paid_at: amountPaid + 0.009 >= total && total > 0.009 ? now : null,
+      })
+      .eq('id', row.id)
+      .eq('hotel_id', input.reservation.hotel_id)
+  }
+
+  await syncReservationPaymentFromInvoice(admin, input.reservation.id)
+  return issued
 }

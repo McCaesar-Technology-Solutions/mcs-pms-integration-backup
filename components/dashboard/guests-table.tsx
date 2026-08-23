@@ -34,6 +34,7 @@ import {
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
 import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
+import { StayHistorySplitPanel } from '@/components/dashboard/stay-history-split-panel'
 import { GuestFolioPanel } from '@/components/dashboard/guest-folio-panel'
 import { GuestsBulkBar } from '@/components/dashboard/guests-bulk-bar'
 import { TablePagination } from '@/components/dashboard/table-pagination'
@@ -669,6 +670,21 @@ export function GuestsTable({
                       reservationId: selectedGuest.reservationId!,
                       mode: readOnly ? 'view' : mode,
                     })
+                  }}
+                />
+              )}
+
+              {!readOnly && selectedGuest.reservationId && (
+                <StayHistorySplitPanel
+                  reservationId={selectedGuest.reservationId}
+                  onSplit={(invoiceId) => {
+                    setStayInvoice({
+                      id: invoiceId,
+                      guestName: selectedGuest.name,
+                      reservationId: selectedGuest.reservationId!,
+                      mode: 'view',
+                    })
+                    router.refresh()
                   }}
                 />
               )}

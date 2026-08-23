@@ -122,6 +122,7 @@ You can also **Collect payment before check-in** on a confirmed booking.
 - Post **folio** charges from **Guests** (no discount credits — ask a manager). Charges and guest requests stay on the stay during **dispute hold**; a manager must start or release the hold, or check out, from Reservations.
 - **Approve late checkout** when policy allows.
 - **Stay invoices** on the reservation Payment box or guest card — View, Print, or WhatsApp each bill (including a paid original after an extension).
+- **Split invoices from stay history** — if they extended before unique invoices existed and the stay has logged dates. Review the periods, then split. The original number stays on the first bill; extra nights get new invoices. Amounts are recalculated from today’s rate.
 - **Generate stay invoice & collect** from the guest card if they somehow have no invoice.
 
 ### Check out
