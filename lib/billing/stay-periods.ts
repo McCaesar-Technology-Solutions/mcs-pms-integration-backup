@@ -256,14 +256,14 @@ export function summarizeStayInvoices(
     const amountPaid = Number(row.amount_paid ?? 0)
     return {
       id: row.id,
-      invoiceNumber: row.invoice_number,
+      invoiceNumber: row.invoice_number ?? null,
       periodStart: row.billing_period_start ?? period?.start ?? checkIn,
       periodEnd: row.billing_period_end ?? period?.end ?? checkOut,
       label: period ? billingPeriodLabel(period) : 'Stay',
       total,
       amountPaid,
       balanceDue: invoiceBalanceDue(total, amountPaid),
-      paymentStatus: row.payment_status,
+      paymentStatus: row.payment_status ?? null,
     }
   })
   const collect =
