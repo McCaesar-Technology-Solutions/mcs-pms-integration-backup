@@ -8,6 +8,15 @@ import {
   roundMoney,
   sumRunTotals,
 } from '@/lib/payroll/calculate'
+import {
+  applySsnitToPayLine,
+  computeSsnit,
+  deductionsIncludingSsnit,
+  otherDeductionsExcludingSsnit,
+  SSNIT_EMPLOYEE_RATE,
+  SSNIT_EMPLOYER_RATE,
+  SSNIT_REMITTANCE_RATE,
+} from '@/lib/payroll/ssnit'
 import { canAccessPayroll, canManagePayrollRates } from '@/lib/auth/tenant-access'
 
 describe('payroll calculate', () => {
@@ -49,6 +58,8 @@ describe('payroll calculate', () => {
     expect(totals.employeeCount).toBe(1)
     expect(totals.totalNet).toBe(105)
     expect(totals.totalBase).toBe(100)
+    expect(totals.totalSsnitEmployee).toBe(0)
+    expect(totals.totalSsnitEmployer).toBe(0)
   })
 
   it('computes percent change', () => {
@@ -65,6 +76,51 @@ describe('payroll calculate', () => {
 
   it('formats period labels', () => {
     expect(formatPeriodLabel('2025-03-01', '2025-03-31')).toContain('Mar')
+  })
+})
+
+describe('SSNIT on basic pay', () => {
+  it('uses the statutory 5.5 / 13 / 18.5 split', () => {
+    expect(SSNIT_EMPLOYEE_RATE + SSNIT_EMPLOYER_RATE).toBeCloseTo(SSNIT_REMITTANCE_RATE)
+  })
+
+  it('splits 18.5% into staff 5.5% and employer 13%', () => {
+    const ssnit = computeSsnit(2000)
+    expect(ssnit.employee).toBe(110)
+    expect(ssnit.employer).toBe(260)
+    expect(ssnit.remittance).toBe(370)
+  })
+
+  it('does not reduce net by the employer share', () => {
+    const basePay = 2000
+    const { employee, employer } = computeSsnit(basePay)
+    const deductions = deductionsIncludingSsnit(0, employee)
+    const net = computeNetPay({ basePay, commission: 0, allowances: 0, deductions })
+    expect(net).toBe(1890)
+    expect(employer).toBe(260)
+    expect(roundMoney(net + employee + employer)).toBe(roundMoney(basePay + employer))
+  })
+
+  it('is zero when basic pay is zero', () => {
+    expect(computeSsnit(0)).toEqual({ employee: 0, employer: 0, remittance: 0 })
+  })
+
+  it('keeps other deductions on top of staff SSNIT', () => {
+    const { employee } = computeSsnit(2000)
+    expect(deductionsIncludingSsnit(50, employee)).toBe(160)
+    expect(otherDeductionsExcludingSsnit(160, employee)).toBe(50)
+  })
+
+  it('does not apply SSNIT to commission or allowances', () => {
+    const line = applySsnitToPayLine({
+      basePay: 2000,
+      commission: 400,
+      allowances: 100,
+      otherDeductions: 0,
+    })
+    expect(line.ssnitEmployee).toBe(110)
+    expect(line.ssnitEmployer).toBe(260)
+    expect(line.netPay).toBe(2390)
   })
 })
 

@@ -209,11 +209,12 @@ export const managerHelpTopics: HelpTopic[] = [
     steps: [
       'Open Payroll — review the current period.',
       'Create or regenerate a draft pay run if the owner has set pay profiles.',
+      'Staff SSNIT 5.5% of basic is deducted from net; employer 13% is hotel cost (not paid to staff). Remittance due is 18.5%.',
       'You cannot change rates, approve, mark paid, or export MoMo/bank files — ask the owner.',
     ],
     href: '/manager/payroll',
     hrefLabel: 'Open payroll',
-    keywords: ['payroll', 'salary', 'wages', 'draft', 'commission'],
+    keywords: ['payroll', 'salary', 'wages', 'draft', 'commission', 'ssnit'],
     pathPrefixes: ['/manager/payroll'],
   },
   {

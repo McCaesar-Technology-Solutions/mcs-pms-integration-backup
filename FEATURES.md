@@ -26,7 +26,7 @@ Production features shipped beyond the original UI prototype. The screen-by-scre
 - **Complaints** — log → manager assign → technician **starts immediately** → mark complete → **guest sign-off** (if linked) → manager closes. Technician invoices are optional cost records. Owners log + read-only lifecycle at `/owner/complaints`.
 - **Staff** — invite managers and receptionists by **email**, technicians by **phone**; WhatsApp invite share; pay profiles for payroll. Owners assign an existing manager to another owned property without a new invite.
 - **Billing / GRA / Analytics** — owner Billing (refunds, payment ledger), GRA reports, analytics, night/period audit. Managers issue unpaid/ad-hoc invoices and record payments. Receptionists record stay payments and WhatsApp bills. Optional **Include Ghana tax**; tourism levy default 1%; per-hotel tax rate overrides; taxed invoices stamp Bill-to Tax ID `GHA-728071939-8`. Managers' dashboard hides revenue.
-- **Payroll** — owner (full) / manager (draft): pay profiles, pay runs (draft → approve → paid), housekeeping commission, payslip PDF + MoMo/bank CSV.
+- **Payroll** — owner (full) / manager (draft): pay profiles, pay runs (draft → approve → paid), housekeeping commission, Ghana SSNIT on basic (5.5% staff / 13% employer / 18.5% remittance), payslip PDF + MoMo/bank CSV.
 - **Inventory / expenses** — owner and manager stock movements; owner expenses. Reception has no inventory screen.
 - **Guest privacy** — export/erase PII from the staff dashboard.
 - **Production ops** — health/ready endpoints; daily Vercel crons + GitHub Actions; notification outbox with retries.
@@ -57,7 +57,7 @@ The app is **production-ready as a custom PMS** for a hotel or portfolio operato
 #### 3. Optional / future
 
 - **Other OTA calendars** — Booking.com / VRBO iCal (schema supports providers; UI is Airbnb-first).
-- **Payroll Phase 2** — Ghana PAYE brackets + SSNIT on basic vs allowances; timesheets/OT; booking & maintenance commissions; employee self-service payslips; dual-approval policy packs.
+- **Payroll Phase 2** — Ghana PAYE brackets; timesheets/OT; booking & maintenance commissions; employee self-service payslips; dual-approval policy packs; SSNIT insurable-earnings ceiling.
 
 #### 4. Production hardening (August 2026)
 

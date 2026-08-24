@@ -36,7 +36,8 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import { downloadCsv } from '@/lib/export/download-csv'
-import { formatPeriodLabel, percentChange } from '@/lib/payroll/calculate'
+import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
+import { computeSsnit, otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
 import { buildMoMoPaymentChecklist, buildPayRunCsv } from '@/lib/payroll/exports'
 import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/payslip'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
@@ -368,6 +369,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
               {formatGhs(run?.totalNet ?? 0)}
             </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Staff take-home after SSNIT 5.5%</p>
             <div className="mt-2">
               <TrendPill value={netDelta} />
             </div>
@@ -407,6 +409,32 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
           </div>
         </div>
       </div>
+
+      {run && (
+        <div className="soft-panel grid gap-3 px-4 py-3 sm:grid-cols-3">
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Staff SSNIT 5.5%</p>
+            <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
+              {formatGhs(run.totalSsnitEmployee)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Deducted from take-home</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">Employer SSNIT 13%</p>
+            <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
+              {formatGhs(run.totalSsnitEmployer)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Hotel cost — not paid to staff</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-muted-foreground">SSNIT remittance 18.5%</p>
+            <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
+              {formatGhs(roundMoney(run.totalSsnitEmployee + run.totalSsnitEmployer))}
+            </p>
+            <p className="text-[11px] text-muted-foreground">Due to SSNIT on basic pay</p>
+          </div>
+        </div>
+      )}
 
       {/* Run workflow */}
       {run && (
@@ -645,6 +673,11 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                         </td>
                         <td className={`px-4 py-3 font-semibold ${MONEY_CLASS}`}>
                           {formatGhs(line.netPay)}
+                          {line.ssnitEmployee > 0 ? (
+                            <p className="text-[10px] font-normal text-muted-foreground">
+                              SSNIT {formatGhs(line.ssnitEmployee)}
+                            </p>
+                          ) : null}
                         </td>
                         <td className="px-4 py-3">
                           <span
@@ -726,6 +759,11 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                     <div>
                       <p className="text-muted-foreground">Net</p>
                       <p className="font-semibold">{formatGhs(line.netPay)}</p>
+                      {line.ssnitEmployee > 0 ? (
+                        <p className="text-[10px] font-normal text-muted-foreground">
+                          SSNIT {formatGhs(line.ssnitEmployee)}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                   <div className="mt-3 flex gap-2">
@@ -791,6 +829,15 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 <p className={`font-semibold text-emerald-700 ${MONEY_CLASS}`}>
                   {formatGhs(viewLine.commission)}
                 </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">SSNIT staff 5.5%</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.ssnitEmployee)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">SSNIT employer 13%</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.ssnitEmployer)}</p>
+                <p className="text-[11px] text-muted-foreground">Hotel cost — not paid to staff</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Deductions</p>
@@ -887,9 +934,12 @@ function EditLineModal({
   const [basePay, setBasePay] = useState(String(line.basePay))
   const [commission, setCommission] = useState(String(line.commission))
   const [allowances, setAllowances] = useState(String(line.allowances))
-  const [deductions, setDeductions] = useState(String(line.deductions))
+  const [deductions, setDeductions] = useState(
+    String(otherDeductionsExcludingSsnit(line.deductions, line.ssnitEmployee)),
+  )
   const [reason, setReason] = useState(line.overrideReason ?? '')
   const [notes, setNotes] = useState(line.notes ?? '')
+  const previewSsnit = computeSsnit(Number(basePay) || 0)
 
   return (
     <CenteredModal open onClose={onClose} className="max-w-md" aria-label="Edit pay line">
@@ -927,7 +977,7 @@ function EditLineModal({
             onChange={(e) => setAllowances(e.target.value)}
           />
         </FormField>
-        <FormField label="Deductions">
+        <FormField label="Other deductions">
           <input
             type="number"
             min={0}
@@ -937,6 +987,19 @@ function EditLineModal({
             onChange={(e) => setDeductions(e.target.value)}
           />
         </FormField>
+        <div className="surface-inset rounded-xl p-3 sm:col-span-2">
+          <p className="text-xs font-medium text-muted-foreground">SSNIT on basic pay (read-only)</p>
+          <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-[11px] text-muted-foreground">Staff 5.5%</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(previewSsnit.employee)}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">Employer 13% (not paid to staff)</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(previewSsnit.employer)}</p>
+            </div>
+          </div>
+        </div>
         <div className="sm:col-span-2">
           <FormField label="Reason for change">
             <input

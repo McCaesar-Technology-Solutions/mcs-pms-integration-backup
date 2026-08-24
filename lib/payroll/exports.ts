@@ -1,5 +1,5 @@
 import type { PayRunLineRow, PayRunRow } from '@/lib/payroll/types'
-import { formatPeriodLabel } from '@/lib/payroll/calculate'
+import { formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
 
 export function buildPayRunCsv(input: {
   hotelName: string
@@ -16,6 +16,12 @@ export function buildPayRunCsv(input: {
     ['Period', period],
     ['Status', input.run.status],
     ['Total net', String(input.run.totalNet)],
+    ['SSNIT staff 5.5%', String(input.run.totalSsnitEmployee)],
+    ['SSNIT employer 13%', String(input.run.totalSsnitEmployer)],
+    [
+      'SSNIT remittance 18.5%',
+      String(roundMoney(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer)),
+    ],
     [],
     [
       'Staff',
@@ -23,6 +29,9 @@ export function buildPayRunCsv(input: {
       'Base pay',
       'Commission',
       'Allowances',
+      'SSNIT staff',
+      'SSNIT employer',
+      'SSNIT remittance',
       'Deductions',
       'Net pay',
       'Status',
@@ -40,6 +49,9 @@ export function buildPayRunCsv(input: {
       String(l.basePay),
       String(l.commission),
       String(l.allowances),
+      String(l.ssnitEmployee),
+      String(l.ssnitEmployer),
+      String(roundMoney(l.ssnitEmployee + l.ssnitEmployer)),
       String(l.deductions),
       String(l.netPay),
       l.status,

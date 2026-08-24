@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 const MIGRATION_DIR = join(process.cwd(), 'supabase', 'migrations')
-const EXPECTED_COUNT = 84
+const EXPECTED_COUNT = 85
 
 describe('supabase migrations', () => {
   it(`has contiguous files 001–${String(EXPECTED_COUNT).padStart(3, '0')}`, () => {
@@ -115,8 +115,8 @@ describe('supabase migrations', () => {
     expect(files.some((f) => f.includes('monthly_stay_invoices'))).toBe(true)
   })
 
-  it('includes void mistaken desk payments migration', () => {
+  it('includes payroll SSNIT migration', () => {
     const files = readdirSync(MIGRATION_DIR)
-    expect(files.some((f) => f.includes('void_mistaken_desk_payments'))).toBe(true)
+    expect(files.some((f) => f.includes('payroll_ssnit'))).toBe(true)
   })
 })

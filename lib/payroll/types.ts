@@ -52,6 +52,8 @@ export interface PayRunRow {
   totalAllowances: number
   totalDeductions: number
   totalNet: number
+  totalSsnitEmployee: number
+  totalSsnitEmployer: number
   employeeCount: number
   notes: string | null
   approvedAt: string | null
@@ -71,6 +73,8 @@ export interface PayRunLineRow {
   commission: number
   allowances: number
   deductions: number
+  ssnitEmployee: number
+  ssnitEmployer: number
   netPay: number
   status: PayLineStatus
   overrideReason: string | null

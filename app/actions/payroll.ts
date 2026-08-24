@@ -6,12 +6,12 @@ import { writeAuditLog } from '@/lib/audit/log'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-  computeNetPay,
   defaultPeriodBounds,
   formatPeriodLabel,
   roundMoney,
   sumRunTotals,
 } from '@/lib/payroll/calculate'
+import { applySsnitToPayLine } from '@/lib/payroll/ssnit'
 import type { PayCycle, PayType } from '@/lib/payroll/types'
 
 export type PayrollActionResult<T = void> =
@@ -65,6 +65,7 @@ const lineOverrideSchema = z.object({
   basePay: z.number().min(0),
   commission: z.number().min(0),
   allowances: z.number().min(0),
+  /** Other deductions only; staff SSNIT 5.5% is always added on save. */
   deductions: z.number().min(0),
   overrideReason: z.string().min(1).max(200),
   notes: z.string().max(500).optional().nullable(),
@@ -438,19 +439,23 @@ export async function createOrRegeneratePayRun(input?: {
   const linePayloads = [...allProfileIds].map((pid) => {
     const comp = compMap.get(pid)
     // base_amount is the full period amount (salary monthly / agreed period total)
-    const basePay = roundMoney(Number(comp?.base_amount ?? 0))
-    const commission = roundMoney(commissionByProfile.get(pid) ?? 0)
-    const allowances = 0
-    const deductions = 0
+    const line = applySsnitToPayLine({
+      basePay: Number(comp?.base_amount ?? 0),
+      commission: commissionByProfile.get(pid) ?? 0,
+      allowances: 0,
+      otherDeductions: 0,
+    })
     return {
       hotel_id: hotelId,
       pay_run_id: runId!,
       profile_id: pid,
-      base_pay: basePay,
-      commission,
-      allowances,
-      deductions,
-      net_pay: computeNetPay({ basePay, commission, allowances, deductions }),
+      base_pay: line.basePay,
+      commission: line.commission,
+      allowances: line.allowances,
+      deductions: line.deductions,
+      ssnit_employee: line.ssnitEmployee,
+      ssnit_employer: line.ssnitEmployer,
+      net_pay: line.netPay,
       status: 'unpaid' as const,
     }
   })
@@ -487,6 +492,8 @@ export async function createOrRegeneratePayRun(input?: {
       deductions: l.deductions,
       netPay: l.net_pay,
       status: l.status,
+      ssnitEmployee: l.ssnit_employee,
+      ssnitEmployer: l.ssnit_employer,
     })),
   )
 
@@ -499,6 +506,8 @@ export async function createOrRegeneratePayRun(input?: {
         total_allowances: totals.totalAllowances,
         total_deductions: totals.totalDeductions,
         total_net: totals.totalNet,
+        total_ssnit_employee: totals.totalSsnitEmployee,
+        total_ssnit_employer: totals.totalSsnitEmployer,
         employee_count: totals.employeeCount,
       },
       updated_at: new Date().toISOString(),
@@ -535,40 +544,42 @@ export async function updatePayRunLine(
   const admin = createAdminClient()
   const hotelId = profile.hotel_id
 
-  const { data: line } = await admin
+  const { data: existing } = await admin
     .from('pay_run_lines')
     .select('id, pay_run_id')
     .eq('id', parsed.data.lineId)
     .eq('hotel_id', hotelId)
     .maybeSingle()
 
-  if (!line) return { success: false, error: 'Pay line not found.' }
+  if (!existing) return { success: false, error: 'Pay line not found.' }
 
   const { data: run } = await admin
     .from('pay_runs')
     .select('id, status')
-    .eq('id', line.pay_run_id)
+    .eq('id', existing.pay_run_id)
     .maybeSingle()
 
   if (!run || (run.status !== 'draft' && run.status !== 'pending_approval')) {
     return { success: false, error: 'Only draft runs can be edited.' }
   }
 
-  const netPay = computeNetPay({
+  const amounts = applySsnitToPayLine({
     basePay: parsed.data.basePay,
     commission: parsed.data.commission,
     allowances: parsed.data.allowances,
-    deductions: parsed.data.deductions,
+    otherDeductions: parsed.data.deductions,
   })
 
   const { error } = await admin
     .from('pay_run_lines')
     .update({
-      base_pay: roundMoney(parsed.data.basePay),
-      commission: roundMoney(parsed.data.commission),
-      allowances: roundMoney(parsed.data.allowances),
-      deductions: roundMoney(parsed.data.deductions),
-      net_pay: netPay,
+      base_pay: amounts.basePay,
+      commission: amounts.commission,
+      allowances: amounts.allowances,
+      deductions: amounts.deductions,
+      ssnit_employee: amounts.ssnitEmployee,
+      ssnit_employer: amounts.ssnitEmployer,
+      net_pay: amounts.netPay,
       override_reason: parsed.data.overrideReason.trim(),
       notes: parsed.data.notes?.trim() || null,
       updated_at: new Date().toISOString(),
@@ -578,7 +589,7 @@ export async function updatePayRunLine(
 
   if (error) return { success: false, error: error.message }
 
-  await refreshRunTotals(admin, hotelId, line.pay_run_id)
+  await refreshRunTotals(admin, hotelId, existing.pay_run_id)
 
   void writeAuditLog({
     hotelId,
@@ -588,7 +599,11 @@ export async function updatePayRunLine(
     entityId: parsed.data.lineId,
     action: 'pay_line_overridden',
     summary: `Pay line edited: ${parsed.data.overrideReason.trim()}`,
-    details: { netPay },
+    details: {
+      netPay: amounts.netPay,
+      ssnitEmployee: amounts.ssnitEmployee,
+      ssnitEmployer: amounts.ssnitEmployer,
+    },
   })
 
   revalidatePayroll()
@@ -602,7 +617,7 @@ async function refreshRunTotals(
 ) {
   const { data: lines } = await admin
     .from('pay_run_lines')
-    .select('base_pay, commission, allowances, deductions, net_pay, status')
+    .select('base_pay, commission, allowances, deductions, net_pay, status, ssnit_employee, ssnit_employer')
     .eq('pay_run_id', runId)
     .eq('hotel_id', hotelId)
 
@@ -614,6 +629,8 @@ async function refreshRunTotals(
       deductions: Number(l.deductions),
       netPay: Number(l.net_pay),
       status: l.status,
+      ssnitEmployee: Number(l.ssnit_employee ?? 0),
+      ssnitEmployer: Number(l.ssnit_employer ?? 0),
     })),
   )
 
@@ -625,6 +642,8 @@ async function refreshRunTotals(
       total_allowances: totals.totalAllowances,
       total_deductions: totals.totalDeductions,
       total_net: totals.totalNet,
+      total_ssnit_employee: totals.totalSsnitEmployee,
+      total_ssnit_employer: totals.totalSsnitEmployer,
       employee_count: totals.employeeCount,
       updated_at: new Date().toISOString(),
     })
@@ -801,8 +820,8 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
       .insert({
         hotel_id: hotelId,
         category: 'Payroll',
-        description: `Payroll – ${label}`,
-        amount: Number(fresh.total_net),
+        description: `Payroll – ${label} (staff take-home + employer SSNIT 13%)`,
+        amount: roundMoney(Number(fresh.total_net) + Number(fresh.total_ssnit_employer ?? 0)),
         expense_date: period?.period_end ?? now.slice(0, 10),
         vendor: 'Staff payroll',
         payment_status: 'paid',
@@ -856,8 +875,15 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
     entityType: 'payroll',
     entityId: runId,
     action: 'pay_run_paid',
-    summary: `Pay run marked paid (₵${Number(fresh.total_net).toLocaleString()})`,
-    details: { expenseId, totalNet: Number(fresh.total_net) },
+    summary: `Pay run marked paid (₵${Number(fresh.total_net).toLocaleString()} take-home)`,
+    details: {
+      expenseId,
+      totalNet: Number(fresh.total_net),
+      totalSsnitEmployer: Number(fresh.total_ssnit_employer ?? 0),
+      expenseAmount: roundMoney(
+        Number(fresh.total_net) + Number(fresh.total_ssnit_employer ?? 0),
+      ),
+    },
   })
 
   revalidatePayroll()
