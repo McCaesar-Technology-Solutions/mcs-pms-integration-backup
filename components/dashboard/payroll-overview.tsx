@@ -148,9 +148,11 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
 
   const ssnitNeedsRefresh = useMemo(
     () =>
-      Boolean(run) &&
-      (run.status === 'draft' || run.status === 'pending_approval') &&
-      data.lines.some(isPayLineSsnitStale),
+      Boolean(
+        run &&
+          (run.status === 'draft' || run.status === 'pending_approval') &&
+          data.lines.some(isPayLineSsnitStale),
+      ),
     [run, data.lines],
   )
 
