@@ -269,6 +269,7 @@ export async function createOrRegeneratePayRun(input?: {
     .maybeSingle()
 
   const cycle = (input?.cycle ?? settings?.default_cycle ?? 'monthly') as PayCycle
+  let payCycle = cycle
   const bounds =
     input?.periodStart && input?.periodEnd
       ? { periodStart: input.periodStart, periodEnd: input.periodEnd }
@@ -288,10 +289,11 @@ export async function createOrRegeneratePayRun(input?: {
     if (!existingPeriod) return { success: false, error: 'Pay period not found.' }
     periodStart = existingPeriod.period_start
     periodEnd = existingPeriod.period_end
+    payCycle = existingPeriod.cycle as PayCycle
   } else {
     const { data: existingPeriod } = await admin
       .from('pay_periods')
-      .select('id')
+      .select('id, cycle')
       .eq('hotel_id', hotelId)
       .eq('period_start', bounds.periodStart)
       .eq('period_end', bounds.periodEnd)
@@ -299,12 +301,13 @@ export async function createOrRegeneratePayRun(input?: {
 
     if (existingPeriod) {
       periodId = existingPeriod.id
+      payCycle = existingPeriod.cycle as PayCycle
     } else {
       const { data: created, error } = await admin
         .from('pay_periods')
         .insert({
           hotel_id: hotelId,
-          cycle,
+          cycle: payCycle,
           period_start: periodStart,
           period_end: periodEnd,
           status: 'open',
@@ -444,7 +447,7 @@ export async function createOrRegeneratePayRun(input?: {
       commission: commissionByProfile.get(pid) ?? 0,
       allowances: 0,
       otherDeductions: 0,
-      cycle,
+      cycle: payCycle,
     })
     return {
       hotel_id: hotelId,
@@ -838,9 +841,8 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
         description: `Payroll – ${label} (gross + employer SSNIT 13%)`,
         amount: payrollLabourExpense(
           Number(fresh.total_net),
-          Number(fresh.total_ssnit_employee ?? 0),
+          Number(fresh.total_deductions ?? 0),
           Number(fresh.total_ssnit_employer ?? 0),
-          Number(fresh.total_paye ?? 0),
         ),
         expense_date: period?.period_end ?? now.slice(0, 10),
         vendor: 'Staff payroll',
@@ -904,9 +906,8 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
       totalPaye: Number(fresh.total_paye ?? 0),
       expenseAmount: payrollLabourExpense(
         Number(fresh.total_net),
-        Number(fresh.total_ssnit_employee ?? 0),
+        Number(fresh.total_deductions ?? 0),
         Number(fresh.total_ssnit_employer ?? 0),
-        Number(fresh.total_paye ?? 0),
       ),
     },
   })

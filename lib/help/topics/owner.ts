@@ -131,7 +131,7 @@ export const ownerHelpTopics: HelpTopic[] = [
       'Payroll → add a housekeeping commission rule if cleaners earn per job.',
       'Run payroll for the period, review lines, approve, then mark paid.',
       'SSNIT is 5.5% of basic (staff deduction) plus 13% employer (hotel cost). Remittance is 18.5%. Commission and allowances are not in the SSNIT base.',
-      'PAYE is calculated after SSNIT: chargeable income is gross cash (basic + commission + allowances) minus the 5.5% staff SSNIT, then 2026 GRA monthly bands. Weekly/biweekly runs use scaled bands. Extra provident-fund relief (up to 16.5%) is not in this version.',
+      'PAYE is calculated after SSNIT: chargeable income is gross cash (basic + commission + allowances) minus the 5.5% staff SSNIT, then 2026 GRA monthly bands. Weekly/biweekly pay is converted to a monthly equivalent, taxed, then scaled back. Extra provident-fund relief (up to 16.5%) is not in this version.',
       'Export payslips or the MoMo/bank checklist CSV for disbursement (checklist uses net after SSNIT and PAYE).',
     ],
     href: '/owner/payroll',

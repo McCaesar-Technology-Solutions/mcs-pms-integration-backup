@@ -312,6 +312,8 @@ export async function loadPayrollOverview(
           momoNumber: isOwner ? (comp?.momoNumber ?? null) : null,
           bankName: isOwner ? (comp?.bankName ?? null) : null,
           bankAccount: isOwner ? (comp?.bankAccount ?? null) : null,
+          tin: isOwner ? (comp?.tin ?? null) : null,
+          ssnitNumber: isOwner ? (comp?.ssnitNumber ?? null) : null,
         }
       })
     }

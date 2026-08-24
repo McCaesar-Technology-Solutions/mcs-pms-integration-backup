@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
-import { formatPeriodLabel } from '@/lib/payroll/calculate'
+import { formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
+import { computeChargeableIncome } from '@/lib/payroll/paye'
 import { otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
 import type { CommissionEntryRow, PayRunLineRow, PayRunRow } from '@/lib/payroll/types'
 
@@ -69,12 +70,23 @@ export function downloadPayslipPdf(input: {
     ['Commission', money(input.line.commission)],
     ['Allowances', money(input.line.allowances)],
     ['SSNIT (staff 5.5%)', `− ${money(input.line.ssnitEmployee)}`],
+    [
+      'Chargeable income',
+      money(
+        computeChargeableIncome(
+          roundMoney(input.line.basePay + input.line.commission + input.line.allowances),
+          input.line.ssnitEmployee,
+        ),
+      ),
+    ],
     ['PAYE', `− ${money(input.line.paye)}`],
   ]
   if (otherDeductions > 0) {
     rows.push(['Other deductions', `− ${money(otherDeductions)}`])
   }
   rows.push(['Net pay', money(input.line.netPay)], ['Status', input.line.status])
+  if (input.line.tin) rows.push(['TIN', input.line.tin])
+  if (input.line.ssnitNumber) rows.push(['SSNIT number', input.line.ssnitNumber])
 
   for (const [label, value] of rows) {
     doc.setFont('helvetica', 'normal')

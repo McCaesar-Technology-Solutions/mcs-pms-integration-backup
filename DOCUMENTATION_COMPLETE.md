@@ -40,7 +40,7 @@ Documentation aligned with the **Supabase-backed** application (August 2026). Us
 
 - Online payment gateway enabled in production (`PAYMENTS_ENABLED` — Paystack path exists, off by default)
 - Booking.com / other OTA iCal (Airbnb iCal is shipped)
-- Payroll Phase 2 (PAYE/SSNIT engine, timesheets, self-service slips)
+- Payroll Phase 2 (timesheets, self-service slips, PAYE reliefs / provident fund, SSNIT ceiling)
 
 ---
 

@@ -154,17 +154,13 @@ export function isPayLineSsnitStale(line: {
   )
 }
 
-/** P&L labour = gross + employer 13% = take-home + SSNIT 5.5% + PAYE + employer 13%. */
+/** P&L labour = gross + employer 13% = take-home + all staff deductions + employer SSNIT. */
 export function payrollLabourExpense(
   totalNet: number,
-  totalSsnitEmployee: number,
+  totalDeductions: number,
   totalSsnitEmployer: number,
-  totalPaye = 0,
 ): number {
   return roundMoney(
-    Math.max(0, totalNet) +
-      Math.max(0, totalSsnitEmployee) +
-      Math.max(0, totalPaye) +
-      Math.max(0, totalSsnitEmployer),
+    Math.max(0, totalNet) + Math.max(0, totalDeductions) + Math.max(0, totalSsnitEmployer),
   )
 }

@@ -88,6 +88,8 @@ export interface PayRunLineRow {
   momoNumber?: string | null
   bankName?: string | null
   bankAccount?: string | null
+  tin?: string | null
+  ssnitNumber?: string | null
 }
 
 export interface CommissionRuleRow {

@@ -273,9 +273,9 @@ You **cannot** refund invoice payments — send those to the owner.
 
 **Path:** `/manager/payroll`
 
-Prepare a **draft** pay run for the period. The owner sets pay rates, approves, marks paid, and exports MoMo/bank files.
+Prepare a **draft** pay run for the period. You will see SSNIT (5.5% staff / 13% employer) and PAYE on the draft. The owner sets pay rates, approves, marks paid, and exports MoMo/bank files.
 
-You cannot change compensation or commission rules.
+Regenerate a draft if figures look like they predate SSNIT or PAYE. You cannot change compensation or commission rules.
 
 ---
 

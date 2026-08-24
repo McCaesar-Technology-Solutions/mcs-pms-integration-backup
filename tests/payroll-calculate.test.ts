@@ -167,17 +167,20 @@ describe('SSNIT on basic pay', () => {
       allowances: 0,
       otherDeductions: 0,
     })
-    const expense = payrollLabourExpense(
-      line.netPay,
-      line.ssnitEmployee,
-      line.ssnitEmployer,
-      line.paye,
-    )
+    const expense = payrollLabourExpense(line.netPay, line.deductions, line.ssnitEmployer)
     expect(expense).toBe(2260)
     expect(expense).toBe(roundMoney(2000 + line.ssnitEmployer))
-    expect(expense).toBe(
-      roundMoney(line.netPay + line.ssnitEmployee + line.paye + line.ssnitEmployer),
-    )
+    expect(expense).toBe(roundMoney(line.netPay + line.deductions + line.ssnitEmployer))
+  })
+
+  it('does not drop other deductions from labour expense', () => {
+    const line = applyPayrollLine({
+      basePay: 2000,
+      commission: 0,
+      allowances: 0,
+      otherDeductions: 50,
+    })
+    expect(payrollLabourExpense(line.netPay, line.deductions, line.ssnitEmployer)).toBe(2260)
   })
 })
 
@@ -214,6 +217,20 @@ describe('PAYE 2026 GRA monthly bands', () => {
     })
     expect(withOther.paye).toBe(without.paye)
     expect(withOther.netPay).toBe(roundMoney(without.netPay - 50))
+  })
+
+  it('scales weekly PAYE from the monthly GRA result', () => {
+    const scale = 12 / 52
+    const weeklyPay = 436.15
+    const monthlyEquivalent = roundMoney(weeklyPay / scale)
+    expect(computePaye(weeklyPay, 'weekly')).toBe(
+      roundMoney(computePaye(monthlyEquivalent, 'monthly') * scale),
+    )
+  })
+
+  it('taxes income above the 30% slice at 35%', () => {
+    const atCap = computePaye(50416.67)
+    expect(computePaye(50417.67)).toBe(roundMoney(atCap + 0.35))
   })
 })
 
@@ -266,7 +283,14 @@ describe('payroll CSV', () => {
     })
     const cols = csv.find((row) => row[0] === 'Staff')
     expect(cols).toEqual(
-      expect.arrayContaining(['SSNIT staff', 'SSNIT employer', 'SSNIT remittance', 'PAYE']),
+      expect.arrayContaining([
+        'SSNIT staff',
+        'SSNIT employer',
+        'SSNIT remittance',
+        'PAYE',
+        'TIN',
+        'SSNIT number',
+      ]),
     )
     expect(csv.some((row) => row.includes('370'))).toBe(true)
   })

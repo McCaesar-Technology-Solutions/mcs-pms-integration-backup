@@ -38,6 +38,7 @@ import {
 import { downloadCsv } from '@/lib/export/download-csv'
 import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
 import { applyPayrollLine, isPayLineStatutoryStale, otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
+import { computeChargeableIncome } from '@/lib/payroll/paye'
 import { buildMoMoPaymentChecklist, buildPayRunCsv } from '@/lib/payroll/exports'
 import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/payslip'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
@@ -382,7 +383,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
               {formatGhs(run?.totalNet ?? 0)}
             </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">Staff take-home after SSNIT 5.5%</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Staff take-home after SSNIT and PAYE</p>
             <div className="mt-2">
               <TrendPill value={netDelta} />
             </div>
@@ -875,6 +876,20 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
               <div>
                 <p className="text-xs text-muted-foreground">SSNIT staff 5.5%</p>
                 <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.ssnitEmployee)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Chargeable income</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>
+                  {formatGhs(
+                    computeChargeableIncome(
+                      roundMoney(
+                        viewLine.basePay + viewLine.commission + viewLine.allowances,
+                      ),
+                      viewLine.ssnitEmployee,
+                    ),
+                  )}
+                </p>
+                <p className="text-[11px] text-muted-foreground">Gross less staff SSNIT</p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">SSNIT employer 13%</p>

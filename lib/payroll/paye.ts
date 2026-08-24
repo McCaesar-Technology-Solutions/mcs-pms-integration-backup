@@ -3,7 +3,8 @@ import type { PayCycle } from '@/lib/payroll/types'
 
 /**
  * 2026 GRA monthly PAYE band widths (GHS) and rates.
- * Weekly / biweekly runs use the same structure scaled by 12/52 and 12/26.
+ * Non-monthly cycles convert chargeable income to a monthly equivalent, apply these
+ * bands, then scale tax back (12/52 weekly, 12/26 biweekly).
  */
 export const PAYE_MONTHLY_BANDS: ReadonlyArray<{ width: number; rate: number }> = [
   { width: 490, rate: 0 },
@@ -25,18 +26,26 @@ export function computeChargeableIncome(gross: number, ssnitEmployee: number): n
   return roundMoney(Math.max(0, roundMoney(gross) - Math.max(0, ssnitEmployee)))
 }
 
-export function computePaye(chargeableIncome: number, cycle: PayCycle = 'monthly'): number {
-  let remaining = Math.max(0, roundMoney(chargeableIncome))
+function applyMonthlyBands(chargeable: number): number {
+  let remaining = Math.max(0, roundMoney(chargeable))
   if (remaining === 0) return 0
 
-  const scale = payeBandScale(cycle)
   let tax = 0
   for (const band of PAYE_MONTHLY_BANDS) {
     if (remaining <= 0) break
-    const width = Number.isFinite(band.width) ? roundMoney(band.width * scale) : remaining
+    const width = Number.isFinite(band.width) ? band.width : remaining
     const slice = Math.min(remaining, width)
     tax += slice * band.rate
     remaining = roundMoney(remaining - slice)
   }
   return roundMoney(tax)
+}
+
+export function computePaye(chargeableIncome: number, cycle: PayCycle = 'monthly'): number {
+  const chargeable = Math.max(0, roundMoney(chargeableIncome))
+  if (chargeable === 0) return 0
+  const scale = payeBandScale(cycle)
+  if (scale === 1) return applyMonthlyBands(chargeable)
+  const monthlyEquivalent = roundMoney(chargeable / scale)
+  return roundMoney(applyMonthlyBands(monthlyEquivalent) * scale)
 }

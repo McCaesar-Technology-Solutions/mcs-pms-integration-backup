@@ -342,8 +342,8 @@ Record property expenses (category, amount, date, notes). Delete when entered in
 2. Add a **housekeeping commission** rule if cleaners earn per completed clean.
 3. **Run payroll** for the period → review lines → **Approve** → **Mark paid**.
 4. **SSNIT:** 5.5% of **basic pay** is deducted from staff take-home; 13% is the hotel’s employer contribution (not paid to staff). Remittance to SSNIT is **18.5%** of basic. Commission and allowances are not included.
-5. **PAYE:** After SSNIT, chargeable income is **gross cash minus staff 5.5%**, then 2026 GRA monthly bands (first ₵490 at 0%, then 5% / 10% / 17.5% / 25% / 30% / 35%). Weekly or biweekly periods use scaled bands. Extra approved reliefs / provident fund (up to 16.5%) are not modelled yet. Mark paid posts labour expense as **gross + employer 13%** (take-home plus SSNIT 5.5%, PAYE, and employer 13%).
-6. Export **payslip PDF**, pay-run summary, or MoMo/bank checklist CSV (checklist uses net after SSNIT and PAYE).
+5. **PAYE:** After SSNIT, chargeable income is **gross cash minus staff 5.5%**, then 2026 GRA monthly bands (first ₵490 at 0%, then 5% / 10% / 17.5% / 25% / 30% / 35%). Weekly or biweekly pay is converted to a monthly equivalent, taxed, then scaled back (12/52 or 12/26). Extra approved reliefs / provident fund (up to 16.5%) are not modelled yet. Mark paid posts labour expense as **gross + employer 13%**.
+6. Export **payslip PDF**, pay-run summary, or CSV (TIN and SSNIT number on the owner CSV). MoMo/bank checklist uses net after SSNIT and PAYE.
 
 Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and export disbursement files. If a draft was created before SSNIT or PAYE, **regenerate** it so the statutory amounts are stored on the lines.
 
