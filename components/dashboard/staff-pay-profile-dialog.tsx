@@ -135,7 +135,10 @@ export function StaffPayProfileDialog({
           <FormField label="TIN">
             <input className={APP_FIELD_CLASS} value={tin} onChange={(e) => setTin(e.target.value)} />
           </FormField>
-          <FormField label="SSNIT number">
+          <FormField
+            label="SSNIT number"
+            hint="Staff ID only. Payroll deducts 5.5% of basic pay and adds 13% as hotel cost (18.5% remittance). Commission and allowances are not included."
+          >
             <input
               className={APP_FIELD_CLASS}
               value={ssnitNumber}

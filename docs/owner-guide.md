@@ -341,10 +341,10 @@ Record property expenses (category, amount, date, notes). Delete when entered in
 1. **Staff → Set pay** on each person (base pay, MoMo/bank, TIN/SSNIT, include in payroll).
 2. Add a **housekeeping commission** rule if cleaners earn per completed clean.
 3. **Run payroll** for the period → review lines → **Approve** → **Mark paid**.
-4. **SSNIT:** 5.5% of **basic pay** is deducted from staff take-home; 13% is the hotel’s employer contribution (not paid to staff). Remittance to SSNIT is **18.5%** of basic. Commission and allowances are not included. Mark paid posts labour expense as take-home **plus** the employer 13%.
+4. **SSNIT:** 5.5% of **basic pay** is deducted from staff take-home; 13% is the hotel’s employer contribution (not paid to staff). Remittance to SSNIT is **18.5%** of basic. Commission and allowances are not included. Mark paid posts labour expense as **gross + employer 13%** (take-home plus the 18.5% remittance due).
 5. Export **payslip PDF**, pay-run summary, or MoMo/bank checklist CSV (checklist uses net after the staff 5.5%).
 
-Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and export disbursement files.
+Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and export disbursement files. If a draft was created before SSNIT, **regenerate** it so 5.5% / 13% is stored on the lines.
 
 ---
 

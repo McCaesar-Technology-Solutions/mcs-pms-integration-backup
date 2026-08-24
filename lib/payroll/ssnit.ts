@@ -63,3 +63,25 @@ export function applySsnitToPayLine(input: {
     netPay: computeNetPay({ basePay, commission, allowances, deductions }),
   }
 }
+
+export function isPayLineSsnitStale(line: {
+  status: string
+  basePay: number
+  ssnitEmployee: number
+  ssnitEmployer: number
+}): boolean {
+  if (line.status === 'excluded') return false
+  const expected = computeSsnit(line.basePay)
+  return expected.employee !== line.ssnitEmployee || expected.employer !== line.ssnitEmployer
+}
+
+/** P&L labour = gross + employer 13% = take-home + staff 5.5% withheld + employer 13%. */
+export function payrollLabourExpense(
+  totalNet: number,
+  totalSsnitEmployee: number,
+  totalSsnitEmployer: number,
+): number {
+  return roundMoney(
+    Math.max(0, totalNet) + Math.max(0, totalSsnitEmployee) + Math.max(0, totalSsnitEmployer),
+  )
+}

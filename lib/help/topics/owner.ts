@@ -125,7 +125,7 @@ export const ownerHelpTopics: HelpTopic[] = [
   {
     id: 'payroll',
     title: 'Run staff payroll',
-    summary: 'Pay profiles, commissions from cleans, and payouts.',
+    summary: 'Pay profiles, SSNIT on basic, commissions from cleans, and payouts.',
     steps: [
       'Staff → Set pay on each team member (base pay, MoMo/bank, TIN/SSNIT).',
       'Payroll → add a housekeeping commission rule if cleaners earn per job.',

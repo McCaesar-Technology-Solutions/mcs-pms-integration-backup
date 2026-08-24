@@ -37,7 +37,7 @@ import {
 } from '@/components/ui/centered-modal'
 import { downloadCsv } from '@/lib/export/download-csv'
 import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
-import { computeSsnit, otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
+import { applySsnitToPayLine, isPayLineSsnitStale, otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
 import { buildMoMoPaymentChecklist, buildPayRunCsv } from '@/lib/payroll/exports'
 import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/payslip'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
@@ -145,6 +145,14 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       )
     })
   }, [data.lines, search, statusFilter])
+
+  const ssnitNeedsRefresh = useMemo(
+    () =>
+      Boolean(run) &&
+      (run.status === 'draft' || run.status === 'pending_approval') &&
+      data.lines.some(isPayLineSsnitStale),
+    [run, data.lines],
+  )
 
   const year = new Date().getFullYear()
   const paidYtdNet = useMemo(
@@ -433,6 +441,18 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             </p>
             <p className="text-[11px] text-muted-foreground">Due to SSNIT on basic pay</p>
           </div>
+        </div>
+      )}
+
+      {ssnitNeedsRefresh && (
+        <div className="soft-panel px-4 py-3">
+          <p className="text-sm font-medium text-foreground">SSNIT not applied on this draft</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Lines still use take-home from before SSNIT (or basic pay no longer matches 5.5% / 13%).
+            {canRegenerate
+              ? ' Use Regenerate draft to apply staff 5.5% and employer 13% on basic pay. Approved or paid runs are left as stored.'
+              : ' Ask the owner to regenerate this draft. Approved or paid runs are left as stored.'}
+          </p>
         </div>
       )}
 
@@ -831,6 +851,10 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 </p>
               </div>
               <div>
+                <p className="text-xs text-muted-foreground">Allowances</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.allowances)}</p>
+              </div>
+              <div>
                 <p className="text-xs text-muted-foreground">SSNIT staff 5.5%</p>
                 <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.ssnitEmployee)}</p>
               </div>
@@ -840,8 +864,12 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 <p className="text-[11px] text-muted-foreground">Hotel cost — not paid to staff</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Deductions</p>
-                <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.deductions)}</p>
+                <p className="text-xs text-muted-foreground">Other deductions</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>
+                  {formatGhs(
+                    otherDeductionsExcludingSsnit(viewLine.deductions, viewLine.ssnitEmployee),
+                  )}
+                </p>
               </div>
               <div>
                 <p className="text-xs text-muted-foreground">Net payout</p>
@@ -939,7 +967,12 @@ function EditLineModal({
   )
   const [reason, setReason] = useState(line.overrideReason ?? '')
   const [notes, setNotes] = useState(line.notes ?? '')
-  const previewSsnit = computeSsnit(Number(basePay) || 0)
+  const preview = applySsnitToPayLine({
+    basePay: Number(basePay) || 0,
+    commission: Number(commission) || 0,
+    allowances: Number(allowances) || 0,
+    otherDeductions: Number(deductions) || 0,
+  })
 
   return (
     <CenteredModal open onClose={onClose} className="max-w-md" aria-label="Edit pay line">
@@ -992,13 +1025,20 @@ function EditLineModal({
           <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
             <div>
               <p className="text-[11px] text-muted-foreground">Staff 5.5%</p>
-              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(previewSsnit.employee)}</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.ssnitEmployee)}</p>
             </div>
             <div>
               <p className="text-[11px] text-muted-foreground">Employer 13% (not paid to staff)</p>
-              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(previewSsnit.employer)}</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.ssnitEmployer)}</p>
             </div>
           </div>
+          <p className={`mt-2 text-xs text-muted-foreground`}>
+            Staff 5.5% is added to other deductions on save. Estimated net{' '}
+            <span className={`font-semibold text-foreground ${MONEY_CLASS}`}>
+              {formatGhs(preview.netPay)}
+            </span>
+            .
+          </p>
         </div>
         <div className="sm:col-span-2">
           <FormField label="Reason for change">

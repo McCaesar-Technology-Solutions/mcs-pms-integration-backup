@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import { formatPeriodLabel } from '@/lib/payroll/calculate'
+import { formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
 import { otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
 import type { CommissionEntryRow, PayRunLineRow, PayRunRow } from '@/lib/payroll/types'
 
@@ -148,7 +148,7 @@ export function downloadPayRunSummaryPdf(input: {
   doc.text(`Period: ${period} · Status: ${input.run.status}`, margin, y)
   y += 6
   doc.text(
-    `Net ${money(input.run.totalNet)} · Staff SSNIT ${money(input.run.totalSsnitEmployee)} · Employer SSNIT ${money(input.run.totalSsnitEmployer)} · Remittance ${money(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer)} · ${input.run.employeeCount} staff`,
+    `Net ${money(input.run.totalNet)} · Staff SSNIT ${money(input.run.totalSsnitEmployee)} · Employer SSNIT ${money(input.run.totalSsnitEmployer)} · Remittance ${money(roundMoney(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer))} · ${input.run.employeeCount} staff`,
     margin,
     y,
     { maxWidth: 180 },

@@ -12,11 +12,14 @@ import {
   applySsnitToPayLine,
   computeSsnit,
   deductionsIncludingSsnit,
+  isPayLineSsnitStale,
   otherDeductionsExcludingSsnit,
+  payrollLabourExpense,
   SSNIT_EMPLOYEE_RATE,
   SSNIT_EMPLOYER_RATE,
   SSNIT_REMITTANCE_RATE,
 } from '@/lib/payroll/ssnit'
+import { buildPayRunCsv } from '@/lib/payroll/exports'
 import { canAccessPayroll, canManagePayrollRates } from '@/lib/auth/tenant-access'
 
 describe('payroll calculate', () => {
@@ -121,6 +124,91 @@ describe('SSNIT on basic pay', () => {
     expect(line.ssnitEmployee).toBe(110)
     expect(line.ssnitEmployer).toBe(260)
     expect(line.netPay).toBe(2390)
+  })
+
+  it('flags draft lines that still have no SSNIT on basic pay', () => {
+    expect(
+      isPayLineSsnitStale({
+        status: 'unpaid',
+        basePay: 2000,
+        ssnitEmployee: 0,
+        ssnitEmployer: 0,
+      }),
+    ).toBe(true)
+    expect(
+      isPayLineSsnitStale({
+        status: 'unpaid',
+        basePay: 2000,
+        ssnitEmployee: 110,
+        ssnitEmployer: 260,
+      }),
+    ).toBe(false)
+  })
+
+  it('posts labour expense as gross plus employer 13%', () => {
+    const line = applySsnitToPayLine({
+      basePay: 2000,
+      commission: 0,
+      allowances: 0,
+      otherDeductions: 0,
+    })
+    const expense = payrollLabourExpense(line.netPay, line.ssnitEmployee, line.ssnitEmployer)
+    expect(expense).toBe(2260)
+    expect(expense).toBe(roundMoney(2000 + line.ssnitEmployer))
+    expect(expense).toBe(roundMoney(line.netPay + line.ssnitEmployee + line.ssnitEmployer))
+  })
+})
+
+describe('payroll CSV', () => {
+  it('includes SSNIT staff, employer, and remittance columns', () => {
+    const csv = buildPayRunCsv({
+      hotelName: 'Test Hotel',
+      run: {
+        id: 'r1',
+        hotelId: 'h1',
+        payPeriodId: 'p1',
+        status: 'draft',
+        totalBase: 2000,
+        totalCommission: 0,
+        totalAllowances: 0,
+        totalDeductions: 110,
+        totalNet: 1890,
+        totalSsnitEmployee: 110,
+        totalSsnitEmployer: 260,
+        employeeCount: 1,
+        notes: null,
+        approvedAt: null,
+        paidAt: null,
+        expenseId: null,
+      },
+      lines: [
+        {
+          id: 'l1',
+          hotelId: 'h1',
+          payRunId: 'r1',
+          profileId: 's1',
+          basePay: 2000,
+          commission: 0,
+          allowances: 0,
+          deductions: 110,
+          ssnitEmployee: 110,
+          ssnitEmployer: 260,
+          netPay: 1890,
+          status: 'unpaid',
+          overrideReason: null,
+          notes: null,
+          staffName: 'Ama',
+          staffRole: 'technician',
+          staffSpecialty: null,
+          profileImagePath: null,
+        },
+      ],
+    })
+    const cols = csv.find((row) => row[0] === 'Staff')
+    expect(cols).toEqual(
+      expect.arrayContaining(['SSNIT staff', 'SSNIT employer', 'SSNIT remittance']),
+    )
+    expect(csv.some((row) => row.includes('370'))).toBe(true)
   })
 })
 

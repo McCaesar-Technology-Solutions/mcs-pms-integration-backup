@@ -11,7 +11,7 @@ import {
   roundMoney,
   sumRunTotals,
 } from '@/lib/payroll/calculate'
-import { applySsnitToPayLine } from '@/lib/payroll/ssnit'
+import { applySsnitToPayLine, payrollLabourExpense } from '@/lib/payroll/ssnit'
 import type { PayCycle, PayType } from '@/lib/payroll/types'
 
 export type PayrollActionResult<T = void> =
@@ -820,8 +820,12 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
       .insert({
         hotel_id: hotelId,
         category: 'Payroll',
-        description: `Payroll – ${label} (staff take-home + employer SSNIT 13%)`,
-        amount: roundMoney(Number(fresh.total_net) + Number(fresh.total_ssnit_employer ?? 0)),
+        description: `Payroll – ${label} (gross + employer SSNIT 13%)`,
+        amount: payrollLabourExpense(
+          Number(fresh.total_net),
+          Number(fresh.total_ssnit_employee ?? 0),
+          Number(fresh.total_ssnit_employer ?? 0),
+        ),
         expense_date: period?.period_end ?? now.slice(0, 10),
         vendor: 'Staff payroll',
         payment_status: 'paid',
@@ -879,9 +883,12 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
     details: {
       expenseId,
       totalNet: Number(fresh.total_net),
+      totalSsnitEmployee: Number(fresh.total_ssnit_employee ?? 0),
       totalSsnitEmployer: Number(fresh.total_ssnit_employer ?? 0),
-      expenseAmount: roundMoney(
-        Number(fresh.total_net) + Number(fresh.total_ssnit_employer ?? 0),
+      expenseAmount: payrollLabourExpense(
+        Number(fresh.total_net),
+        Number(fresh.total_ssnit_employee ?? 0),
+        Number(fresh.total_ssnit_employer ?? 0),
       ),
     },
   })

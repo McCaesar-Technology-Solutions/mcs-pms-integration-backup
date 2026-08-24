@@ -32,7 +32,7 @@ export function buildPayRunCsv(input: {
       'SSNIT staff',
       'SSNIT employer',
       'SSNIT remittance',
-      'Deductions',
+      'Deductions (incl. staff SSNIT)',
       'Net pay',
       'Status',
       'MoMo',
