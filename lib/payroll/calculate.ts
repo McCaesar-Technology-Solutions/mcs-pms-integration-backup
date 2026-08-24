@@ -97,6 +97,7 @@ export function sumRunTotals(
     status: string
     ssnitEmployee?: number
     ssnitEmployer?: number
+    paye?: number
   }>,
 ) {
   const included = lines.filter((l) => l.status !== 'excluded')
@@ -108,6 +109,7 @@ export function sumRunTotals(
     totalNet: roundMoney(included.reduce((s, l) => s + l.netPay, 0)),
     totalSsnitEmployee: roundMoney(included.reduce((s, l) => s + (l.ssnitEmployee ?? 0), 0)),
     totalSsnitEmployer: roundMoney(included.reduce((s, l) => s + (l.ssnitEmployer ?? 0), 0)),
+    totalPaye: roundMoney(included.reduce((s, l) => s + (l.paye ?? 0), 0)),
     employeeCount: included.length,
   }
 }

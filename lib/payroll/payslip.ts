@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
-import { formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
-import { otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
+import { formatPeriodLabel } from '@/lib/payroll/calculate'
+import { otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
 import type { CommissionEntryRow, PayRunLineRow, PayRunRow } from '@/lib/payroll/types'
 
 const BRAND = {
@@ -59,15 +59,17 @@ export function downloadPayslipPdf(input: {
   doc.line(margin, y, 210 - margin, y)
   y += 10
 
-  const otherDeductions = otherDeductionsExcludingSsnit(
+  const otherDeductions = otherDeductionsExcludingStatutory(
     input.line.deductions,
     input.line.ssnitEmployee,
+    input.line.paye,
   )
   const rows: Array<[string, string]> = [
     ['Base pay', money(input.line.basePay)],
     ['Commission', money(input.line.commission)],
     ['Allowances', money(input.line.allowances)],
     ['SSNIT (staff 5.5%)', `− ${money(input.line.ssnitEmployee)}`],
+    ['PAYE', `− ${money(input.line.paye)}`],
   ]
   if (otherDeductions > 0) {
     rows.push(['Other deductions', `− ${money(otherDeductions)}`])
@@ -112,7 +114,7 @@ export function downloadPayslipPdf(input: {
   doc.setFontSize(8)
   doc.setTextColor(...BRAND.muted)
   doc.text(
-    'Employer SSNIT 13% of basic is the hotel’s contribution and is not deducted from this slip.',
+    'PAYE uses 2026 GRA monthly bands on chargeable income (gross cash less staff SSNIT 5.5%). Employer SSNIT 13% of basic is the hotel’s contribution and is not deducted from this slip.',
     margin,
     y,
     { maxWidth: 174 },
@@ -148,7 +150,7 @@ export function downloadPayRunSummaryPdf(input: {
   doc.text(`Period: ${period} · Status: ${input.run.status}`, margin, y)
   y += 6
   doc.text(
-    `Net ${money(input.run.totalNet)} · Staff SSNIT ${money(input.run.totalSsnitEmployee)} · Employer SSNIT ${money(input.run.totalSsnitEmployer)} · Remittance ${money(roundMoney(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer))} · ${input.run.employeeCount} staff`,
+    `Net ${money(input.run.totalNet)} · PAYE ${money(input.run.totalPaye)} · Staff SSNIT ${money(input.run.totalSsnitEmployee)} · Employer SSNIT ${money(input.run.totalSsnitEmployer)} · ${input.run.employeeCount} staff`,
     margin,
     y,
     { maxWidth: 180 },

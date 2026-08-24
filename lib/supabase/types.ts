@@ -2857,6 +2857,7 @@ export type Database = {
           total_net: number
           total_ssnit_employee: number
           total_ssnit_employer: number
+          total_paye: number
           employee_count: number
           notes: string | null
           created_by: string | null
@@ -2880,6 +2881,7 @@ export type Database = {
           total_net?: number
           total_ssnit_employee?: number
           total_ssnit_employer?: number
+          total_paye?: number
           employee_count?: number
           notes?: string | null
           created_by?: string | null
@@ -2903,6 +2905,7 @@ export type Database = {
           total_net?: number
           total_ssnit_employee?: number
           total_ssnit_employer?: number
+          total_paye?: number
           employee_count?: number
           notes?: string | null
           created_by?: string | null
@@ -2928,6 +2931,7 @@ export type Database = {
           deductions: number
           ssnit_employee: number
           ssnit_employer: number
+          paye: number
           net_pay: number
           status: 'unpaid' | 'paid' | 'excluded'
           override_reason: string | null
@@ -2946,6 +2950,7 @@ export type Database = {
           deductions?: number
           ssnit_employee?: number
           ssnit_employer?: number
+          paye?: number
           net_pay?: number
           status?: 'unpaid' | 'paid' | 'excluded'
           override_reason?: string | null
@@ -2964,6 +2969,7 @@ export type Database = {
           deductions?: number
           ssnit_employee?: number
           ssnit_employer?: number
+          paye?: number
           net_pay?: number
           status?: 'unpaid' | 'paid' | 'excluded'
           override_reason?: string | null

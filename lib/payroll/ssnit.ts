@@ -1,4 +1,6 @@
 import { computeNetPay, roundMoney } from '@/lib/payroll/calculate'
+import { computeChargeableIncome, computePaye } from '@/lib/payroll/paye'
+import type { PayCycle } from '@/lib/payroll/types'
 
 /** Ghana SSNIT on basic pay (not commission or allowances). */
 export const SSNIT_EMPLOYEE_RATE = 0.055
@@ -20,22 +22,45 @@ export function computeSsnit(basicPay: number): {
   }
 }
 
+export function deductionsIncludingStatutory(
+  otherDeductions: number,
+  ssnitEmployee: number,
+  paye: number,
+): number {
+  return roundMoney(Math.max(0, otherDeductions) + Math.max(0, ssnitEmployee) + Math.max(0, paye))
+}
+
 export function deductionsIncludingSsnit(otherDeductions: number, ssnitEmployee: number): number {
-  return roundMoney(Math.max(0, otherDeductions) + Math.max(0, ssnitEmployee))
+  return deductionsIncludingStatutory(otherDeductions, ssnitEmployee, 0)
+}
+
+export function otherDeductionsExcludingStatutory(
+  totalDeductions: number,
+  ssnitEmployee: number,
+  paye: number,
+): number {
+  return roundMoney(
+    Math.max(
+      0,
+      roundMoney(totalDeductions) - Math.max(0, ssnitEmployee) - Math.max(0, paye),
+    ),
+  )
 }
 
 export function otherDeductionsExcludingSsnit(
   totalDeductions: number,
   ssnitEmployee: number,
+  paye = 0,
 ): number {
-  return roundMoney(Math.max(0, roundMoney(totalDeductions) - Math.max(0, ssnitEmployee)))
+  return otherDeductionsExcludingStatutory(totalDeductions, ssnitEmployee, paye)
 }
 
-export function applySsnitToPayLine(input: {
+export function applyPayrollLine(input: {
   basePay: number
   commission: number
   allowances: number
   otherDeductions: number
+  cycle?: PayCycle
 }): {
   basePay: number
   commission: number
@@ -43,6 +68,8 @@ export function applySsnitToPayLine(input: {
   ssnitEmployee: number
   ssnitEmployer: number
   remittance: number
+  chargeableIncome: number
+  paye: number
   deductions: number
   netPay: number
 } {
@@ -50,8 +77,12 @@ export function applySsnitToPayLine(input: {
   const commission = roundMoney(Math.max(0, input.commission))
   const allowances = roundMoney(Math.max(0, input.allowances))
   const otherDeductions = roundMoney(Math.max(0, input.otherDeductions))
+  const cycle = input.cycle ?? 'monthly'
   const ssnit = computeSsnit(basePay)
-  const deductions = deductionsIncludingSsnit(otherDeductions, ssnit.employee)
+  const gross = roundMoney(basePay + commission + allowances)
+  const chargeableIncome = computeChargeableIncome(gross, ssnit.employee)
+  const paye = computePaye(chargeableIncome, cycle)
+  const deductions = deductionsIncludingStatutory(otherDeductions, ssnit.employee, paye)
   return {
     basePay,
     commission,
@@ -59,9 +90,45 @@ export function applySsnitToPayLine(input: {
     ssnitEmployee: ssnit.employee,
     ssnitEmployer: ssnit.employer,
     remittance: ssnit.remittance,
+    chargeableIncome,
+    paye,
     deductions,
     netPay: computeNetPay({ basePay, commission, allowances, deductions }),
   }
+}
+
+/** @deprecated Use applyPayrollLine — kept for call-site compatibility. */
+export function applySsnitToPayLine(
+  input: Parameters<typeof applyPayrollLine>[0],
+): ReturnType<typeof applyPayrollLine> {
+  return applyPayrollLine(input)
+}
+
+export function isPayLineStatutoryStale(
+  line: {
+    status: string
+    basePay: number
+    commission: number
+    allowances: number
+    ssnitEmployee: number
+    ssnitEmployer: number
+    paye: number
+  },
+  cycle: PayCycle = 'monthly',
+): boolean {
+  if (line.status === 'excluded') return false
+  const expected = applyPayrollLine({
+    basePay: line.basePay,
+    commission: line.commission,
+    allowances: line.allowances,
+    otherDeductions: 0,
+    cycle,
+  })
+  return (
+    expected.ssnitEmployee !== line.ssnitEmployee ||
+    expected.ssnitEmployer !== line.ssnitEmployer ||
+    expected.paye !== line.paye
+  )
 }
 
 export function isPayLineSsnitStale(line: {
@@ -69,19 +136,35 @@ export function isPayLineSsnitStale(line: {
   basePay: number
   ssnitEmployee: number
   ssnitEmployer: number
+  commission?: number
+  allowances?: number
+  paye?: number
 }): boolean {
-  if (line.status === 'excluded') return false
-  const expected = computeSsnit(line.basePay)
-  return expected.employee !== line.ssnitEmployee || expected.employer !== line.ssnitEmployer
+  return isPayLineStatutoryStale(
+    {
+      status: line.status,
+      basePay: line.basePay,
+      commission: line.commission ?? 0,
+      allowances: line.allowances ?? 0,
+      ssnitEmployee: line.ssnitEmployee,
+      ssnitEmployer: line.ssnitEmployer,
+      paye: line.paye ?? 0,
+    },
+    'monthly',
+  )
 }
 
-/** P&L labour = gross + employer 13% = take-home + staff 5.5% withheld + employer 13%. */
+/** P&L labour = gross + employer 13% = take-home + SSNIT 5.5% + PAYE + employer 13%. */
 export function payrollLabourExpense(
   totalNet: number,
   totalSsnitEmployee: number,
   totalSsnitEmployer: number,
+  totalPaye = 0,
 ): number {
   return roundMoney(
-    Math.max(0, totalNet) + Math.max(0, totalSsnitEmployee) + Math.max(0, totalSsnitEmployer),
+    Math.max(0, totalNet) +
+      Math.max(0, totalSsnitEmployee) +
+      Math.max(0, totalPaye) +
+      Math.max(0, totalSsnitEmployer),
   )
 }

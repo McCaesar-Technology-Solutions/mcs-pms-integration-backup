@@ -37,12 +37,13 @@ import {
 } from '@/components/ui/centered-modal'
 import { downloadCsv } from '@/lib/export/download-csv'
 import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
-import { applySsnitToPayLine, isPayLineSsnitStale, otherDeductionsExcludingSsnit } from '@/lib/payroll/ssnit'
+import { applyPayrollLine, isPayLineStatutoryStale, otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
 import { buildMoMoPaymentChecklist, buildPayRunCsv } from '@/lib/payroll/exports'
 import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/payslip'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
 import type {
   CommissionRuleRow,
+  PayCycle,
   PayRunLineRow,
   PayrollOverviewData,
 } from '@/lib/payroll/types'
@@ -146,14 +147,16 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
     })
   }, [data.lines, search, statusFilter])
 
+  const payCycle: PayCycle = run?.cycle ?? data.settings.defaultCycle
+
   const ssnitNeedsRefresh = useMemo(
     () =>
       Boolean(
         run &&
           (run.status === 'draft' || run.status === 'pending_approval') &&
-          data.lines.some(isPayLineSsnitStale),
+          data.lines.some((line) => isPayLineStatutoryStale(line, payCycle)),
       ),
-    [run, data.lines],
+    [run, data.lines, payCycle],
   )
 
   const year = new Date().getFullYear()
@@ -421,7 +424,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       </div>
 
       {run && (
-        <div className="soft-panel grid gap-3 px-4 py-3 sm:grid-cols-3">
+        <div className="soft-panel grid gap-3 px-4 py-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-xs font-medium text-muted-foreground">Staff SSNIT 5.5%</p>
             <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
@@ -437,6 +440,13 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             <p className="text-[11px] text-muted-foreground">Hotel cost — not paid to staff</p>
           </div>
           <div>
+            <p className="text-xs font-medium text-muted-foreground">PAYE</p>
+            <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
+              {formatGhs(run.totalPaye)}
+            </p>
+            <p className="text-[11px] text-muted-foreground">GRA 2026 bands after SSNIT</p>
+          </div>
+          <div>
             <p className="text-xs font-medium text-muted-foreground">SSNIT remittance 18.5%</p>
             <p className={`mt-1 text-lg font-semibold text-foreground ${MONEY_CLASS}`}>
               {formatGhs(roundMoney(run.totalSsnitEmployee + run.totalSsnitEmployer))}
@@ -448,11 +458,12 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
 
       {ssnitNeedsRefresh && (
         <div className="soft-panel px-4 py-3">
-          <p className="text-sm font-medium text-foreground">SSNIT not applied on this draft</p>
+          <p className="text-sm font-medium text-foreground">SSNIT or PAYE not applied on this draft</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Lines still use take-home from before SSNIT (or basic pay no longer matches 5.5% / 13%).
+            Lines still use take-home from before statutory deductions, or amounts no longer match
+            5.5% SSNIT and GRA PAYE.
             {canRegenerate
-              ? ' Use Regenerate draft to apply staff 5.5% and employer 13% on basic pay. Approved or paid runs are left as stored.'
+              ? ' Use Regenerate draft to apply SSNIT and PAYE. Approved or paid runs are left as stored.'
               : ' Ask the owner to regenerate this draft. Approved or paid runs are left as stored.'}
           </p>
         </div>
@@ -695,9 +706,11 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                         </td>
                         <td className={`px-4 py-3 font-semibold ${MONEY_CLASS}`}>
                           {formatGhs(line.netPay)}
-                          {line.ssnitEmployee > 0 ? (
+                          {line.ssnitEmployee > 0 || line.paye > 0 ? (
                             <p className="text-[10px] font-normal text-muted-foreground">
-                              SSNIT {formatGhs(line.ssnitEmployee)}
+                              {line.ssnitEmployee > 0 ? `SSNIT ${formatGhs(line.ssnitEmployee)}` : ''}
+                              {line.ssnitEmployee > 0 && line.paye > 0 ? ' · ' : ''}
+                              {line.paye > 0 ? `PAYE ${formatGhs(line.paye)}` : ''}
                             </p>
                           ) : null}
                         </td>
@@ -781,9 +794,11 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                     <div>
                       <p className="text-muted-foreground">Net</p>
                       <p className="font-semibold">{formatGhs(line.netPay)}</p>
-                      {line.ssnitEmployee > 0 ? (
+                      {line.ssnitEmployee > 0 || line.paye > 0 ? (
                         <p className="text-[10px] font-normal text-muted-foreground">
-                          SSNIT {formatGhs(line.ssnitEmployee)}
+                          {line.ssnitEmployee > 0 ? `SSNIT ${formatGhs(line.ssnitEmployee)}` : ''}
+                          {line.ssnitEmployee > 0 && line.paye > 0 ? ' · ' : ''}
+                          {line.paye > 0 ? `PAYE ${formatGhs(line.paye)}` : ''}
                         </p>
                       ) : null}
                     </div>
@@ -818,6 +833,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       {editLine && (
         <EditLineModal
           line={editLine}
+          cycle={payCycle}
           pending={pending}
           onClose={() => setEditLine(null)}
           onSave={(values) => {
@@ -866,10 +882,19 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 <p className="text-[11px] text-muted-foreground">Hotel cost — not paid to staff</p>
               </div>
               <div>
+                <p className="text-xs text-muted-foreground">PAYE</p>
+                <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(viewLine.paye)}</p>
+                <p className="text-[11px] text-muted-foreground">After SSNIT, GRA 2026 bands</p>
+              </div>
+              <div>
                 <p className="text-xs text-muted-foreground">Other deductions</p>
                 <p className={`font-semibold ${MONEY_CLASS}`}>
                   {formatGhs(
-                    otherDeductionsExcludingSsnit(viewLine.deductions, viewLine.ssnitEmployee),
+                    otherDeductionsExcludingStatutory(
+                      viewLine.deductions,
+                      viewLine.ssnitEmployee,
+                      viewLine.paye,
+                    ),
                   )}
                 </p>
               </div>
@@ -945,11 +970,13 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
 
 function EditLineModal({
   line,
+  cycle,
   pending,
   onClose,
   onSave,
 }: {
   line: PayRunLineRow
+  cycle: PayCycle
   pending: boolean
   onClose: () => void
   onSave: (v: {
@@ -965,15 +992,16 @@ function EditLineModal({
   const [commission, setCommission] = useState(String(line.commission))
   const [allowances, setAllowances] = useState(String(line.allowances))
   const [deductions, setDeductions] = useState(
-    String(otherDeductionsExcludingSsnit(line.deductions, line.ssnitEmployee)),
+    String(otherDeductionsExcludingStatutory(line.deductions, line.ssnitEmployee, line.paye)),
   )
   const [reason, setReason] = useState(line.overrideReason ?? '')
   const [notes, setNotes] = useState(line.notes ?? '')
-  const preview = applySsnitToPayLine({
+  const preview = applyPayrollLine({
     basePay: Number(basePay) || 0,
     commission: Number(commission) || 0,
     allowances: Number(allowances) || 0,
     otherDeductions: Number(deductions) || 0,
+    cycle,
   })
 
   return (
@@ -1023,19 +1051,27 @@ function EditLineModal({
           />
         </FormField>
         <div className="surface-inset rounded-xl p-3 sm:col-span-2">
-          <p className="text-xs font-medium text-muted-foreground">SSNIT on basic pay (read-only)</p>
+          <p className="text-xs font-medium text-muted-foreground">Statutory (read-only)</p>
           <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p className="text-[11px] text-muted-foreground">Staff 5.5%</p>
+              <p className="text-[11px] text-muted-foreground">Staff SSNIT 5.5%</p>
               <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.ssnitEmployee)}</p>
             </div>
             <div>
-              <p className="text-[11px] text-muted-foreground">Employer 13% (not paid to staff)</p>
+              <p className="text-[11px] text-muted-foreground">Employer SSNIT 13% (not paid to staff)</p>
               <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.ssnitEmployer)}</p>
             </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">Chargeable income</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.chargeableIncome)}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-muted-foreground">PAYE</p>
+              <p className={`font-semibold ${MONEY_CLASS}`}>{formatGhs(preview.paye)}</p>
+            </div>
           </div>
-          <p className={`mt-2 text-xs text-muted-foreground`}>
-            Staff 5.5% is added to other deductions on save. Estimated net{' '}
+          <p className="mt-2 text-xs text-muted-foreground">
+            SSNIT and PAYE are added to other deductions on save. Estimated net{' '}
             <span className={`font-semibold text-foreground ${MONEY_CLASS}`}>
               {formatGhs(preview.netPay)}
             </span>

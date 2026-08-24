@@ -94,6 +94,7 @@ function mapRun(
     total_net: number
     total_ssnit_employee?: number
     total_ssnit_employer?: number
+    total_paye?: number
     employee_count: number
     notes: string | null
     approved_at: string | null
@@ -114,6 +115,7 @@ function mapRun(
     totalNet: Number(row.total_net),
     totalSsnitEmployee: Number(row.total_ssnit_employee ?? 0),
     totalSsnitEmployer: Number(row.total_ssnit_employer ?? 0),
+    totalPaye: Number(row.total_paye ?? 0),
     employeeCount: row.employee_count,
     notes: row.notes,
     approvedAt: row.approved_at,
@@ -297,6 +299,7 @@ export async function loadPayrollOverview(
           deductions: Number(l.deductions),
           ssnitEmployee: Number(l.ssnit_employee ?? 0),
           ssnitEmployer: Number(l.ssnit_employer ?? 0),
+          paye: Number(l.paye ?? 0),
           netPay: Number(l.net_pay),
           status: l.status as PayRunLineRow['status'],
           overrideReason: l.override_reason,
@@ -317,7 +320,7 @@ export async function loadPayrollOverview(
   const { data: historyRuns } = await admin
     .from('pay_runs')
     .select(
-      'id, hotel_id, pay_period_id, status, total_base, total_commission, total_allowances, total_deductions, total_net, total_ssnit_employee, total_ssnit_employer, employee_count, notes, approved_at, paid_at, expense_id',
+      'id, hotel_id, pay_period_id, status, total_base, total_commission, total_allowances, total_deductions, total_net, total_ssnit_employee, total_ssnit_employer, total_paye, employee_count, notes, approved_at, paid_at, expense_id',
     )
     .eq('hotel_id', hotelId)
     .neq('status', 'void')

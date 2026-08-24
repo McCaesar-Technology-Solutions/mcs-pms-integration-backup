@@ -9,16 +9,17 @@ import {
   sumRunTotals,
 } from '@/lib/payroll/calculate'
 import {
-  applySsnitToPayLine,
+  applyPayrollLine,
   computeSsnit,
   deductionsIncludingSsnit,
-  isPayLineSsnitStale,
+  isPayLineStatutoryStale,
   otherDeductionsExcludingSsnit,
   payrollLabourExpense,
   SSNIT_EMPLOYEE_RATE,
   SSNIT_EMPLOYER_RATE,
   SSNIT_REMITTANCE_RATE,
 } from '@/lib/payroll/ssnit'
+import { computeChargeableIncome, computePaye } from '@/lib/payroll/paye'
 import { buildPayRunCsv } from '@/lib/payroll/exports'
 import { canAccessPayroll, canManagePayrollRates } from '@/lib/auth/tenant-access'
 
@@ -115,7 +116,7 @@ describe('SSNIT on basic pay', () => {
   })
 
   it('does not apply SSNIT to commission or allowances', () => {
-    const line = applySsnitToPayLine({
+    const line = applyPayrollLine({
       basePay: 2000,
       commission: 400,
       allowances: 100,
@@ -123,39 +124,96 @@ describe('SSNIT on basic pay', () => {
     })
     expect(line.ssnitEmployee).toBe(110)
     expect(line.ssnitEmployer).toBe(260)
-    expect(line.netPay).toBe(2390)
+    expect(line.chargeableIncome).toBe(2390)
+    expect(line.paye).toBe(309)
+    expect(line.netPay).toBe(2081)
   })
 
-  it('flags draft lines that still have no SSNIT on basic pay', () => {
+  it('flags draft lines that still have no SSNIT or PAYE', () => {
     expect(
-      isPayLineSsnitStale({
+      isPayLineStatutoryStale({
         status: 'unpaid',
         basePay: 2000,
-        ssnitEmployee: 0,
-        ssnitEmployer: 0,
-      }),
-    ).toBe(true)
-    expect(
-      isPayLineSsnitStale({
-        status: 'unpaid',
-        basePay: 2000,
+        commission: 0,
+        allowances: 0,
         ssnitEmployee: 110,
         ssnitEmployer: 260,
+        paye: 0,
       }),
-    ).toBe(false)
-  })
-
-  it('posts labour expense as gross plus employer 13%', () => {
-    const line = applySsnitToPayLine({
+    ).toBe(true)
+    const expected = applyPayrollLine({
       basePay: 2000,
       commission: 0,
       allowances: 0,
       otherDeductions: 0,
     })
-    const expense = payrollLabourExpense(line.netPay, line.ssnitEmployee, line.ssnitEmployer)
+    expect(
+      isPayLineStatutoryStale({
+        status: 'unpaid',
+        basePay: 2000,
+        commission: 0,
+        allowances: 0,
+        ssnitEmployee: expected.ssnitEmployee,
+        ssnitEmployer: expected.ssnitEmployer,
+        paye: expected.paye,
+      }),
+    ).toBe(false)
+  })
+
+  it('posts labour expense as gross plus employer 13%', () => {
+    const line = applyPayrollLine({
+      basePay: 2000,
+      commission: 0,
+      allowances: 0,
+      otherDeductions: 0,
+    })
+    const expense = payrollLabourExpense(
+      line.netPay,
+      line.ssnitEmployee,
+      line.ssnitEmployer,
+      line.paye,
+    )
     expect(expense).toBe(2260)
     expect(expense).toBe(roundMoney(2000 + line.ssnitEmployer))
-    expect(expense).toBe(roundMoney(line.netPay + line.ssnitEmployee + line.ssnitEmployer))
+    expect(expense).toBe(
+      roundMoney(line.netPay + line.ssnitEmployee + line.paye + line.ssnitEmployer),
+    )
+  })
+})
+
+describe('PAYE 2026 GRA monthly bands', () => {
+  it('is zero on the tax-free slice', () => {
+    expect(computePaye(0)).toBe(0)
+    expect(computePaye(490)).toBe(0)
+  })
+
+  it('taxes the 5% and 10% slices', () => {
+    expect(computePaye(600)).toBe(5.5)
+    expect(computePaye(730)).toBe(18.5)
+  })
+
+  it('uses chargeable income after staff SSNIT, not gross', () => {
+    const ssnit = computeSsnit(2000)
+    const chargeable = computeChargeableIncome(2000, ssnit.employee)
+    expect(chargeable).toBe(1890)
+    expect(computePaye(chargeable)).toBe(221.5)
+  })
+
+  it('does not treat other deductions as PAYE relief', () => {
+    const withOther = applyPayrollLine({
+      basePay: 2000,
+      commission: 0,
+      allowances: 0,
+      otherDeductions: 50,
+    })
+    const without = applyPayrollLine({
+      basePay: 2000,
+      commission: 0,
+      allowances: 0,
+      otherDeductions: 0,
+    })
+    expect(withOther.paye).toBe(without.paye)
+    expect(withOther.netPay).toBe(roundMoney(without.netPay - 50))
   })
 })
 
@@ -175,6 +233,7 @@ describe('payroll CSV', () => {
         totalNet: 1890,
         totalSsnitEmployee: 110,
         totalSsnitEmployer: 260,
+        totalPaye: 221.5,
         employeeCount: 1,
         notes: null,
         approvedAt: null,
@@ -193,6 +252,7 @@ describe('payroll CSV', () => {
           deductions: 110,
           ssnitEmployee: 110,
           ssnitEmployer: 260,
+          paye: 221.5,
           netPay: 1890,
           status: 'unpaid',
           overrideReason: null,
@@ -206,7 +266,7 @@ describe('payroll CSV', () => {
     })
     const cols = csv.find((row) => row[0] === 'Staff')
     expect(cols).toEqual(
-      expect.arrayContaining(['SSNIT staff', 'SSNIT employer', 'SSNIT remittance']),
+      expect.arrayContaining(['SSNIT staff', 'SSNIT employer', 'SSNIT remittance', 'PAYE']),
     )
     expect(csv.some((row) => row.includes('370'))).toBe(true)
   })

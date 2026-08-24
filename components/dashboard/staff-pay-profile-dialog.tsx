@@ -137,7 +137,7 @@ export function StaffPayProfileDialog({
           </FormField>
           <FormField
             label="SSNIT number"
-            hint="Staff ID only. Payroll deducts 5.5% of basic pay and adds 13% as hotel cost (18.5% remittance). Commission and allowances are not included."
+            hint="Staff ID only. Payroll deducts 5.5% of basic (SSNIT) then PAYE on remaining gross cash using 2026 GRA monthly bands. Employer SSNIT is 13% of basic. Commission and allowances are in PAYE, not in SSNIT."
           >
             <input
               className={APP_FIELD_CLASS}
