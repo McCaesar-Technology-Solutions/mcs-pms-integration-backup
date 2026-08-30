@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { getProfile } from '@/lib/auth/get-profile'
+import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { AppShell } from '@/components/dashboard/app-shell'
 import { StaffShellErrorBoundary } from '@/components/errors/staff-shell-error-boundary'
 import { managerNavigation } from '@/lib/navigation'
@@ -22,9 +22,9 @@ export default async function ManagerLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   let profile
   try {
-    profile = await getProfile()
+    profile = await getVerifiedProfile()
   } catch (err) {
-    console.error('[manager layout] getProfile failed:', err)
+    console.error('[manager layout] getVerifiedProfile failed:', err)
     redirect('/login')
   }
 

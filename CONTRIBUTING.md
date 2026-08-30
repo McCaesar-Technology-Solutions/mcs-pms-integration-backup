@@ -5,7 +5,24 @@ Thank you for building with us. This guide explains how our team uses Git, GitHu
 **Team lead:** read [Team lead checklist](#team-lead-checklist) first.  
 **Developers:** read [Daily workflow](#daily-workflow-for-developers) before your first PR.
 
-Related docs: [README.md](README.md) (roadmap), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) (code patterns), [ARCHITECTURE.md](ARCHITECTURE.md) (system design).
+Related docs: [README.md](README.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [ARCHITECTURE.md](ARCHITECTURE.md), [AGENTS.md](AGENTS.md), [docs/adr/README.md](docs/adr/README.md).
+
+---
+
+## How we use AI
+
+This repo was largely AI-authored. New work follows a **spec-driven** loop so the next chat cannot invent a second architecture.
+
+1. **Constitution** — [AGENTS.md](AGENTS.md) and `.cursor/rules/` (always on).
+2. **Specify** — full-loop work gets a file in [docs/specs/](docs/specs/). Standing decisions live in [docs/adr/](docs/adr/).
+3. **Plan** — Cursor Plan mode (or an equivalent written plan) before auth, money, or schema.
+4. **Implement** — small PR; match existing `lib/data` + `app/actions` patterns.
+5. **Validate** — `npm run lint`, `npm run typecheck`, `npm test`; human merge via CODEOWNERS.
+
+**Full loop:** migrations, RLS, payments, payroll/tax, auth/MFA, public APIs, guest sessions.  
+**Short loop:** copy, layout, help, non-security bugfixes.
+
+Never paste secrets into a prompt. Never commit `.env`. GitHub **secret scanning** and **push protection** should stay on for the org repo.
 
 ---
 
@@ -125,6 +142,7 @@ git push origin feature/p1-api-guests
 1. Delete your remote branch (GitHub offers a button after merge).
 2. Pull latest locally: `git checkout main && git pull`
 3. Issue moves to **Done**.
+4. If this ships to production: confirm **Production smoke** is green, update [CHANGELOG.md](CHANGELOG.md) if not already in the PR, and tag `main` when the release is named (`git tag -a vX.Y.Z`).
 
 ---
 
@@ -132,7 +150,7 @@ git push origin feature/p1-api-guests
 
 - **One PR per issue** — avoid “kitchen sink” PRs.
 - **Target size:** aim for &lt; 400 lines changed when possible.
-- **Must pass:** `npm run build` (and `npm run lint` when CI is added).
+- **Must pass:** `npm run lint`, `npm run typecheck`, `npm test` (CI also builds and runs e2e).
 - **Must include:** description, test plan, phase label.
 - **Must not include:** secrets (`.env`, API keys), unrelated refactors.
 - **Reviews:** at least **1 approval** before merge to `main`.
@@ -178,6 +196,7 @@ Do not keep phase branches open across multiple months.
   - Require 1 approval
   - Dismiss stale approvals when new commits are pushed
   - Do not allow bypassing (including admins, unless you need an emergency escape hatch)
+- [ ] Enable GitHub **secret scanning** and **push protection** (Settings → Code security)
 - [ ] Add collaborators with appropriate roles (maintain vs write).
 - [ ] Connect Vercel: preview deploys on PRs, production on `main`.
 - [ ] Create GitHub labels: `phase-0` … `phase-5`, `bug`, `enhancement`, `api`, `ui`, `blocked`, `good first issue`.
@@ -219,7 +238,7 @@ Do not close the milestone until this story works on staging:
 
 - **TypeScript** — no `any` unless commented why.
 - **Match existing patterns** — read [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) before new components.
-- **API routes** — validate with Zod; scope by `organization_id` / `property_id`; prefer RLS as the enforcement layer.
+- **API / actions** — validate with Zod; scope by `hotel_id`; prefer RLS as the enforcement layer.
 - **Supabase** — use server client for privileged ops; never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
 - **UI** — use design tokens in `app/globals.css`; prefer explicit text colors where Tailwind semantic utilities fail (`#111827`, `#5f6b78`).
 - **Secrets** — never commit `.env`; use `.env.example` with placeholder keys only.
@@ -237,7 +256,7 @@ cp .env.example .env.local   # after Phase 1.1 lands
 npm run dev
 ```
 
-Open [http://localhost:3000/dashboard](http://localhost:3000/dashboard).
+Open [http://localhost:3000/login](http://localhost:3000/login).
 
 ---
 

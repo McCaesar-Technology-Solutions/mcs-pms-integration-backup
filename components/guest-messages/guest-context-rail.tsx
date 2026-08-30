@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { CalendarDays, CreditCard, Mail, Phone, User } from 'lucide-react'
+import { CalendarDays, CreditCard, Mail, User } from 'lucide-react'
 import { GuestDndBadge } from '@/components/ui/guest-dnd-badge'
+import { PhoneContact } from '@/components/ui/phone-contact'
 import type { GuestConversationContext } from '@/lib/data/guest-conversation-context'
 
 interface GuestContextRailProps {
@@ -44,12 +45,7 @@ export function GuestContextRail({ context, reservationsHref }: GuestContextRail
         </div>
 
         {context.guestPhone && (
-          <div className="staff-messenger__context-row">
-            <Phone className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            <a href={`tel:${context.guestPhone}`} className="text-sm text-foreground hover:underline">
-              {context.guestPhone}
-            </a>
-          </div>
+          <PhoneContact name={context.guestName} phone={context.guestPhone} compact />
         )}
 
         {context.guestEmail && (

@@ -1,3 +1,4 @@
+import { createHash } from 'crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isProd } from '@/lib/env'
 
@@ -102,6 +103,14 @@ export const SEARCH_RATE_LIMITS = {
   global: { max: 30, windowMs: 60 * 1000, cooldownMs: 200 },
 } as const satisfies Record<string, RateLimitOptions>
 
+/** Public / integration routes (token or shared-secret auth, no staff session). */
+export const API_RATE_LIMITS = {
+  icalExportToken: { max: 40, windowMs: 15 * 60 * 1000, cooldownMs: 250 },
+  icalExportIp: { max: 200, windowMs: 15 * 60 * 1000, cooldownMs: 100 },
+  websiteConfirm: { max: 40, windowMs: 15 * 60 * 1000, cooldownMs: 500 },
+  websiteDecline: { max: 40, windowMs: 15 * 60 * 1000, cooldownMs: 500 },
+} as const satisfies Record<string, RateLimitOptions>
+
 export function guestRateKey(scope: string, guestId: string): string {
   return `guest:${scope}:${guestId}`
 }
@@ -112,4 +121,16 @@ export function ipRateKey(scope: string, identifier: string): string {
 
 export function authRateKey(scope: string, identifier: string): string {
   return `auth:${scope}:${identifier.toLowerCase()}`
+}
+
+export function requestClientIp(request: Request): string {
+  const forwarded = request.headers.get('x-forwarded-for')
+  const first = forwarded?.split(',')[0]?.trim()
+  return first || request.headers.get('x-real-ip')?.trim() || 'unknown'
+}
+
+/** Hash a secret token so rate-limit rows do not store the raw value. */
+export function hashedTokenRateKey(scope: string, token: string): string {
+  const digest = createHash('sha256').update(token).digest('hex').slice(0, 24)
+  return `token:${scope}:${digest}`
 }

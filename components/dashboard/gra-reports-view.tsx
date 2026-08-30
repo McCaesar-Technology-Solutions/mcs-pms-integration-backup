@@ -119,7 +119,10 @@ export function GRAReportsView({ reports, summary, invoices, hotel }: GRAReports
         <div className="surface-card-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-2xl font-semibold text-foreground">Tax Filing Deadlines</h2>
-            <p className="text-sm text-muted-foreground mt-1">Upcoming GRA compliance deadlines</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              Stay and invoice tax (NHIL, GETFund, VAT, tourism levy). Payroll PAYE and SSNIT are
+              on the Payroll screen — they are not included here.
+            </p>
           </div>
           {reports.length > 0 && (
             <button

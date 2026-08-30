@@ -413,9 +413,7 @@ export function GuestPortal({
       return
     }
     toast.success(
-      share.mode === 'share'
-        ? 'Share sheet opened — pick WhatsApp'
-        : 'PDF downloaded — WhatsApp opened with your receipt message',
+      'WhatsApp opened to your number — attach the downloaded PDF in the chat if needed',
     )
   }
 

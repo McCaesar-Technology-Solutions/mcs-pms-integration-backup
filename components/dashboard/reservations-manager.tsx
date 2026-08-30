@@ -1625,7 +1625,15 @@ function ReservationDrawer({
             )}
           </div>
 
-          {portalUrl && <PortalLinkPanel loginUrl={portalUrl} portalPin={portalPin} />}
+          {portalUrl && (
+            <PortalLinkPanel
+              loginUrl={portalUrl}
+              portalPin={portalPin}
+              guestName={reservation.guestName}
+              guestPhone={phone || reservation.guestPhone}
+              roomNumber={reservation.roomNumber}
+            />
+          )}
 
           {error && (
             <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm text-red-700">{error}</p>
@@ -2919,7 +2927,13 @@ function ReservationFormModal({
               Collect payment
             </button>
           )}
-          <PortalLinkPanel loginUrl={portalUrl} portalPin={portalPin} />
+          <PortalLinkPanel
+            loginUrl={portalUrl}
+            portalPin={portalPin}
+            guestName={guestName.trim()}
+            guestPhone={phone.trim()}
+            roomNumber={roomOptions.find((r) => r.id === roomId)?.number}
+          />
         </ModalBody>
         <ModalFooter>
           <button

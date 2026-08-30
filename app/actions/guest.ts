@@ -1,6 +1,6 @@
 'use server'
 
-import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
+import { loadVerifiedStaffProfile, requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validateGuestAccessToken } from '@/lib/guest/access-token'
 import { generatePortalPin } from '@/lib/guest/portal-pin'
@@ -400,6 +400,16 @@ export async function enrollGuest(input: {
   billToSameAsGuest?: boolean
   billToName?: string
 }): Promise<EnrollGuestResult> {
+  const staff = await requireVerifiedStaff({
+    roles: ['owner', 'manager', 'receptionist'],
+  })
+  if (!staff.ok) {
+    return { success: false, error: staff.error }
+  }
+  if (!staff.profile.hotel_id) {
+    return { success: false, error: 'Not authorized.' }
+  }
+
   const parsed = enrollGuestSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }

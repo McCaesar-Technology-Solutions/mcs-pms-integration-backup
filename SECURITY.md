@@ -1,27 +1,36 @@
 # MOJO APARTMENTS - Security Guide
 
-## Implementation status (June 2026)
+This file has two parts. **Live controls** are what production enforces today. **Design targets** are ideas we have not shipped — do not implement them as if they were already true.
 
-This document mixes **what is deployed today** with **future recommendations**. Use this table before relying on a control in production.
+## Live controls (August 2026)
+
+Use this table before relying on a control in production.
 
 | Control | Status | Notes |
 |---------|--------|-------|
 | HTTPS (Vercel) | **Live** | TLS terminated at Vercel |
-| HSTS | **Live** | `Strict-Transport-Security` in `next.config.mjs` |
-| CSP | **Live** (or Report-Only) | `lib/security/csp.mjs`; set `CSP_REPORT_ONLY=true` on staging |
-| Security headers (`X-Frame-Options`, etc.) | **Live** | `next.config.mjs` |
-| Supabase Auth + RBAC + RLS | **Live** | Middleware + `loadVerifiedStaffProfile` |
-| MFA (owner/manager, production) | **Live** | SMS OTP via Arkesel/Termii |
+| HSTS | **Live** | `Strict-Transport-Security` via `lib/security/csp.mjs` / `next.config.mjs` |
+| CSP | **Live** (or Report-Only) | Nonce + `strict-dynamic` in production — see `lib/security/csp.mjs`. Set `CSP_REPORT_ONLY=true` on staging. |
+| Security headers (`X-Frame-Options`, etc.) | **Live** | `getSecurityHeaders()` in `lib/security/csp.mjs` |
+| Supabase Auth + RBAC + RLS | **Live** | Middleware + `loadVerifiedStaffProfile` on mutations |
+| MFA (owner/manager/receptionist, production) | **Live** | SMS or email OTP. WhatsApp/Termii is optional and may be unset. |
 | Password policy | **12+ chars (new passwords)** | Sign-in still accepts legacy passwords until reset |
 | Session cookies | **HttpOnly via Supabase** | `SameSite=Lax`; no 15-minute idle timeout in app |
-| Rate limiting | **Live** | Postgres-backed (`rate_limits`); not Redis/Upstash |
+| Rate limiting | **Live** | Postgres `action_rate_limits` (not Redis). Auth, guest portal, MFA, website ingest/confirm/decline, iCal export. |
 | Guest HMAC sessions | **Live** | `lib/guest-session.ts`; `SameSite=Strict`, path `/guest` |
 | Input validation | **Live** | Zod on server actions |
 | Audit logging | **Live** | `audit_log` + guest PII export/erase |
-| Notification fail-closed (prod) | **Live** | SMS/email when providers unset |
-| Sentry | **Optional** | Lightweight reporter when `SENTRY_DSN` set |
+| Notification fail-closed (prod) | **Live** | SMS/email when providers unset. Ready check requires Termii if WhatsApp is requested. |
+| Sentry | **Required in production** | `SENTRY_DSN` + `NEXT_PUBLIC_SENTRY_DSN`; tunnel `/monitoring` |
+| Online Paystack | **Off unless flagged** | `PAYMENTS_ENABLED=true` + `PAYSTACK_SECRET_KEY` |
 
-Sections below that describe aspirational patterns (symbol/complexity rules, 15-minute sessions, Redis rate limits) are **design targets**, not current behavior.
+CSP is generated in `lib/security/csp.mjs` (Supabase host, Sentry, nonce). Do not copy the old `script-src 'unsafe-inline' cdn.vercel.com` snippet — it is not what production sends.
+
+---
+
+## Design targets (not live)
+
+The rest of this document includes older write-ups. Treat password complexity rules, 15-minute idle sessions, Redis rate limits, and “when implemented” auth sections as **targets**, not current behavior.
 
 ## Security Overview
 
@@ -49,11 +58,11 @@ MOJO APARTMENTS follows security best practices to protect guest data, property 
 
 ### Browser Security
 
-**Content Security Policy (CSP)**
+**Content Security Policy (CSP)** — live source is `lib/security/csp.mjs`, not the snippet below.
+
 ```
-script-src 'self' 'unsafe-inline' cdn.vercel.com
-style-src 'self' 'unsafe-inline'
-img-src 'self' data: https:
+# Do not treat this as the production policy.
+# Production uses a per-request nonce and strict-dynamic. See lib/security/csp.mjs.
 ```
 
 **CORS Configuration**
@@ -61,7 +70,7 @@ img-src 'self' data: https:
 - Preflight requests validated
 - Credentials required for API calls
 
-## Authentication Security (When Implemented)
+## Authentication Security (design target — not all of this is live)
 
 ### Password Policy
 
@@ -408,7 +417,7 @@ Before Production Deployment:
 - [ ] Backups tested and working (Supabase PITR on Pro)
 - [ ] Disaster recovery plan documented
 - [ ] GRA tax compliance verified with your accountant
-- [ ] `SENTRY_DSN` configured for error alerting
+- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set in production (required)
 
 ## Incident Response
 

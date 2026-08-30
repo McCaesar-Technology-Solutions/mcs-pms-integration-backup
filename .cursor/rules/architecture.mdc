@@ -1,0 +1,20 @@
+---
+description: PMS architecture invariants — data flow, tenancy, auth, money
+alwaysApply: true
+---
+
+# Architecture invariants
+
+Reads go in `lib/data/*` with the RLS server client. Writes go in `app/actions/*` with `requireVerifiedStaff` (or role helper) and Zod. Do not add REST CRUD for reservations, billing, guests, or payroll.
+
+Tenancy is `hotel_id`. Never introduce `organization_id` or `property_id` as the scope key.
+
+`SUPABASE_SERVICE_ROLE_KEY` is server-only (`lib/supabase/admin.ts`, crons). Never prefix it with `NEXT_PUBLIC_`.
+
+New tables: RLS on, `hotel_id` scoped (or no policies + service role only), numbered migration, `npm run check:migrations`.
+
+Money, tax, and payment application are server-authoritative. Feature flags come from env.
+
+Auth, money, schema, public APIs, and guest sessions require a spec in `docs/specs/` (full loop). Copy and layout can use the short loop.
+
+Nav (`lib/navigation.ts`), role guides (`docs/*-guide.md`), and Help (`lib/help/topics/`) stay in lockstep.

@@ -1,6 +1,6 @@
 # MOJO APARTMENTS — Documentation Index
 
-Quick map of all documentation. **Last updated:** August 2026.
+Quick map of all documentation. **Last updated:** 30 August 2026.
 
 ---
 
@@ -38,9 +38,13 @@ In-app: the **Help** bubble shows the same topics for the signed-in role.
 | [FEATURES.md](FEATURES.md) | Product features (current product first) |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Colors, typography, components |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Build errors, migrations, realtime FAQ |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Git workflow, PRs |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Git workflow, PRs, how we use AI |
+| [AGENTS.md](AGENTS.md) | Constitution for humans and coding agents |
+| [docs/adr/README.md](docs/adr/README.md) | Architecture decision records |
+| [docs/specs/README.md](docs/specs/README.md) | Feature spec template (full loop) |
 | [docs/access-control.md](docs/access-control.md) | Hikvision agent, doors, attendance |
 | [docs/airbnb-sync.md](docs/airbnb-sync.md) | Airbnb iCal import/export |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes; tag `main` to match |
 
 ---
 
@@ -55,7 +59,8 @@ In-app: the **Help** bubble shows the same topics for the signed-in role.
 | Front desk payments / invoices | [docs/receptionist-guide.md](docs/receptionist-guide.md) |
 | Tax rates, GRA, discounts | [docs/owner-guide.md](docs/owner-guide.md) |
 | Access control / door PINs | [docs/access-control.md](docs/access-control.md) |
-| Add a feature | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) |
+| Add a feature | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [docs/specs/README.md](docs/specs/README.md) |
+| Why we chose X | [docs/adr/README.md](docs/adr/README.md) |
 | Fix `db push` / realtime | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 
 ---
@@ -66,7 +71,7 @@ In-app: the **Help** bubble shows the same topics for the signed-in role.
 
 **Front desk:** USER_GUIDE → receptionist-guide
 
-**Developer:** README → DEVELOPER_GUIDE → ARCHITECTURE → DEPLOYMENT
+**Developer:** README → [AGENTS.md](AGENTS.md) → [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) → [docs/adr/README.md](docs/adr/README.md) → ARCHITECTURE → DEPLOYMENT
 
 **DevOps:** DEPLOYMENT → SECURITY → TROUBLESHOOTING
 
@@ -79,5 +84,5 @@ When shipping features that change behavior or setup:
 1. Update the relevant role guide in `docs/`.
 2. Update in-app help in `lib/help/topics/`.
 3. Update README “Current state” table if major.
-4. Add migrations to DEPLOYMENT migration table.
+4. Add migrations to the DEPLOYMENT range table and bump GO-LIVE / README to the new ceiling.
 5. Bump “Last updated” in this file.

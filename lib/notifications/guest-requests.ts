@@ -2,7 +2,7 @@ import { notifyManagers } from '@/lib/notifications/manager-notify'
 import { notifyPhones } from '@/lib/notifications/send'
 import { notifyGuestRequestStatusEmail } from '@/lib/notifications/guest-email'
 import { appUrl } from '@/lib/notifications/app-url'
-import { smsLine, smsRoom, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsLine, smsUrl } from '@/lib/notifications/sms-format'
 
 const REQUEST_LABELS: Record<string, string> = {
   housekeeping: 'Housekeeping',
@@ -12,9 +12,9 @@ const REQUEST_LABELS: Record<string, string> = {
 }
 
 const STATUS_SMS: Record<string, string> = {
-  acknowledged: 'Received, we will follow up.',
-  completed: 'Approved.',
-  declined: 'Not approved — see front desk.',
+  acknowledged: 'We have received your request and will follow up shortly.',
+  completed: 'Your request has been approved.',
+  declined: 'We could not approve this request. Please contact the front desk.',
 }
 
 export async function notifyGuestRequestCreated(requestId: string): Promise<void> {
@@ -38,13 +38,13 @@ export async function notifyGuestRequestCreated(requestId: string): Promise<void
       : null
 
   const label = REQUEST_LABELS[data.request_type] ?? 'Guest request'
-  const roomPart = roomNumber ? smsRoom(roomNumber) : null
-  const notePart = data.note?.trim() ? smsTruncate(data.note.trim(), 50) : null
+  const roomPart = roomNumber ? ` · Room ${roomNumber}` : ''
+  const notePart = data.note?.trim() ? ` — ${data.note.trim()}` : ''
 
   await notifyManagers({
     hotelId: data.hotel_id,
     templateKey: 'guest_request',
-    smsBody: smsLine(label, 'from', guestName, roomPart, notePart ? `- ${notePart}` : null, smsUrl('/manager/dashboard#guest-requests')),
+    smsBody: `${label} from ${guestName}${roomPart}${notePart}. Open the dashboard to respond: ${smsUrl('/manager/dashboard#guest-requests')}`,
     email: {
       subject: `${label} — ${guestName}`,
       preview: `${guestName} submitted a ${label.toLowerCase()} request.`,
@@ -75,15 +75,14 @@ export async function notifyGuestRequestStatusChanged(
 
   const guest = data.guests as { name?: string; phone?: string | null; email?: string | null } | null
   const label = REQUEST_LABELS[data.request_type] ?? 'Request'
-  const statusLine = STATUS_SMS[status] ?? 'Request updated.'
+  const statusLine = STATUS_SMS[status] ?? 'Your request was updated.'
   const detailLine = detail?.trim()
 
   if (guest?.phone) {
     const body = smsLine(
-      'MOJO:',
-      `${label}:`,
+      `MOJO: ${label} update`,
       statusLine,
-      detailLine ? smsTruncate(detailLine, 60) : null,
+      detailLine || null,
       smsUrl('/guest'),
     )
 

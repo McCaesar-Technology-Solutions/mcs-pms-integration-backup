@@ -368,6 +368,7 @@ Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and
 **Path:** `/owner/gra-reports`
 
 - Period revenue and tax breakdown (NHIL, GETFund, VAT, e-levy, tourism levy).
+- This screen is **invoice tax only**. Payroll PAYE and SSNIT stay on **Payroll** — they are not in these exports.
 - Export **CSV**, **PDF**, or **ZIP**.
 - Month shows **Approved** when all issued invoices that month are paid.
 
@@ -419,7 +420,7 @@ New properties you add are not assigned to them automatically.
 | **Property** | Name, address, logo, city, region, VAT TIN, invoice prefix, VAT exclusive/inclusive, **tax rates (%)**, reservation lifecycle |
 | **Channels** | Airbnb calendar sync |
 | **Guest portal** | Wi‑Fi, welcome, parking, emergency, checkout time, requests, rules, local guide |
-| **Alerts** | SMS / email notification preferences |
+| **Alerts** | SMS / email notification preferences. Check-out thank-you includes a follow / Google review link |
 | **Activity** | Audit log and notification outbox |
 
 ### Tax rates (%)

@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
 
 ## 1. Supabase migrations
 
-Apply all **79** migrations in `supabase/migrations/` (`001` → `079`) in order.
+Apply all **86** migrations in `supabase/migrations/` (`001` → `086`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing.
 
 **Fresh project:**
 
@@ -87,10 +87,39 @@ WHERE table_name = 'hotels' AND column_name = 'timezone';
 SELECT column_name FROM information_schema.columns
 WHERE table_name = 'hotels' AND column_name IN ('check_in_payment_mode', 'check_in_payment_value');
 
+-- Payroll SSNIT (085) + PAYE (086) — required before creating or regenerating a pay run
+SELECT table_name, column_name
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('pay_run_lines', 'pay_runs')
+  AND column_name IN (
+    'ssnit_employee', 'ssnit_employer', 'total_ssnit_employee', 'total_ssnit_employer',
+    'paye', 'total_paye'
+  )
+ORDER BY table_name, column_name;
+-- Expect 6 rows. If any are missing, apply 085_payroll_ssnit.sql then 086_payroll_paye.sql.
+
+-- Desk payment void status (083)
+SELECT pg_get_constraintdef(c.oid)
+FROM pg_constraint c
+JOIN pg_class t ON t.oid = c.conrelid
+WHERE t.relname = 'payment_records' AND c.conname = 'payment_records_status_check';
+-- Must include 'voided'.
+
 -- Realtime (015)
 SELECT tablename FROM pg_publication_tables
 WHERE pubname = 'supabase_realtime' ORDER BY tablename;
 ```
+
+**Phase 0 operator verify (live app)**
+
+1. `GET https://your-domain/api/health` → `200` `{ "status": "ok" }`
+2. `GET https://your-domain/api/ready` → `200` `{ "status": "ready" }`  
+   If `503` `{ "status": "not_ready" }`, open Vercel logs for `[ready]` — missing `MFA_OTP_SECRET` / `GUEST_SESSION_SECRET` / `CRON_SECRET`, no SMS or Resend provider, sandbox `RESEND_FROM`, or WhatsApp channels without Termii keys. Fix env and **redeploy**.  
+   **Deferred:** Termii WhatsApp. Until you set Termii (or remove `whatsapp` from `NOTIFICATION_CHANNELS` / unset `TERMII_API_KEY`), ready may stay `503`. That is accepted for now; SMS/email can still run.
+3. Confirm `PAYMENTS_ENABLED` is unset or `false` for the desk-only pilot.
+4. Confirm `DISABLE_PUBLIC_SIGNUP=true` after the first owner exists.
+5. Run the payroll column query above (6 rows) before the next pay period.
 
 Enable **Reservation lifecycle v2** per property after migrations are applied: Owner → Settings → Lifecycle → turn on v2, set **Property timezone** (default `Africa/Accra`), and configure **Check-in payment minimum** (percent, fixed amount, or first night).
 
@@ -148,7 +177,8 @@ Set in **Project → Settings → Environment Variables** (Production):
 | `TERMII_BASE_URL` | If Termii dashboard differs | Default `https://v4.api.termii.com` |
 | `NOTIFICATION_CHANNELS` | Recommended | `sms,whatsapp` |
 | `RESEND_API_KEY` + `RESEND_FROM` | Yes (with Arkesel) | Staff email invites, email MFA — **verified domain only** |
-| `SENTRY_DSN` | Recommended | Error monitoring |
+| `SENTRY_DSN` | **Yes (production)** | Server + tunnel. Also set `NEXT_PUBLIC_SENTRY_DSN` (same value) for browser capture |
+| `NEXT_PUBLIC_SENTRY_DSN` | **Yes (production)** | Same DSN as `SENTRY_DSN` |
 | `GRA_COVID_LEVY_RATE` | Optional | Unused — COVID levy is off; tourism levy (default 1%) is used instead |
 
 **Redeploy** after changing env vars.
@@ -221,6 +251,8 @@ Configure **SMTP** (or use Supabase default for dev only) for password-reset ema
 - [ ] Never run `npm run seed` against production
 - [ ] Service role key not in client bundle or public repos
 - [ ] GitHub cron secrets configured and workflow green
+- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set on Vercel Production
+- [ ] GitHub secret `PRODUCTION_APP_URL` set so **Production smoke** runs after CI on `main`
 
 ---
 
@@ -237,12 +269,17 @@ Run in order with a test owner account:
 
 ---
 
-## 8. Monitoring
+## 8. Monitoring and release
 
-- Watch Vercel deployment logs for `[startup] Production env validation failed`
-- Configure Sentry alerts for notification dead-letters and 5xx spikes
-- Weekly: confirm GitHub **Scheduled crons** workflow runs successfully
-- Daily during pilot: review departures — manually check out any guest still `checked_in` past their departure date
+A bad deploy should show up without a staff WhatsApp.
+
+- **Sentry is required in production.** Set `SENTRY_DSN` + `NEXT_PUBLIC_SENTRY_DSN`. Alert on new issues and 5xx. Events tunnel through `/monitoring`.
+- **Post-deploy smoke is required.** After every `main` deploy: [`.github/workflows/smoke-prod.yml`](../.github/workflows/smoke-prod.yml) hits `/api/health`, retries `/api/ready`, and `/login`. Needs GitHub secret `PRODUCTION_APP_URL`. Manual: `npm run smoke:prod`.
+- **Daily readiness** also runs at 06:00 UTC in Scheduled crons (`/api/health` + `/api/ready`).
+- Watch Vercel logs for `[startup] Production env validation failed` and `[ready]`.
+- Weekly: Scheduled crons workflow is green.
+- Daily during pilot: check out any guest still `checked_in` past departure.
+- **Releases:** update [CHANGELOG.md](../CHANGELOG.md), tag `main` (`vX.Y.Z`).
 
 ---
 
@@ -255,6 +292,8 @@ Run in order with a test owner account:
 | Partial payments tests | `npm run test:payments-rollout` |
 | Production ready | `GET /api/ready` |
 | Liveness | `GET /api/health` |
+| Post-deploy smoke | `npm run smoke:prod` / Actions → Production smoke |
+| Changelog | [CHANGELOG.md](../CHANGELOG.md) |
 | Payments off | `PAYMENTS_ENABLED` unset or `false` on Vercel |
 | Full deploy guide | [DEPLOYMENT.md](../DEPLOYMENT.md) |
 | Staff desktop app | **Install from browser** — open `/login` in Chrome/Edge, use the install icon in the address bar (PWA). Safari: Share → Add to Dock. |

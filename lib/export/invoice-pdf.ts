@@ -4,7 +4,7 @@ import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
 import { invoiceProductLabel } from '@/lib/invoices/product-label'
 import { displayBillToName } from '@/lib/billing/bill-to'
 import type { ExportHotelInfo, InvoiceExportRow } from '@/lib/export/types'
-import { whatsAppHref } from '@/lib/phone'
+import { openWhatsAppChat, whatsAppHref } from '@/lib/phone'
 import {
   defaultHotelTaxRates,
   formatTaxPercent,
@@ -648,13 +648,15 @@ export async function printInvoicePdf(
 }
 
 export type ShareInvoiceWhatsAppResult =
-  | { ok: true; mode: 'share' | 'whatsapp' }
+  | { ok: true; mode: 'whatsapp' }
   | { ok: false; error: string }
 
 /**
- * Share the invoice PDF via WhatsApp.
- * Prefers the Web Share API (mobile can attach the PDF to WhatsApp).
- * Falls back to downloading the PDF and opening wa.me with a prefilled message.
+ * Open the recipient’s WhatsApp chat with a prefilled invoice message, then
+ * download the PDF so it can be attached in that chat.
+ *
+ * Opens the chat immediately (same tap) so the browser does not drop the
+ * click-to-chat navigation after PDF generation.
  *
  * Pass `options.phone` to send to a number other than the guest record.
  */
@@ -668,36 +670,17 @@ export async function shareInvoiceViaWhatsApp(
     return { ok: false, error: 'Enter a phone number to send the invoice.' }
   }
 
-  const href = whatsAppHref(phone)
-  if (!href) {
+  const message = invoiceWhatsAppMessage(hotel, invoice)
+  if (!whatsAppHref(phone, message)) {
     return { ok: false, error: 'Phone number is not valid for WhatsApp.' }
   }
 
+  const opened = openWhatsAppChat(phone, message)
+  if (!opened) {
+    return { ok: false, error: 'Could not open WhatsApp for this number.' }
+  }
+
   const doc = await buildInvoicePdf(hotel, invoice)
-  const filename = invoiceFileName(invoice)
-  const blob = doc.output('blob')
-  const file = new File([blob], filename, { type: 'application/pdf' })
-  const message = invoiceWhatsAppMessage(hotel, invoice)
-
-  const shareData: ShareData = {
-    files: [file],
-    title: `Invoice ${invoice.invoiceNumber}`,
-    text: message,
-  }
-
-  if (typeof navigator !== 'undefined' && navigator.canShare?.(shareData)) {
-    try {
-      await navigator.share(shareData)
-      return { ok: true, mode: 'share' }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return { ok: false, error: 'Share cancelled.' }
-      }
-      // Fall through to wa.me
-    }
-  }
-
-  doc.save(filename)
-  window.open(whatsAppHref(phone, message), '_blank', 'noopener,noreferrer')
+  doc.save(invoiceFileName(invoice))
   return { ok: true, mode: 'whatsapp' }
 }

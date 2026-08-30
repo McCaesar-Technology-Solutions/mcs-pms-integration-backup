@@ -1,6 +1,6 @@
 import { notifyPhones } from '@/lib/notifications/send'
 import { notifyManagers } from '@/lib/notifications/manager-notify'
-import { smsLine, smsRoom, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsLine, smsUrl } from '@/lib/notifications/sms-format'
 import { appUrl } from '@/lib/notifications/app-url'
 
 /** Guest sent a stay chat message — alert managers. */
@@ -11,13 +11,11 @@ export async function notifyGuestStayMessageToManagers(input: {
   messagePreview: string
   conversationId: string
 }): Promise<void> {
-  const preview = input.messagePreview.slice(0, 120)
+  const preview = input.messagePreview.slice(0, 160)
   const smsBody = smsLine(
-    'MOJO:',
-    'Guest message',
-    input.guestName,
-    smsRoom(input.roomNumber),
-    smsTruncate(preview, 80),
+    'MOJO: New guest message',
+    `${input.guestName}${input.roomNumber ? ` · Room ${input.roomNumber}` : ''}`,
+    `"${preview}"`,
     smsUrl('/manager/messages'),
   )
 
@@ -45,11 +43,11 @@ export async function notifyStaffStayMessageToGuest(input: {
   guestPhone: string | null
   messagePreview: string
 }): Promise<void> {
-  const preview = input.messagePreview.slice(0, 120)
+  const preview = input.messagePreview.slice(0, 160)
   const smsBody = smsLine(
-    'MOJO:',
-    'Team message',
-    smsTruncate(preview, 80),
+    'MOJO: Message from the front desk',
+    `"${preview}"`,
+    'Open your guest portal to reply:',
     smsUrl('/guest'),
   )
 

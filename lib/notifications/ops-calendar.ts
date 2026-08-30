@@ -41,10 +41,11 @@ export async function notifyOpsCalendarEventCreated(input: OpsCalendarNotifyInpu
 
   if (input.notifyTeam) {
     const smsBody = smsLine(
-      'MOJO:',
-      `Calendar: ${input.title}`,
-      `${when} · ${category}.`,
-      `By ${input.authorName}.`,
+      'MOJO: Ops calendar',
+      input.title,
+      `${when} · ${category}${input.roomNumber ? ` · Room ${input.roomNumber}` : ''}`,
+      input.notes?.trim() || null,
+      `Added by ${input.authorName}.`,
       smsUrl(dashboardPath),
     )
 

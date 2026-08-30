@@ -19,7 +19,15 @@ import { isPublicSignupAllowed } from '@/lib/env'
 import type { Database } from '@/lib/supabase/types'
 import type { UserRole } from '@/types'
 
-const PUBLIC_PATHS = ['/login', '/accept-invite', '/signup', '/forgot-password', '/privacy', '/terms']
+const PUBLIC_PATHS = [
+  '/login',
+  '/accept-invite',
+  '/signup',
+  '/forgot-password',
+  '/privacy',
+  '/terms',
+  '/follow',
+]
 const GUEST_PREFIX = '/guest'
 
 const LEGACY_STAFF_PATHS = [

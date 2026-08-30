@@ -195,7 +195,8 @@ export const ownerHelpTopics: HelpTopic[] = [
     summary: 'Export data for Ghana tax compliance.',
     steps: [
       'Set VAT TIN, invoice prefix, and tax rates in Settings first.',
-      'GRA Reports — export period summaries and invoice lists.',
+      'GRA Reports — export period summaries and invoice lists (stay/invoice tax only).',
+      'Payroll PAYE and SSNIT are calculated on Payroll. They are not in this GRA export.',
       'Stay invoices include NHIL, GETFund, VAT, and levies when Include Ghana tax is checked.',
       'NHIL, GETFund, VAT, and tourism levy are each calculated on the stay amount. VAT is not charged on the levies. Older invoices keep stacked VAT if they were issued that way.',
       'Taxed invoices stamp Bill-to Tax ID GHA-728071939-8; hotel VAT Reg stays separate.',
@@ -232,6 +233,20 @@ export const ownerHelpTopics: HelpTopic[] = [
     href: '/owner/settings',
     hrefLabel: 'Guest portal settings',
     keywords: ['guest portal', 'wifi', 'welcome', 'local guide'],
+    pathPrefixes: ['/owner/settings'],
+  },
+  {
+    id: 'checkout-follow-sms',
+    title: 'Check-out follow and review SMS',
+    summary: 'After a paid check-out, guests get a thank-you SMS with socials and Google review.',
+    steps: [
+      'Complete check-out as usual (not a walkout). The guest needs a phone on file.',
+      'They receive the existing thank-you SMS plus a link to follow Instagram, Facebook, and TikTok, and to review the property on Google.',
+      'Annex vs Main Google profile is chosen from the hotel name. Turn the message off under Settings → Alerts → Check-out thank-you.',
+    ],
+    href: '/owner/settings',
+    hrefLabel: 'Open alert settings',
+    keywords: ['checkout', 'sms', 'review', 'google', 'instagram', 'facebook', 'tiktok', 'follow'],
     pathPrefixes: ['/owner/settings'],
   },
   {

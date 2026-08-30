@@ -54,9 +54,7 @@ export function InvoiceWhatsAppShare({
         return
       }
       toast.success(
-        result.mode === 'share'
-          ? 'Share sheet opened — pick WhatsApp to send the PDF'
-          : 'PDF downloaded — WhatsApp opened with a message for the recipient',
+        'WhatsApp opened to this number — attach the downloaded PDF in the chat if needed',
       )
       onSent?.()
     } finally {

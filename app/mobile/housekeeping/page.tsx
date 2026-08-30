@@ -3,13 +3,13 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { HousekeepingKanban } from '@/components/dashboard/housekeeping-kanban'
 import { MobileRealtimeShell } from '@/components/realtime/mobile-realtime-shell'
-import { getProfile } from '@/lib/auth/get-profile'
+import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { getDashboardData } from '@/lib/data/dashboard'
 import { getStaffData } from '@/lib/data/staff'
 import { getHousekeepingTasks } from '@/lib/data/housekeeping'
 
 export default async function MobileHousekeepingPage() {
-  const profile = await getProfile()
+  const profile = await getVerifiedProfile()
   if (!profile) redirect('/login')
 
   if (profile.role === 'technician') {

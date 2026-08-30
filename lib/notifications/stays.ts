@@ -3,6 +3,7 @@ import { phoneNotifyOpts } from '@/lib/notifications/phone-notify'
 import { appUrl } from '@/lib/notifications/app-url'
 import { smsLine, smsRoom, smsShortDate, smsGuestEnterUrl, smsUrl } from '@/lib/notifications/sms-format'
 import { notifyManagers } from '@/lib/notifications/manager-notify'
+import { ensureGuestPortalSlug } from '@/lib/guest-portal'
 
 /** Guest checked in — send portal link by SMS. */
 export async function notifyGuestCheckedIn(input: {
@@ -13,11 +14,11 @@ export async function notifyGuestCheckedIn(input: {
   checkOut: string
   portalToken: string
 }): Promise<void> {
+  const room = input.roomNumber ? `Room ${input.roomNumber}` : 'Your room'
   const body = smsLine(
-    'MOJO:',
-    `Welcome ${input.guestName.trim()}!`,
-    smsRoom(input.roomNumber),
-    `out ${smsShortDate(input.checkOut)}.`,
+    `MOJO: Welcome ${input.guestName.trim()}!`,
+    `${room} · checkout ${smsShortDate(input.checkOut)}`,
+    'Guest portal:',
     smsGuestEnterUrl(input.portalToken),
   )
 
@@ -34,10 +35,9 @@ export async function notifyGuestReservationConfirmed(input: {
   checkOut: string
 }): Promise<void> {
   const body = smsLine(
-    'MOJO:',
-    `Booking confirmed ${input.guestName.trim()},`,
+    `MOJO: Booking confirmed for ${input.guestName.trim()}`,
     smsRoom(input.roomNumber),
-    `in ${smsShortDate(input.checkIn)} out ${smsShortDate(input.checkOut)}.`,
+    `Check-in ${smsShortDate(input.checkIn)} · checkout ${smsShortDate(input.checkOut)}`,
     smsUrl('/guest'),
   )
 
@@ -48,7 +48,33 @@ export async function notifyGuestReservationConfirmed(input: {
   })
 }
 
-/** Guest checked out — thank-you and invoice summary. */
+export function buildGuestCheckedOutSms(input: {
+  guestName: string
+  totalGhs: number
+  paid: boolean
+  followPath?: string | null
+}): string {
+  const amount = input.totalGhs.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const payment = input.paid
+    ? `Total GHS ${amount} — paid. Thank you!`
+    : `Balance GHS ${amount} due. See front desk.`
+
+  const followPath = input.followPath?.trim()
+  const followUrl = followPath ? smsUrl(followPath.startsWith('/') ? followPath : `/${followPath}`) : null
+
+  return smsLine(
+    `MOJO: Thank you ${input.guestName.trim()}!`,
+    'We hope you enjoyed your stay.',
+    payment,
+    followUrl && 'Follow us and leave a Google review:',
+    followUrl,
+  )
+}
+
+/** Guest checked out — thank-you, invoice summary, and follow/review link. */
 export async function notifyGuestCheckedOut(input: {
   hotelId: string
   phone: string
@@ -56,17 +82,20 @@ export async function notifyGuestCheckedOut(input: {
   totalGhs: number
   paid: boolean
 }): Promise<void> {
-  const amount = input.totalGhs.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-  const payment = input.paid ? `GHS ${amount} paid. Thanks!` : `GHS ${amount} due at desk.`
+  let followPath: string | null = null
+  try {
+    const slug = await ensureGuestPortalSlug(input.hotelId)
+    if (slug) followPath = `/follow/${slug}`
+  } catch {
+    followPath = null
+  }
 
-  const body = smsLine(
-    'MOJO:',
-    `Thanks ${input.guestName.trim()}!`,
-    payment,
-  )
+  const body = buildGuestCheckedOutSms({
+    guestName: input.guestName,
+    totalGhs: input.totalGhs,
+    paid: input.paid,
+    followPath,
+  })
 
   await notifyPhones([input.phone], body, {
     hotelId: input.hotelId,
@@ -103,14 +132,13 @@ export async function notifyManagersNewReservation(input: {
   checkOut: string
   channel: string
 }): Promise<void> {
-  const reservationsUrl = smsUrl('/manager/reservations')
+  const room = smsRoom(input.roomNumber)
   const body = smsLine(
-    'MOJO:',
-    `New booking ${input.guestName.trim()},`,
-    smsRoom(input.roomNumber),
-    `in ${smsShortDate(input.checkIn)} out ${smsShortDate(input.checkOut)}`,
-    `(${input.channel.replace(/_/g, ' ')}).`,
-    reservationsUrl,
+    'MOJO: New reservation',
+    `${input.guestName.trim()} · ${room}`,
+    `Check-in ${smsShortDate(input.checkIn)} · checkout ${smsShortDate(input.checkOut)}`,
+    `Source: ${input.channel.replace(/_/g, ' ')}`,
+    smsUrl('/manager/reservations'),
   )
 
   await notifyManagers({
@@ -118,11 +146,11 @@ export async function notifyManagersNewReservation(input: {
     templateKey: 'reservation_new_manager',
     smsBody: body,
     email: {
-      subject: `New booking · ${input.guestName.trim()} · ${smsRoom(input.roomNumber)}`,
+      subject: `New booking · ${input.guestName.trim()} · ${room}`,
       preview: 'A new reservation was created for your property.',
       lines: [
         `Guest: ${input.guestName.trim()}`,
-        smsRoom(input.roomNumber),
+        room,
         `Check-in ${smsShortDate(input.checkIn)} · checkout ${smsShortDate(input.checkOut)}`,
         `Source: ${input.channel.replace(/_/g, ' ')}`,
       ],
@@ -141,9 +169,9 @@ export async function notifyGuestReservationCancelled(input: {
   checkOut: string
 }): Promise<void> {
   const body = smsLine(
-    'MOJO:',
-    `Booking cancelled ${input.guestName.trim()},`,
-    `was ${smsShortDate(input.checkIn)}-${smsShortDate(input.checkOut)}.`,
+    `MOJO: Booking cancelled for ${input.guestName.trim()}`,
+    `Was ${smsShortDate(input.checkIn)} – ${smsShortDate(input.checkOut)}.`,
+    'Contact the property if this is unexpected.',
   )
 
   await notifyPhones([input.phone], body, {

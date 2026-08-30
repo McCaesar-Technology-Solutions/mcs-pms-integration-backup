@@ -8,12 +8,12 @@ This guide covers deploying MOJO APARTMENTS to production on Vercel, configuring
 
 ### Vercel (Recommended)
 
-MOJO APARTMENTS is optimized for Vercel deployment with automatic:
-- Static site generation for all 11 routes
-- Edge caching for optimal performance
-- Environment variable management
-- Preview deployments for pull requests
-- Automatic HTTPS and domain configuration
+MOJO APARTMENTS deploys as a **Next.js App Router** app on Vercel (not a static 11-page site). You get:
+
+- Server-rendered role routes (owner, manager, receptionist, technician, guest) — 50+ pages
+- Preview deployments on pull requests; production from `main`
+- Environment variables, HTTPS, and cron (daily on Vercel Hobby; sub-daily via GitHub Actions)
+- Edge caching only where Next/Vercel apply it — do not expect the whole PMS to be SSG
 
 ### Prerequisites
 
@@ -106,23 +106,23 @@ CRON_SECRET=long-random-string-for-vercel-cron
 
 ### 2. Schema and migrations
 
-Migrations live in `supabase/migrations/` (`001` through **`051`**). Every tenant table has RLS enabled.
+Migrations live in `supabase/migrations/` (`001` through **`086`**). Tenant tables have RLS enabled.
 
-Run `npm run check:migrations` locally to verify the repo has a contiguous `001`–`051` sequence before deploy.
+Run `npm run check:migrations` locally to verify a contiguous numbered sequence before deploy.
 
 | Range | Purpose |
 |-------|---------|
 | `001`–`018` | Core schema, RLS, housekeeping, categories, MFA SMS, receptionist role, realtime |
-| `019`–`027` | MFA email, notification prefs, VAT/property images |
-| `028`–`037` | Guest portal, rules, pre-arrival, rate limits, production hardening base |
-| **`038`** | **Production hardening**: rate-limit RLS, invite expiry, folio, night audit, notification outbox |
-| `039`–`044` | Partial payments, iCal channels, SaaS onboarding, housekeeping flow, reservation payments |
-| `045`–`050` | Guest stay chat, conversations realtime, ops features, profile photos, message editing |
-| **`051`** | **Reservation lifecycle v2**: expanded statuses, holds, no-show/overstay settings, folio lock |
+| `019`–`037` | MFA, notifications, guest portal, rate limits |
+| **`038`** | Production hardening: outbox, folio, night audit |
+| `039`–`050` | Payments ledger, iCal, onboarding, stay chat, ops |
+| **`051`** | Reservation lifecycle v2 + holds |
+| `052`–`079` | Audits, access control, payroll base, website maps, check-in payment policy |
+| **`085`–`086`** | Payroll SSNIT and PAYE columns (required before pay runs) |
 
-**Apply all migrations before production go-live.** See [docs/GO-LIVE.md](docs/GO-LIVE.md) for the full checklist and SQL verification queries.
+**Apply all migrations (`001`–`086`) before production go-live.** SQL verify snippets: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
-After `051`, enable lifecycle v2 per hotel in Owner → Settings when the property is ready (defaults to off).
+After `051`, enable lifecycle v2 per hotel in Owner → Settings when the property is ready.
 
 **Fresh database** — Supabase CLI:
 
@@ -345,17 +345,11 @@ Enabled automatically - view in Vercel Dashboard:
 
 ### Error Tracking
 
-Sentry is integrated via `@sentry/nextjs`. Set `SENTRY_DSN` (server) and `NEXT_PUBLIC_SENTRY_DSN` (browser — same value) in production. Optional: `SENTRY_ORG`, `SENTRY_PROJECT`, and `SENTRY_AUTH_TOKEN` on Vercel for source map uploads. Events are tunneled through `/monitoring` so ad blockers do not drop client reports.
+Sentry is **required in production**. Set `SENTRY_DSN` (server) and `NEXT_PUBLIC_SENTRY_DSN` (browser — same value). Optional: `SENTRY_ORG`, `SENTRY_PROJECT`, and `SENTRY_AUTH_TOKEN` on Vercel for source map uploads. Events are tunneled through `/monitoring` so ad blockers do not drop client reports. Configure Sentry alerts for new issues and 5xx.
 
 ### Logging
 
-```typescript
-// Log important events
-import { logger } from '@/lib/logger'
-
-logger.info('Booking created', { bookingId: id })
-logger.error('Payment failed', { error: err.message })
-```
+Use `console.error` with a tagged prefix (for example `[ready]`, `[rate-limit]`) and `captureException` from `lib/monitoring/sentry.ts` for failures that should page someone. There is no `lib/logger` module.
 
 ## Continuous Deployment
 
@@ -364,19 +358,21 @@ Production deploys use **Vercel** connected to the `main` branch (Git push → a
 CI (`.github/workflows/ci.yml`) runs on every PR and `main` push:
 
 - `npm run lint`
+- `npm run typecheck`
 - `npm run check:migrations`
 - `npm run test`
 - `npm run build`
-- `npm run test:e2e` (Playwright smoke)
+- `npm run test:e2e` (Playwright)
 
-Optional post-deploy smoke: set GitHub secret `PRODUCTION_APP_URL`, then the **Production smoke** workflow runs automatically after CI succeeds on `main` (also available as Actions → Production smoke → Run workflow), or:
+**Post-deploy smoke is required.** Set GitHub secret `PRODUCTION_APP_URL`. [`.github/workflows/smoke-prod.yml`](.github/workflows/smoke-prod.yml) runs after CI succeeds on `main` (and via Actions → Production smoke → Run workflow):
 
 ```bash
 PRODUCTION_APP_URL=https://your-app.vercel.app npm run smoke:prod
 ```
 
-The smoke script checks `/api/health`, retries `/api/ready` until the deployment is ready, and hits `/login`.
-No separate `deploy.yml` is required when Vercel Git integration handles deploys.
+The script checks `/api/health`, retries `/api/ready` until `status=ready`, and hits `/login`. A red smoke workflow is a failed release. No separate `deploy.yml` is required when Vercel Git integration handles deploys.
+
+Tag releases on `main` and keep [CHANGELOG.md](CHANGELOG.md) in the same PR or immediately after.
 
 ## Domain Configuration
 
@@ -418,7 +414,7 @@ git push origin v1.0.0
 
 ## Security Checklist
 
-- [ ] Apply migrations `001`–`059` on Supabase ([GO-LIVE.md](docs/GO-LIVE.md))
+- [ ] Apply migrations `001`–`086` on Supabase ([GO-LIVE.md](docs/GO-LIVE.md))
 - [ ] Set `MFA_OTP_SECRET`, `GUEST_SESSION_SECRET`, `CRON_SECRET`
 - [ ] Set `NEXT_PUBLIC_APP_URL` to production domain (no trailing spaces)
 - [ ] Configure SMS (Arkesel) or email (Resend with verified domain)
@@ -426,8 +422,8 @@ git push origin v1.0.0
 - [ ] Configure GitHub secrets `CRON_SECRET` + `PRODUCTION_APP_URL` (enables automatic post-CI smoke on `main`)
 - [ ] Never run seed script against production database
 - [ ] Enable HTTPS (automatic on Vercel)
-- [ ] Configure `SENTRY_DSN` for error monitoring
-- [ ] Verify `/api/health` and `/api/ready` after deploy (Production smoke workflow or `npm run smoke:prod`)
+- [ ] Set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` on Vercel Production
+- [ ] Set GitHub `PRODUCTION_APP_URL` and confirm **Production smoke** is green after deploy
 
 ## Troubleshooting
 

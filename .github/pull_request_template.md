@@ -4,9 +4,13 @@
 
 Closes #
 
-## Area
+## Loop
 
-<!-- Check one -->
+- [ ] **Short** — copy, layout, help, non-security bugfix (no spec required)
+- [ ] **Full** — auth, money, schema, public API, or guest sessions
+- Spec (full loop): `docs/specs/…` or N/A
+
+## Area
 
 - [ ] Feature (operations, complaints, billing, etc.)
 - [ ] Bug fix
@@ -38,45 +42,37 @@ Closes #
 
 ## Test plan
 
-<!-- How did you verify this works? Be specific — reviewers should be able to repeat steps. -->
-
-- [ ] `npm run build` passes locally
-- [ ] `npm run lint` passes locally (if applicable)
+- [ ] `npm run lint` passes locally
+- [ ] `npm run typecheck` passes locally
+- [ ] `npm test` (or focused tests) for the behavior in the spec/issue
 - [ ] Manual test:
   1.
   2.
 
 ## Database / migrations
 
-<!-- Delete section if not applicable -->
-
 - [ ] No database changes
-- [ ] Migration included (`supabase/migrations/` + `supabase db push`)
-- [ ] Seed data updated
+- [ ] Migration included (`supabase/migrations/` + apply on the linked project)
+- [ ] RLS enabled and scoped by `hotel_id` (or service-role-only, no policies)
+- [ ] Operator docs updated if the migration ceiling changed
 
 ## Environment variables
 
-<!-- Delete section if not applicable -->
-
 - [ ] No new env vars
-- [ ] New vars documented in `.env.example`:
-  - `VAR_NAME` — description
+- [ ] New vars documented in `.env.example`
 
 ## Security & data scoping
 
-<!-- Required for API/auth changes -->
-
 - [ ] No secrets committed
-- [ ] Queries scoped by `organization_id` / `property_id` where applicable
-- [ ] Auth / role checks on new routes
+- [ ] Queries and policies scoped by **`hotel_id`** (not organization_id / property_id)
+- [ ] Auth / role checks on new actions and public routes
+- [ ] AI-generated: I re-read auth, money, and RLS diffs
 
 ## Checklist
 
-- [ ] Branch name follows `feature/pN-description` or `fix/pN-description`
+- [ ] Branch name follows `feature/<area>-<short-description>` or `fix/…`
 - [ ] Single issue / single concern (no unrelated changes)
 - [ ] Self-reviewed the diff
-- [ ] Updated docs if behavior or setup changed
+- [ ] Role guide + `lib/help/topics/` updated if staff behavior changed
 
 ## Notes for reviewers
-
-<!-- Optional: areas you want extra eyes on, known follow-ups -->

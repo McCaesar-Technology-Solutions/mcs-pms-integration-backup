@@ -64,8 +64,24 @@ body:
         - Docs
         - Mobile
 
+  - type: dropdown
+    id: loop
+    attributes:
+      label: Engineering loop
+      options:
+        - Short — copy, layout, help, non-security bugfix
+        - Full — auth, money, schema, public API, guest sessions (add a spec)
+    validations:
+      required: true
+
+  - type: input
+    id: spec
+    attributes:
+      label: Spec path (full loop)
+      placeholder: docs/specs/2026-08-example.md
+
   - type: textarea
     id: notes
     attributes:
       label: Additional context
-      placeholder: Links, mockups, related README section
+      placeholder: Links, mockups, related README section, ADR numbers

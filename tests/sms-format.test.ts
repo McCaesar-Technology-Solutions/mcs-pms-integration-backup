@@ -20,32 +20,36 @@ describe('sms-format', () => {
     process.env.NEXT_PUBLIC_APP_URL = prev
   })
 
-  it('strips protocol from app URLs', () => {
-    expect(smsUrl('/guest')).toBe('mcs-pms.vercel.app/guest')
+  it('keeps the full https URL', () => {
+    expect(smsUrl('/guest')).toBe('https://mcs-pms.vercel.app/guest')
   })
 
-  it('builds compact guest enter links', () => {
-    expect(smsGuestEnterUrl('abc-123')).toBe('mcs-pms.vercel.app/guest/enter?t=abc-123')
+  it('builds guest enter links', () => {
+    expect(smsGuestEnterUrl('abc-123')).toBe(
+      'https://mcs-pms.vercel.app/guest/enter?t=abc-123',
+    )
   })
 
-  it('builds compact invite links', () => {
-    expect(smsInviteUrl('tok')).toBe('mcs-pms.vercel.app/accept-invite?t=tok')
+  it('builds invite links', () => {
+    expect(smsInviteUrl('tok')).toBe('https://mcs-pms.vercel.app/accept-invite?t=tok')
   })
 
-  it('formats short dates', () => {
-    expect(smsShortDate('2026-06-26')).toMatch(/26 Jun/)
+  it('formats full dates with year', () => {
+    expect(smsShortDate('2026-06-26')).toBe('26 Jun 2026')
   })
 
-  it('formats room shorthand', () => {
-    expect(smsRoom('4')).toBe('Rm 4')
-    expect(smsRoom(null)).toBe('Rm TBC')
+  it('formats room as Room N', () => {
+    expect(smsRoom('4')).toBe('Room 4')
+    expect(smsRoom(null)).toBe('Room TBC')
   })
 
   it('truncates long text', () => {
     expect(smsTruncate('hello world', 8)).toBe('hello w…')
   })
 
-  it('joins parts into one line', () => {
-    expect(smsLine('MOJO:', 'Welcome', null, 'Ivan')).toBe('MOJO: Welcome Ivan')
+  it('joins parts onto separate lines', () => {
+    expect(smsLine('MOJO: Welcome Ivan', null, 'Guest portal:')).toBe(
+      'MOJO: Welcome Ivan\nGuest portal:',
+    )
   })
 })

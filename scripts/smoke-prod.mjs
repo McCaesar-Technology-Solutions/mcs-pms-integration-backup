@@ -39,7 +39,7 @@ async function checkHealth() {
     console.error(`FAIL /api/health → ${res.status}`, body)
     process.exit(1)
   }
-  console.log(`OK   /api/health → ${res.status}`, body.version ? `(${body.version})` : '')
+  console.log(`OK   /api/health → ${res.status}`)
 }
 
 async function checkReady() {

@@ -2,6 +2,13 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildAvailabilityIcs, ICAL_EXPORT_STATUSES } from '@/lib/ical/export'
 import { hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
+import {
+  API_RATE_LIMITS,
+  assertRateLimit,
+  hashedTokenRateKey,
+  ipRateKey,
+  requestClientIp,
+} from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
@@ -10,13 +17,31 @@ function normalizeToken(raw: string): string {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ token: string }> },
 ) {
   const { token: rawToken } = await context.params
   const token = normalizeToken(rawToken)
   if (!token || token.length < 16 || token.length > 128) {
     return new NextResponse('Not found', { status: 404 })
+  }
+
+  const ip = requestClientIp(request)
+  const ipLimited = await assertRateLimit(
+    ipRateKey('ical-export', ip),
+    API_RATE_LIMITS.icalExportIp,
+    'Too many calendar requests. Try again shortly.',
+  )
+  if (ipLimited) {
+    return new NextResponse(ipLimited, { status: 429 })
+  }
+  const tokenLimited = await assertRateLimit(
+    hashedTokenRateKey('ical-export', token),
+    API_RATE_LIMITS.icalExportToken,
+    'Too many calendar requests. Try again shortly.',
+  )
+  if (tokenLimited) {
+    return new NextResponse(tokenLimited, { status: 429 })
   }
 
   const admin = createAdminClient()

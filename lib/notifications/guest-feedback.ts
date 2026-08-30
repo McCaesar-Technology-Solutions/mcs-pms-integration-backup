@@ -9,7 +9,7 @@ import {
   ownerPhones,
 } from '@/lib/notifications/recipients'
 import { appUrl } from '@/lib/notifications/app-url'
-import { smsLine, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsLine, smsUrl } from '@/lib/notifications/sms-format'
 import type { StaffEmailContent } from '@/lib/notifications/email-template'
 
 const LOW_RATING_THRESHOLD = 2
@@ -83,10 +83,9 @@ export async function notifyGuestFeedbackSubmitted(feedbackId: string): Promise<
   }
 
   const smsBody = smsLine(
-    'MOJO:',
-    `Low review (${stars})`,
-    `${guestName}${room ? `, ${room.replace('Room ', 'Rm ')}` : ''}`,
-    commentLine ? smsTruncate(commentLine.replace(/^"|"$/g, ''), 60) : null,
+    `MOJO: Low guest review (${stars})`,
+    `${guestName}${room ? ` · ${room}` : ''}`,
+    commentLine,
   )
 
   const [managerPhones, ownerPhoneList] = await Promise.all([
@@ -110,14 +109,14 @@ export async function notifyGuestFeedbackSubmitted(feedbackId: string): Promise<
     managerPhones.length > 0
       ? notifyPhones(
           managerPhones,
-          `${smsBody} ${smsUrl(MANAGER_REVIEWS_URL)}`,
+          `${smsBody}\n${smsUrl(MANAGER_REVIEWS_URL)}`,
           phoneNotifyOpts(templateKey, { hotelId: data.hotel_id }),
         )
       : Promise.resolve(),
     ownerPhoneList.length > 0
       ? notifyPhones(
           ownerPhoneList,
-          `${smsBody} ${smsUrl(OWNER_REVIEWS_URL)}`,
+          `${smsBody}\n${smsUrl(OWNER_REVIEWS_URL)}`,
           phoneNotifyOpts(templateKey, { hotelId: data.hotel_id }),
         )
       : Promise.resolve(),

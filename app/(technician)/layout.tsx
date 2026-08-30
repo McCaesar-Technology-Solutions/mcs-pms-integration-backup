@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { getProfile } from '@/lib/auth/get-profile'
+import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { getStaffContacts } from '@/lib/data/contacts'
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
@@ -8,7 +8,7 @@ import { TechnicianShell } from '@/components/technician/technician-shell'
 export default async function TechnicianLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const profile = await getProfile()
+  const profile = await getVerifiedProfile()
   if (!profile || profile.role !== 'technician') {
     redirect('/login')
   }

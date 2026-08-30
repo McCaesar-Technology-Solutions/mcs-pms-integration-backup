@@ -1,0 +1,27 @@
+export const MOJO_SOCIAL_LINKS = {
+  facebook: 'https://web.facebook.com/profile.php?id=61573027521860',
+  tiktok: 'https://www.tiktok.com/@mojoapartmentgh',
+  instagram: 'https://www.instagram.com/mojoapartmentsgh/',
+} as const
+
+export const MOJO_GOOGLE_REVIEW_URLS = {
+  annex: 'https://share.google/di490YZErO5dsNOzp',
+  main: 'https://share.google/AuHQgVYxLOb0lSgZ4',
+} as const
+
+export type MojoGoogleProperty = keyof typeof MOJO_GOOGLE_REVIEW_URLS
+
+/** Annex Tema Com 26 when the hotel name mentions annex; otherwise Main. */
+export function googleReviewPropertyForHotelName(hotelName: string): MojoGoogleProperty {
+  return /\bannex\b/i.test(hotelName.trim()) ? 'annex' : 'main'
+}
+
+export function googleReviewUrlForHotelName(hotelName: string): string {
+  return MOJO_GOOGLE_REVIEW_URLS[googleReviewPropertyForHotelName(hotelName)]
+}
+
+export function googleReviewLabelForHotelName(hotelName: string): string {
+  return googleReviewPropertyForHotelName(hotelName) === 'annex'
+    ? 'Mojo Apartment Annex, Tema Com 26'
+    : 'Mojo Apartments, Main'
+}

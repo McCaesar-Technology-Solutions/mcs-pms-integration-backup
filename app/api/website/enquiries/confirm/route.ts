@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { API_RATE_LIMITS, assertRateLimit, ipRateKey, requestClientIp } from '@/lib/rate-limit'
 import { authorizeWebsiteSync } from '@/lib/website/authorize'
 import { confirmWebsiteEnquiry } from '@/lib/website/ingest-enquiry'
 
@@ -9,6 +10,15 @@ const schema = z.object({ enquiryId: z.string().uuid() })
 export async function POST(request: Request) {
   if (!authorizeWebsiteSync(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const limited = await assertRateLimit(
+    ipRateKey('website-confirm', requestClientIp(request)),
+    API_RATE_LIMITS.websiteConfirm,
+    'Too many confirm requests. Try again shortly.',
+  )
+  if (limited) {
+    return NextResponse.json({ error: limited }, { status: 429 })
   }
 
   let body: unknown

@@ -38,7 +38,7 @@ import { StayHistorySplitPanel } from '@/components/dashboard/stay-history-split
 import { GuestFolioPanel } from '@/components/dashboard/guest-folio-panel'
 import { GuestsBulkBar } from '@/components/dashboard/guests-bulk-bar'
 import { TablePagination } from '@/components/dashboard/table-pagination'
-import { hasPhoneNumber } from '@/lib/phone'
+import { hasPhoneNumber, guestPortalWhatsAppMessage, whatsAppHref } from '@/lib/phone'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import { toast } from 'sonner'
 import { addDaysISO } from '@/lib/hotel-time'
@@ -1463,15 +1463,13 @@ function GuestAccessLink({ guest }: { guest: GuestRow }) {
     })
   }
 
-  const message = pin
-    ? `Hi ${guest.name}, welcome to ${guest.roomNumber ? `Room ${guest.roomNumber}` : 'your stay'}. Open the property guest portal QR, then sign in with your room number and this PIN: ${pin}. You can also use this personal link: ${url}`
-    : `Hi ${guest.name}, here is your guest portal access link${
-        guest.roomNumber ? ` for Room ${guest.roomNumber}` : ''
-      }: ${url}`
-  const phoneDigits = (guest.phone ?? '').replace(/[^0-9]/g, '')
-  const waHref = phoneDigits
-    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(message)}`
-    : `https://wa.me/?text=${encodeURIComponent(message)}`
+  const message = guestPortalWhatsAppMessage({
+    guestName: guest.name,
+    roomNumber: guest.roomNumber,
+    pin,
+    url,
+  })
+  const waHref = guest.phone ? whatsAppHref(guest.phone, message) : ''
   const mailHref = guest.email
     ? `mailto:${guest.email}?subject=${encodeURIComponent('Your guest portal access link')}&body=${encodeURIComponent(message)}`
     : null
@@ -1553,15 +1551,21 @@ function GuestAccessLink({ guest }: { guest: GuestRow }) {
               />
             )}
             <div className="flex flex-1 flex-col gap-2">
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Share via WhatsApp
-              </a>
+              {waHref ? (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Share via WhatsApp
+                </a>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Add a phone number on this guest to open their WhatsApp chat.
+                </p>
+              )}
               {mailHref && (
                 <a
                   href={mailHref}

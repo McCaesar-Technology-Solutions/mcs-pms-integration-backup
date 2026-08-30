@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { assertRateLimit, ipRateKey } from '@/lib/rate-limit'
+import { assertRateLimit, ipRateKey, requestClientIp } from '@/lib/rate-limit'
 import { authorizeWebsiteSync } from '@/lib/website/authorize'
 import { ingestWebsiteEnquiry } from '@/lib/website/ingest-enquiry'
 
@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   }
 
   const limited = await assertRateLimit(
-    ipRateKey('website-enquiry', request.headers.get('x-forwarded-for') ?? 'unknown'),
+    ipRateKey('website-enquiry', requestClientIp(request)),
     { max: 40, windowMs: 15 * 60 * 1000, cooldownMs: 500 },
     'Too many booking requests. Try again shortly.',
   )

@@ -86,7 +86,7 @@ export const NOTIFICATION_PREF_LABELS: Record<NotificationTemplateKey, string> =
   reservation_confirmed: 'Booking confirmation (guest)',
   reservation_cancelled: 'Cancellation notice (guest)',
   guest_checked_in: 'Check-in portal link (guest)',
-  guest_checked_out: 'Check-out thank-you (guest)',
+  guest_checked_out: 'Check-out thank-you, follow & Google review (guest)',
   complaint_submitted: 'New complaint (managers)',
   complaint_guest_received: 'Complaint received (guest)',
   complaint_assigned: 'Job assigned (technician)',

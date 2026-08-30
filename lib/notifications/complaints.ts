@@ -2,7 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { notifyPhones } from '@/lib/notifications/send'
 import { phoneNotifyOpts } from '@/lib/notifications/phone-notify'
 import { appUrl } from '@/lib/notifications/app-url'
-import { smsLine, smsRoom, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsLine, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
 import { formatComplaintVisit } from '@/lib/complaints/visit'
 import { technicianPhone } from '@/lib/notifications/recipients'
 import { notifyManagers } from '@/lib/notifications/manager-notify'
@@ -61,7 +61,8 @@ async function loadComplaintContext(complaintId: string): Promise<ComplaintNotif
 
 function refLine(ctx: ComplaintNotifyContext): string {
   const cat = CATEGORY_LABELS[ctx.category] ?? ctx.category
-  return `${smsRoom(ctx.roomNumber)}, ${cat}`
+  const room = ctx.roomNumber ? `Room ${ctx.roomNumber}` : 'Room —'
+  return `${room} · ${cat}`
 }
 
 /** Guest filed a new complaint — alert front desk / manager. */
@@ -74,11 +75,10 @@ export async function notifyComplaintSubmitted(complaintId: string): Promise<voi
   const guest = ctx.guestName ? `${ctx.guestName}: ` : ''
   const dashboardUrl = appUrl('/manager/complaints')
   const body = smsLine(
-    'MOJO:',
-    `Complaint${urgent}`,
+    `MOJO: New guest complaint${urgent}`,
     refLine(ctx),
-    smsTruncate(`${guest}${ctx.description}`, 80),
-    `Ref ${ref}.`,
+    `${guest}${smsTruncate(ctx.description, 160)}`,
+    `Ref ${ref}`,
     smsUrl('/manager/complaints'),
   )
 
@@ -107,10 +107,9 @@ export async function notifyGuestComplaintReceived(complaintId: string): Promise
 
   const ref = complaintId.slice(0, 8).toUpperCase()
   const body = smsLine(
-    'MOJO:',
-    'Complaint received',
+    'MOJO: Complaint received',
     refLine(ctx),
-    `Ref ${ref}.`,
+    `Ref ${ref}. Our team will follow up shortly.`,
     smsUrl('/guest'),
   )
 
@@ -136,10 +135,9 @@ export async function notifyComplaintAssigned(
   if (!ctx || !phone) return
 
   const body = smsLine(
-    'MOJO:',
-    'New job',
+    'MOJO: New maintenance assignment',
     refLine(ctx),
-    smsTruncate(ctx.description, 80),
+    smsTruncate(ctx.description, 160),
     smsUrl('/technician/tasks'),
   )
 
@@ -153,9 +151,9 @@ export async function notifyComplaintCompletionRequested(complaintId: string): P
 
   const dashboardUrl = appUrl('/manager/complaints')
   const body = smsLine(
-    'MOJO:',
-    'Job ready for approval',
+    'MOJO: Job ready for approval',
     refLine(ctx),
+    'Technician marked work complete. Review in the dashboard.',
     smsUrl('/manager/complaints'),
   )
 
@@ -174,10 +172,9 @@ export async function notifyComplaintCompletionRequested(complaintId: string): P
 
   if (ctx.guestPhone) {
     const body = smsLine(
-      'MOJO:',
-      'Work complete',
+      'MOJO: Maintenance update',
       refLine(ctx),
-      'Confirm in portal:',
+      'Work is complete. Please confirm in your guest portal.',
       smsUrl('/guest'),
     )
 
@@ -198,10 +195,10 @@ export async function notifyComplaintVisitScheduled(
 
   if (ctx.guestPhone) {
     const body = smsLine(
-      'MOJO:',
-      'Visit confirmed',
+      'MOJO: Maintenance visit confirmed',
       refLine(ctx),
-      when ?? '',
+      appointment,
+      'Your technician agreed this time with you.',
       smsUrl('/guest'),
     )
 
@@ -219,10 +216,9 @@ export async function notifyComplaintVisitScheduled(
 
   const dashboardUrl = appUrl('/manager/complaints')
   const body = smsLine(
-    'MOJO:',
-    'Visit scheduled',
+    'MOJO: Maintenance visit scheduled',
     refLine(ctx),
-    when ?? '',
+    appointment,
     smsUrl('/manager/complaints'),
   )
 
@@ -248,9 +244,9 @@ export async function notifyGuestApprovedCompletion(complaintId: string): Promis
   const guest = ctx.guestName ? `${ctx.guestName} confirmed` : 'Guest confirmed'
   const dashboardUrl = appUrl('/manager/complaints')
   const body = smsLine(
-    'MOJO:',
-    'Guest sign-off',
+    'MOJO: Guest sign-off received',
     refLine(ctx),
+    `${guest} the work is complete. Complaint resolved.`,
     smsUrl('/manager/complaints'),
   )
 
@@ -284,10 +280,10 @@ export async function notifyComplaintInvoiceSubmitted(
   })
   const dashboardUrl = appUrl('/manager/complaints')
   const body = smsLine(
-    'MOJO:',
-    `Invoice${tech}`,
+    `MOJO: Technician invoice${tech}`,
     refLine(ctx),
-    `GHS ${total}.`,
+    `Total: GHS ${total}`,
+    'Awaiting your approval to start work.',
     smsUrl('/manager/complaints'),
   )
 
@@ -320,9 +316,9 @@ export async function notifyComplaintEstimateApproved(
   if (!ctx || !phone) return
 
   const body = smsLine(
-    'MOJO:',
-    'Invoice approved',
+    'MOJO: Invoice approved',
     refLine(ctx),
+    'You can now start the job.',
     smsUrl('/technician/tasks'),
   )
 
@@ -341,10 +337,9 @@ export async function notifyComplaintRejected(
   if (!phone) return
 
   const body = smsLine(
-    'MOJO:',
-    'Job sent back',
+    'MOJO: Job sent back',
     refLine(ctx),
-    smsTruncate(rejectionNote, 80),
+    smsTruncate(rejectionNote, 160),
     smsUrl('/technician/tasks'),
   )
 
@@ -367,10 +362,9 @@ export async function notifyComplaintGuestMessage(
     hotelId: ctx.hotelId,
     templateKey: 'complaint_guest_message',
     smsBody: smsLine(
-      'MOJO:',
-      'Guest message',
+      'MOJO: Guest message',
       refLine(ctx),
-      smsTruncate(`${guestLabel}${preview}`, 80),
+      `${guestLabel}${preview}`,
       smsUrl('/manager/complaints'),
     ),
     email: {
@@ -397,10 +391,9 @@ export async function notifyComplaintStaffMessageToGuest(
 
   const preview = messagePreview.slice(0, 120)
   const smsBody = smsLine(
-    'MOJO:',
-    'Team message',
+    'MOJO: Message from our team',
     refLine(ctx),
-    smsTruncate(preview, 80),
+    preview,
     smsUrl('/guest'),
   )
 

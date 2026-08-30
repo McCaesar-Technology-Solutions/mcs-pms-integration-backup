@@ -2,6 +2,8 @@
 
 System design for the property management application.
 
+Standing decisions (tenancy, guests, payments, actions, access): [docs/adr/README.md](docs/adr/README.md). Agent constitution: [AGENTS.md](AGENTS.md).
+
 ---
 
 ## High-level architecture
@@ -137,7 +139,7 @@ See [SECURITY.md](SECURITY.md) for detail.
 | Hubtel Pay | **Not built** | — |
 | OTA / iCal | Live — Airbnb import cron + export ICS | `lib/ical/*`, `app/api/cron/ical-sync`, `app/api/ical/[token]` |
 | Supabase Storage | Live with RLS (migration `038`) | guest ID docs, property images |
-| Sentry | Optional (`SENTRY_DSN`) | `lib/monitoring/sentry.ts` |
+| Sentry | Required in production (`SENTRY_DSN`) | `lib/monitoring/sentry.ts` |
 | Vercel Cron | Live | `app/api/cron/*`, `vercel.json` |
 | Health / ready | Live | `app/api/health`, `app/api/ready` |
 

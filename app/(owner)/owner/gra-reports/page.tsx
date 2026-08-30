@@ -14,7 +14,7 @@ export default async function GRAReportsPage() {
       <PageHeader
         badge="Compliance"
         title="GRA Tax Reports"
-        description="View tax filing status, compliance deadlines, and download reports for Ghana Revenue Authority."
+        description="Invoice VAT and levies only — not payroll PAYE or SSNIT. Use Payroll for staff tax. Export periods for your accountant."
       />
 
       <GRAReportsView reports={reports} summary={summary} invoices={invoices} hotel={hotel} />

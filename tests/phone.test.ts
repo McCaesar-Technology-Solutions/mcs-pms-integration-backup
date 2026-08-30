@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { phoneDigits, hasPhoneNumber, telHref, whatsAppHref, phoneSchema } from '@/lib/phone'
-import { toE164 } from '@/lib/notifications/e164'
+import {
+  phoneDigits,
+  hasPhoneNumber,
+  telHref,
+  toE164,
+  whatsAppHref,
+  phoneSchema,
+  guestPortalWhatsAppMessage,
+} from '@/lib/phone'
 
 describe('phoneDigits', () => {
   it('strips all non-digit characters', () => {
@@ -19,9 +26,16 @@ describe('hasPhoneNumber', () => {
 })
 
 describe('telHref / whatsAppHref', () => {
-  it('builds tel and wa.me links from digits', () => {
-    expect(telHref('024 123 4567')).toBe('tel:0241234567')
+  it('builds tel and wa.me links from E.164 digits', () => {
+    expect(telHref('024 123 4567')).toBe('tel:+233241234567')
     expect(whatsAppHref('+233241234567')).toBe('https://wa.me/233241234567')
+  })
+
+  it('opens the guest chat for local Ghana numbers (not a generic WhatsApp home)', () => {
+    expect(whatsAppHref('0241234567')).toBe('https://wa.me/233241234567')
+    expect(whatsAppHref('241234567', 'Hi there')).toBe(
+      'https://wa.me/233241234567?text=Hi%20there',
+    )
   })
 
   it('encodes an optional WhatsApp message', () => {
@@ -59,5 +73,20 @@ describe('phoneSchema', () => {
     expect(phoneSchema.safeParse('0241234567').success).toBe(true)
     expect(phoneSchema.safeParse('123').success).toBe(false)
     expect(phoneSchema.safeParse('').success).toBe(false)
+  })
+})
+
+describe('guest portal WhatsApp chat', () => {
+  it('builds a wa.me link to the guest, not a number-less picker', () => {
+    const message = guestPortalWhatsAppMessage({
+      guestName: 'Ama',
+      roomNumber: '12',
+      pin: '4821',
+      url: 'https://example.com/guest/enter?t=abc',
+    })
+    expect(whatsAppHref('0241234567', message)).toMatch(
+      /^https:\/\/wa\.me\/233241234567\?text=/,
+    )
+    expect(whatsAppHref('0241234567', message)).not.toContain('wa.me/?text')
   })
 })

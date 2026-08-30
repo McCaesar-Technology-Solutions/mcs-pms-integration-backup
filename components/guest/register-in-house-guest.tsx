@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { MessageCircle, Receipt, UserPlus } from 'lucide-react'
+import { Receipt, UserPlus } from 'lucide-react'
 import { enrollGuest, getEnrollmentRooms } from '@/app/actions/guest'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
 import { PortalLinkPanel } from '@/components/dashboard/portal-link-panel'
@@ -21,7 +21,7 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
-import { phoneSchema, whatsAppHref } from '@/lib/phone'
+import { phoneSchema } from '@/lib/phone'
 
 type EnrollRoom = {
   id: string
@@ -245,10 +245,7 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
     (billToSameAsGuest || billToName.trim().length >= 2)
 
   if (result) {
-    const waMessage = `Hi ${name.trim() || 'there'}, here is your guest portal link: ${result.loginUrl}. Or scan the property QR and use room PIN ${result.portalPin}.`
-    const waHref =
-      whatsAppHref(result.phone, waMessage) ||
-      `https://wa.me/?text=${encodeURIComponent(waMessage)}`
+    const roomNumber = rooms.find((r) => r.id === roomId)?.number
 
     return (
       <>
@@ -277,16 +274,13 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
                 Collect payment
               </button>
             )}
-            <PortalLinkPanel loginUrl={result.loginUrl} portalPin={result.portalPin} />
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Send via WhatsApp
-            </a>
+            <PortalLinkPanel
+              loginUrl={result.loginUrl}
+              portalPin={result.portalPin}
+              guestName={name.trim()}
+              guestPhone={result.phone}
+              roomNumber={roomNumber}
+            />
           </ModalBody>
           <ModalFooter>
             <button

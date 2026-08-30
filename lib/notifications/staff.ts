@@ -19,8 +19,8 @@ export async function notifyStaffInvite(input: {
 
   const property = input.hotelName?.trim() || 'MOJO Apartments'
   const body = smsLine(
-    'MOJO:',
-    `Tech invite at ${property}.`,
+    `MOJO: You're invited to join ${property} as a technician.`,
+    'Create your account:',
     smsInviteUrl(input.inviteToken),
   )
 
@@ -34,7 +34,11 @@ export async function notifyManagerAssignedToProperty(input: {
   email?: string | null
 }): Promise<void> {
   const property = input.hotelName.trim() || 'a property'
-  const smsBody = smsLine('MOJO:', `You've been assigned to manage ${property}.`, smsUrl('/manager/dashboard'))
+  const smsBody = smsLine(
+    `MOJO: You've been assigned to manage ${property}.`,
+    'Use the same login. Open the dashboard:',
+    smsUrl('/manager/dashboard'),
+  )
 
   await Promise.all([
     input.phone?.trim()

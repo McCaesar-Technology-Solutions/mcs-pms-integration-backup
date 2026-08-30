@@ -1,5 +1,9 @@
 name: Production smoke
 
+# Required post-deploy gate. After CI succeeds on main, Vercel deploys and this
+# job checks /api/health, /api/ready, and /login. A red run is a failed release.
+# Secret: PRODUCTION_APP_URL (e.g. https://mcs-pms.vercel.app)
+
 on:
   workflow_dispatch:
   # After CI succeeds on main — Vercel usually finishes deploy shortly after.

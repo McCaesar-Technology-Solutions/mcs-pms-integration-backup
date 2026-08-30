@@ -1,12 +1,12 @@
 import { notifyPhones } from '@/lib/notifications/send'
 import { phoneNotifyOpts } from '@/lib/notifications/phone-notify'
-import { smsLine, smsRoom, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsLine, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
 import type { HousekeepingTaskType } from '@/types'
 
 const TASK_LABELS: Record<HousekeepingTaskType, string> = {
   clean: 'Clean',
   inspect: 'Inspect',
-  maintenance: 'Maint',
+  maintenance: 'Maintenance',
   restock: 'Restock',
 }
 
@@ -33,14 +33,14 @@ export async function notifyHousekeepingTaskAssigned(taskId: string): Promise<vo
   if (!phone) return
 
   const room = task.rooms as { number?: string } | null
+  const roomLine = room?.number ? `Room ${room.number}` : 'No room'
   const label = TASK_LABELS[task.task_type as HousekeepingTaskType] ?? task.task_type
-  const note = task.notes ? smsTruncate(task.notes, 60) : null
+  const note = task.notes ? smsTruncate(task.notes, 160) : null
 
   const body = smsLine(
-    'MOJO:',
-    `${label} [${task.priority}]`,
-    smsRoom(room?.number),
-    note ? `- ${note}` : null,
+    `MOJO: New ${label.toLowerCase()} task [${task.priority}]`,
+    roomLine,
+    note,
     smsUrl('/technician/tasks'),
   )
 
@@ -68,11 +68,10 @@ export async function notifyHousekeepingCleanCompleted(input: {
   }
 
   const smsBody = smsLine(
-    'MOJO:',
-    'Clean done',
-    smsRoom(roomNumber),
-    `- ${input.completedByName}`,
-    'Needs inspection',
+    'MOJO: Cleaning complete',
+    roomNumber ? `Room ${roomNumber}` : 'A room',
+    `${input.completedByName} finished cleaning.`,
+    'An inspection task was created — please verify before marking the room available.',
     smsUrl('/manager/housekeeping'),
   )
 

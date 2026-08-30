@@ -24,15 +24,16 @@ Documentation aligned with the **Supabase-backed** application (August 2026). Us
 | File | Status |
 |------|--------|
 | [README.md](README.md) | Stack and routes |
-| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | Server Actions, Realtime |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System design |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Hosting, migrations, env vars |
-| [SECURITY.md](SECURITY.md) | RBAC |
-| [FEATURES.md](FEATURES.md) | Current product section (August 2026); older screen notes are illustrative |
+| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | Structure, receptionist, add-a-feature playbook |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System design + ADRs |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Hosting, migrations `001`–`086`, env vars |
+| [SECURITY.md](SECURITY.md) | Live vs design targets |
+| [FEATURES.md](FEATURES.md) | Current product only (prototype screen notes removed) |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Supabase, migrations, realtime |
 | [DOCUMENTATION_INDEX.md](DOCUMENTATION_INDEX.md) | Updated |
 | [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) | Visual tokens |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Git workflow |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Git + how we use AI |
+| [AGENTS.md](AGENTS.md) | Agent constitution |
 
 ---
 
