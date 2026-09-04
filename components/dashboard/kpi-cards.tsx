@@ -121,27 +121,30 @@ function RevenueBanner({
     )
   }
 
-  const isCurrent = monthKey === revenueTrend.thisMonthKey
-  const view = resolveMonthView(revenueTrend, monthKey, isCurrent)
+  // Local binding so nested handlers see a definite RevenueTrend (TS does not
+  // narrow optional props through closures).
+  const trend = revenueTrend
+  const isCurrent = monthKey === trend.thisMonthKey
+  const view = resolveMonthView(trend, monthKey, isCurrent)
   const showRevenueSpark = sparklineHasSignal(revenueSparkline)
   const showCompare =
     view.compareAmount > 0 || view.amount > 0 || metrics.totalRevenue > 0
 
   function selectCurrent() {
-    setMonthKey(revenueTrend.thisMonthKey)
-    syncMonthInUrl(revenueTrend.thisMonthKey, revenueTrend.thisMonthKey)
+    setMonthKey(trend.thisMonthKey)
+    syncMonthInUrl(trend.thisMonthKey, trend.thisMonthKey)
   }
 
   function selectHistoryMonth(nextKey: string) {
-    if (!nextKey || nextKey === revenueTrend.thisMonthKey) {
+    if (!nextKey || nextKey === trend.thisMonthKey) {
       selectCurrent()
       return
     }
     setMonthKey(nextKey)
-    syncMonthInUrl(nextKey, revenueTrend.thisMonthKey)
+    syncMonthInUrl(nextKey, trend.thisMonthKey)
   }
 
-  const historyOptions = revenueTrend.historyMonths
+  const historyOptions = trend.historyMonths
 
   return (
     <div className="kpi-card kpi-card--revenue h-full">
@@ -156,7 +159,7 @@ function RevenueBanner({
             </div>
             {view.historical ? (
               <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                Browsing a past month — live totals stay on {revenueTrend.thisMonthLabel}
+                Browsing a past month — live totals stay on {trend.thisMonthLabel}
               </p>
             ) : null}
           </div>
@@ -167,7 +170,7 @@ function RevenueBanner({
                 onClick={selectCurrent}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
               >
-                Back to {revenueTrend.thisMonthLabel}
+                Back to {trend.thisMonthLabel}
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             ) : null}
@@ -242,10 +245,10 @@ function RevenueBanner({
                 className="kpi-metric-pill w-full cursor-pointer text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
               >
                 <p className="kpi-metric-pill__label">
-                  {revenueTrend.thisMonthLabel}
+                  {trend.thisMonthLabel}
                   <span className="ml-1 font-medium opacity-70">· live</span>
                 </p>
-                <p className="kpi-metric-pill__value">{money(revenueTrend.thisMonth)}</p>
+                <p className="kpi-metric-pill__value">{money(trend.thisMonth)}</p>
               </button>
             ) : (
               <div className="kpi-metric-pill">
