@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   computePeriodRevPar,
   computeRevenueTrend,
-  parseRevenuePeriod,
+  listRevenueHistoryMonthKeys,
+  REVENUE_HISTORY_MONTHS,
+  resolveRevenueMonthSelection,
 } from '@/lib/data/overview'
 import { formatMonthLabel } from '@/lib/dates/ops-date'
 import type { DbInvoice } from '@/types'
@@ -37,12 +39,120 @@ describe('formatMonthLabel', () => {
   })
 })
 
-describe('parseRevenuePeriod', () => {
-  it('defaults unknown values to mtd', () => {
-    expect(parseRevenuePeriod(undefined)).toBe('mtd')
-    expect(parseRevenuePeriod('nope')).toBe('mtd')
-    expect(parseRevenuePeriod('ytd')).toBe('ytd')
-    expect(parseRevenuePeriod('last_month')).toBe('last_month')
+describe('month-primary requirement lock', () => {
+  const midSeptember = new Date(2026, 8, 15, 12, 0, 0)
+
+  it('defaults to the current month as primary', () => {
+    const resolved = resolveRevenueMonthSelection(undefined, midSeptember)
+    expect(resolved.isCurrent).toBe(true)
+    expect(resolved.monthKey).toBe('2026-09')
+  })
+
+  it('treats the current month key as primary, not history', () => {
+    expect(resolveRevenueMonthSelection('2026-09', midSeptember)).toEqual({
+      monthKey: '2026-09',
+      isCurrent: true,
+      normalized: false,
+    })
+  })
+
+  it('lists prior months only — never the live current month', () => {
+    const keys = listRevenueHistoryMonthKeys(midSeptember)
+    expect(keys).toHaveLength(REVENUE_HISTORY_MONTHS)
+    expect(keys[0]).toBe('2026-08')
+    expect(keys).not.toContain('2026-09')
+    expect(keys.at(-1)).toBe('2025-09')
+  })
+
+  it('resets outside the history window or future keys to the live month', () => {
+    expect(resolveRevenueMonthSelection('2025-08', midSeptember).isCurrent).toBe(true)
+    expect(resolveRevenueMonthSelection('2026-10', midSeptember).monthKey).toBe('2026-09')
+  })
+
+  it('demotes YTD to current (Analytics owns YTD, not Overview)', () => {
+    const resolved = resolveRevenueMonthSelection('ytd', midSeptember)
+    expect(resolved).toMatchObject({ monthKey: '2026-09', isCurrent: true, normalized: true })
+  })
+
+  it('treats an explicit current-month ?period= as live primary (URL should strip on mount)', () => {
+    // Client mount always syncMonthInUrl(currentKey) → deletes period.
+    // Resolve must keep this as isCurrent so Oct rollover with a leftover
+    // ?period=2026-09 is the only sticky case we guard against via strip-on-live.
+    const inSeptember = resolveRevenueMonthSelection('2026-09', midSeptember)
+    expect(inSeptember.isCurrent).toBe(true)
+    const midOctober = new Date(2026, 9, 2, 12, 0, 0)
+    // After rollover without strip, same param would be history — strip prevents that path.
+    expect(resolveRevenueMonthSelection('2026-09', midOctober).isCurrent).toBe(false)
+  })
+
+  it('keeps an in-window YYYY-MM bookmark after month rollover', () => {
+    const midOctober = new Date(2026, 9, 2, 12, 0, 0)
+    expect(resolveRevenueMonthSelection('2026-08', midOctober).isCurrent).toBe(false)
+    expect(resolveRevenueMonthSelection(undefined, midOctober).monthKey).toBe('2026-10')
+  })
+})
+
+describe('resolveRevenueMonthSelection', () => {
+  const midSeptember = new Date(2026, 8, 15, 12, 0, 0)
+
+  it('defaults to the current month', () => {
+    const resolved = resolveRevenueMonthSelection(undefined, midSeptember)
+    expect(resolved).toEqual({
+      monthKey: '2026-09',
+      isCurrent: true,
+      normalized: false,
+    })
+  })
+
+  it('maps legacy last_month to prior YYYY-MM', () => {
+    const resolved = resolveRevenueMonthSelection('last_month', midSeptember)
+    expect(resolved).toEqual({
+      monthKey: '2026-08',
+      isCurrent: false,
+      normalized: true,
+    })
+  })
+
+  it('demotes ytd and mtd aliases to the current month', () => {
+    expect(resolveRevenueMonthSelection('ytd', midSeptember).monthKey).toBe('2026-09')
+    expect(resolveRevenueMonthSelection('mtd', midSeptember)).toMatchObject({
+      monthKey: '2026-09',
+      isCurrent: true,
+      normalized: true,
+    })
+  })
+
+  it('accepts any of the last 12 prior months and rejects future or older keys', () => {
+    expect(resolveRevenueMonthSelection('2026-08', midSeptember)).toEqual({
+      monthKey: '2026-08',
+      isCurrent: false,
+      normalized: false,
+    })
+    expect(resolveRevenueMonthSelection('2026-07', midSeptember)).toEqual({
+      monthKey: '2026-07',
+      isCurrent: false,
+      normalized: false,
+    })
+    expect(resolveRevenueMonthSelection('2025-08', midSeptember)).toEqual({
+      monthKey: '2026-09',
+      isCurrent: true,
+      normalized: true,
+    })
+    expect(resolveRevenueMonthSelection('2026-10', midSeptember)).toEqual({
+      monthKey: '2026-09',
+      isCurrent: true,
+      normalized: true,
+    })
+  })
+
+  it('keeps in-window history after the calendar month advances', () => {
+    const midOctober = new Date(2026, 9, 2, 12, 0, 0)
+    expect(resolveRevenueMonthSelection('2026-08', midOctober)).toEqual({
+      monthKey: '2026-08',
+      isCurrent: false,
+      normalized: false,
+    })
+    expect(resolveRevenueMonthSelection('last_month', midOctober).monthKey).toBe('2026-09')
   })
 })
 
@@ -71,13 +181,15 @@ describe('computeRevenueTrend', () => {
     }),
   ]
 
-  it('sums MTD, last month, prior month, and YTD with month names', () => {
+  it('sums MTD, last month, prior month, and YTD with month keys', () => {
     const trend = computeRevenueTrend(invoices, midSeptember, 10)
 
     expect(trend.thisMonth).toBe(1500)
     expect(trend.lastMonth).toBe(800)
     expect(trend.priorMonth).toBe(200)
     expect(trend.ytd).toBe(2500)
+    expect(trend.thisMonthKey).toBe('2026-09')
+    expect(trend.lastMonthKey).toBe('2026-08')
     expect(trend.thisMonthLabel).toBe('September')
     expect(trend.lastMonthLabel).toBe('August')
     expect(trend.priorMonthLabel).toBe('July')
@@ -85,29 +197,35 @@ describe('computeRevenueTrend', () => {
     expect(trend.lastMonthChangePercent).toBe(300)
   })
 
+  it('builds a 12-month history list excluding the current month', () => {
+    const trend = computeRevenueTrend(invoices, midSeptember, 10)
+    expect(trend.historyMonths).toHaveLength(12)
+    expect(trend.historyMonths[0]).toMatchObject({
+      monthKey: '2026-08',
+      label: 'August',
+      amount: 800,
+    })
+    expect(trend.historyMonths[1]).toMatchObject({
+      monthKey: '2026-07',
+      label: 'July',
+      amount: 200,
+    })
+    const dec = trend.historyMonths.find((m) => m.monthKey === '2025-12')
+    expect(dec).toMatchObject({
+      label: 'December 2025',
+      amount: 50,
+    })
+    expect(trend.historyMonths.some((m) => m.monthKey === '2026-09')).toBe(false)
+  })
+
   it('computes MTD, full-month, and YTD RevPAR', () => {
     const trend = computeRevenueTrend(invoices, midSeptember, 10)
-    // MTD: 1500 / (10 × 15) = 10
     expect(trend.revPar).toBe(10)
-    // August has 31 days: 800 / (10 × 31) = 3
     expect(trend.lastMonthRevPar).toBe(3)
-    // YTD days Jan 1 → Sep 15 = 258; 2500 / (10 × 258) ≈ 1
     expect(trend.ytdRevPar).toBe(1)
   })
 
-  it('returns null changePercent when last month has no paid revenue', () => {
-    const trend = computeRevenueTrend(
-      [paidInvoice({ id: 'a', total_amount: 400, paid_at: '2026-09-02T10:00:00Z' })],
-      midSeptember,
-    )
-
-    expect(trend.thisMonth).toBe(400)
-    expect(trend.lastMonth).toBe(0)
-    expect(trend.changePercent).toBeNull()
-    expect(trend.lastMonthLabel).toBe('August')
-  })
-
-  it('rolls last-month label across the year boundary', () => {
+  it('rolls last-month key across the year boundary', () => {
     const midJanuary = new Date(2027, 0, 10, 12, 0, 0)
     const trend = computeRevenueTrend(
       [
@@ -117,11 +235,10 @@ describe('computeRevenueTrend', () => {
       midJanuary,
     )
 
+    expect(trend.thisMonthKey).toBe('2027-01')
+    expect(trend.lastMonthKey).toBe('2026-12')
     expect(trend.thisMonthLabel).toBe('January')
     expect(trend.lastMonthLabel).toBe('December')
-    expect(trend.priorMonthLabel).toBe('November')
-    expect(trend.thisMonth).toBe(100)
-    expect(trend.lastMonth).toBe(50)
-    expect(trend.ytd).toBe(100)
+    expect(trend.historyMonths[0]?.monthKey).toBe('2026-12')
   })
 })

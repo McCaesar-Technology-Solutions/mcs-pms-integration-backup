@@ -44,7 +44,7 @@ Grouped in the sidebar as **Operations** and **Finance & admin**.
 
 | Menu | Path | What you do |
 |------|------|-------------|
-| Dashboard | `/owner/dashboard` | KPIs, ops calendar, audits, reviews |
+| Dashboard | `/owner/dashboard` | Current-month revenue first, earlier months, unpaid → Billing, ops, audits |
 | Messages | `/owner/messages` | Guest chat + team chat |
 | Reservations | `/owner/reservations` | Full booking lifecycle + payments |
 | Guests | `/owner/guests` | Directory, folio, portal, privacy |
@@ -74,15 +74,21 @@ Grouped in the sidebar as **Operations** and **Finance & admin**.
 
 ### KPI cards
 
+Business overview puts the **current calendar month first** (paid invoice totals in ₵).
+
 | Card | Meaning |
 |------|---------|
-| **Total revenue** | Paid invoice revenue |
-| **Occupancy rate** | Rooms occupied now |
-| **Average nightly rate** | Typical room rate (₵) |
-| **Total bookings** | Active reservations |
-| **Outstanding** | Money still collectible |
+| **{Current month}** | Paid revenue for this month so far (MTD). Primary view — resets automatically when a new month begins. |
+| **Earlier months** | Secondary picker for up to 12 prior months. History mode shows a Historical badge; use **Back to {month}** or the live month chip to return. |
+| **RevPAR** | Month-to-date (live) or full-month (history): paid revenue ÷ (rooms × days in period). |
+| **Occupancy today** | Rooms in use right now |
+| **Avg. nightly rate** | Typical ADR from eligible stays |
+| **Active bookings** | Open reservations |
+| **Unpaid balances** | Remaining due — opens Billing |
 
-Check **Outstanding** every morning. The amount is **remaining due** on open invoices (same as Billing). Follow up in **Billing** and **Reservations** (payment filters).
+Year-to-date and longer trends live under **Analytics** (and **View trends** on the revenue card), not as a peer switcher on the Overview.
+
+Check **Unpaid balances** every morning. The amount is **remaining due** on open invoices (same as Billing). Follow up in **Billing** and **Reservations** (payment filters).
 
 **Needs attention** also lists unpaid invoices (remaining due), plus today’s arrivals and departures.
 

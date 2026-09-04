@@ -153,7 +153,7 @@ export default async function DashboardPage({
                   <SectionHeading
                     prominent
                     title="Business overview"
-                    description="Paid invoice totals in Ghana cedi. Switch September, prior month, or YTD — all-time stays for context."
+                    description="Paid invoice totals in Ghana cedi — current month first. Open an earlier month when you need history."
                   />
                   <KPICards
                     metrics={metrics}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { BarChart3, ChevronRight, Users, Wallet } from 'lucide-react'
 import { AnimatedMetric } from '@/components/dashboard/animated-metric'
@@ -9,8 +9,7 @@ import { MiniSparkline, sparklineHasSignal } from '@/components/dashboard/mini-s
 import { OccupancySnapshot } from '@/components/dashboard/occupancy-snapshot'
 import { TrendBadge } from '@/components/dashboard/trend-badge'
 import {
-  parseRevenuePeriod,
-  type RevenuePeriodId,
+  resolveRevenueMonthSelection,
   type RevenueTrend,
 } from '@/lib/data/overview'
 import type { OccupancyToday } from '@/lib/data/occupancy'
@@ -29,7 +28,7 @@ interface KPICardsProps {
   roomsHref?: string
   analyticsHref?: string
   billingHref?: string
-  /** Initial period from ?period= — mtd | last_month | ytd */
+  /** Initial period from ?period= — YYYY-MM or legacy mtd|last_month|ytd */
   initialPeriod?: string
 }
 
@@ -37,31 +36,22 @@ function money(n: number) {
   return `₵${Math.round(n).toLocaleString()}`
 }
 
-function resolvePeriodView(trend: RevenueTrend, period: RevenuePeriodId) {
-  if (period === 'last_month') {
-    return {
-      label: trend.lastMonthLabel,
-      amount: trend.lastMonth,
-      revPar: trend.lastMonthRevPar,
-      revParScope: trend.lastMonthLabel,
-      changePercent: trend.lastMonthChangePercent,
-      changeLabel: trend.priorMonthLabel,
-      compareLabel: trend.priorMonthLabel,
-      compareAmount: trend.priorMonth,
-      showBaselineHint: trend.lastMonthChangePercent == null,
-    }
-  }
-  if (period === 'ytd') {
-    return {
-      label: 'YTD',
-      amount: trend.ytd,
-      revPar: trend.ytdRevPar,
-      revParScope: 'YTD',
-      changePercent: null as number | null,
-      changeLabel: null as string | null,
-      compareLabel: trend.thisMonthLabel,
-      compareAmount: trend.thisMonth,
-      showBaselineHint: false,
+function resolveMonthView(trend: RevenueTrend, monthKey: string, isCurrent: boolean) {
+  if (!isCurrent) {
+    const snap = trend.historyMonths.find((m) => m.monthKey === monthKey)
+    if (snap) {
+      return {
+        label: snap.label,
+        amount: snap.amount,
+        revPar: snap.revPar,
+        revParScope: snap.label,
+        changePercent: snap.changePercent,
+        changeLabel: snap.compareLabel,
+        compareLabel: snap.compareLabel,
+        compareAmount: snap.compareAmount,
+        showBaselineHint: snap.changePercent == null,
+        historical: true as const,
+      }
     }
   }
   return {
@@ -74,14 +64,16 @@ function resolvePeriodView(trend: RevenueTrend, period: RevenuePeriodId) {
     compareLabel: trend.lastMonthLabel,
     compareAmount: trend.lastMonth,
     showBaselineHint: trend.changePercent == null,
+    historical: false as const,
   }
 }
 
-function syncPeriodInUrl(period: RevenuePeriodId) {
+/** Persist YYYY-MM in the URL; omit param when viewing the live current month. */
+function syncMonthInUrl(monthKey: string, currentKey: string) {
   if (typeof window === 'undefined') return
   const url = new URL(window.location.href)
-  if (period === 'mtd') url.searchParams.delete('period')
-  else url.searchParams.set('period', period)
+  if (monthKey === currentKey) url.searchParams.delete('period')
+  else url.searchParams.set('period', monthKey)
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
 }
 
@@ -90,7 +82,7 @@ function RevenueBanner({
   revenueTrend,
   revenueSparkline,
   analyticsHref = '/owner/analytics',
-  initialPeriod = 'mtd',
+  initialPeriod,
 }: {
   metrics: KPIMetrics
   revenueTrend?: RevenueTrend
@@ -98,7 +90,20 @@ function RevenueBanner({
   analyticsHref?: string
   initialPeriod?: string
 }) {
-  const [period, setPeriod] = useState<RevenuePeriodId>(() => parseRevenuePeriod(initialPeriod))
+  const boot = resolveRevenueMonthSelection(initialPeriod)
+  const [monthKey, setMonthKey] = useState(boot.monthKey)
+
+  useEffect(() => {
+    if (!revenueTrend) return
+    const resolved = resolveRevenueMonthSelection(initialPeriod)
+    // Always normalize the URL on mount: strip ?period= when viewing the live
+    // current month so a stale ?period=2026-09 cannot become “historical”
+    // September after the calendar rolls to October.
+    syncMonthInUrl(resolved.monthKey, revenueTrend.thisMonthKey)
+    setMonthKey(resolved.monthKey)
+    // Mount-only URL normalize from server initialPeriod.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
+  }, [])
 
   if (!revenueTrend) {
     return (
@@ -116,47 +121,76 @@ function RevenueBanner({
     )
   }
 
-  const view = resolvePeriodView(revenueTrend, period)
+  const isCurrent = monthKey === revenueTrend.thisMonthKey
+  const view = resolveMonthView(revenueTrend, monthKey, isCurrent)
   const showRevenueSpark = sparklineHasSignal(revenueSparkline)
   const showCompare =
     view.compareAmount > 0 || view.amount > 0 || metrics.totalRevenue > 0
 
-  const periodOptions: { id: RevenuePeriodId; label: string }[] = [
-    { id: 'mtd', label: revenueTrend.thisMonthLabel },
-    { id: 'last_month', label: revenueTrend.lastMonthLabel },
-    { id: 'ytd', label: 'YTD' },
-  ]
-
-  function selectPeriod(next: RevenuePeriodId) {
-    setPeriod(next)
-    syncPeriodInUrl(next)
+  function selectCurrent() {
+    setMonthKey(revenueTrend.thisMonthKey)
+    syncMonthInUrl(revenueTrend.thisMonthKey, revenueTrend.thisMonthKey)
   }
+
+  function selectHistoryMonth(nextKey: string) {
+    if (!nextKey || nextKey === revenueTrend.thisMonthKey) {
+      selectCurrent()
+      return
+    }
+    setMonthKey(nextKey)
+    syncMonthInUrl(nextKey, revenueTrend.thisMonthKey)
+  }
+
+  const historyOptions = revenueTrend.historyMonths
 
   return (
     <div className="kpi-card kpi-card--revenue h-full">
       <div className="kpi-card--revenue__body h-full">
-        <div
-          className="rooms-view-toggle w-full max-w-sm"
-          role="tablist"
-          aria-label="Revenue period"
-        >
-          {periodOptions.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              role="tab"
-              aria-selected={period === opt.id}
-              onClick={() => selectPeriod(opt.id)}
-              className={`rooms-view-toggle__btn flex-1 justify-center ${
-                period === opt.id ? 'rooms-view-toggle__btn--active' : ''
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="kpi-card__label mb-0">{view.label}</p>
+              {view.historical ? (
+                <span className="status-pill status-pill--neutral">Historical</span>
+              ) : null}
+            </div>
+            {view.historical ? (
+              <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                Browsing a past month — live totals stay on {revenueTrend.thisMonthLabel}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {view.historical ? (
+              <button
+                type="button"
+                onClick={selectCurrent}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary"
+              >
+                Back to {revenueTrend.thisMonthLabel}
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+            {historyOptions.length > 0 ? (
+              <select
+                id="revenue-history-month"
+                value={view.historical ? monthKey : ''}
+                onChange={(e) => selectHistoryMonth(e.target.value)}
+                className="app-field app-field--compact max-w-[11rem] text-xs font-medium text-muted-foreground"
+                aria-label="Earlier months"
+              >
+                <option value="">
+                  {view.historical ? 'Switch month' : 'Earlier months'}
+                </option>
+                {historyOptions.map((m) => (
+                  <option key={m.monthKey} value={m.monthKey}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
         </div>
-
-        <p className="kpi-card__label mt-3">{view.label}</p>
 
         <div className="kpi-card--revenue__hero">
           <p className="kpi-card__value kpi-card__value--revenue">
@@ -164,7 +198,8 @@ function RevenueBanner({
           </p>
         </div>
 
-        {revenueSparkline ? (
+        {/* 14-day sparkline is a live rolling window — hide while browsing history */}
+        {!view.historical && revenueSparkline ? (
           showRevenueSpark ? (
             <div className="mt-3" title="Paid revenue · last 14 days">
               <MiniSparkline
@@ -182,7 +217,10 @@ function RevenueBanner({
         <div className="kpi-card--revenue__meta">
           <p className="kpi-card__subtext">
             RevPAR {money(view.revPar)}
-            <span className="opacity-70"> · {view.revParScope}</span>
+            <span className="opacity-70">
+              {' '}
+              · {view.historical ? 'full month' : view.revParScope}
+            </span>
           </p>
           {view.changePercent != null && view.changeLabel ? (
             <TrendBadge value={view.changePercent} label={`vs ${view.changeLabel}`} />
@@ -197,10 +235,24 @@ function RevenueBanner({
               <p className="kpi-metric-pill__label">{view.compareLabel}</p>
               <p className="kpi-metric-pill__value">{money(view.compareAmount)}</p>
             </div>
-            <div className="kpi-metric-pill">
-              <p className="kpi-metric-pill__label">All time</p>
-              <p className="kpi-metric-pill__value">{money(metrics.totalRevenue)}</p>
-            </div>
+            {view.historical ? (
+              <button
+                type="button"
+                onClick={selectCurrent}
+                className="kpi-metric-pill w-full cursor-pointer text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25"
+              >
+                <p className="kpi-metric-pill__label">
+                  {revenueTrend.thisMonthLabel}
+                  <span className="ml-1 font-medium opacity-70">· live</span>
+                </p>
+                <p className="kpi-metric-pill__value">{money(revenueTrend.thisMonth)}</p>
+              </button>
+            ) : (
+              <div className="kpi-metric-pill">
+                <p className="kpi-metric-pill__label">All time</p>
+                <p className="kpi-metric-pill__value">{money(metrics.totalRevenue)}</p>
+              </div>
+            )}
           </div>
         )}
 
