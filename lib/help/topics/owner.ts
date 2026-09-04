@@ -6,7 +6,7 @@ export const ownerHelpTopics: HelpTopic[] = [
     title: 'Owner navigation',
     summary: 'Full portfolio view — operations plus finance.',
     steps: [
-      'Dashboard — revenue KPIs, occupancy, outstanding balances, desk-payment voids, ops calendar, night audit.',
+      'Dashboard — switch this month / prior month / YTD paid revenue, MTD RevPAR, occupancy, unpaid balances (opens Billing), desk-payment voids, ops calendar, night audit.',
       'Reservations & Guests — same lifecycle as staff, plus discounts and full payment controls.',
       'Billing — invoices, partial payments, refunds, mistaken paid voids, WhatsApp bills.',
       'Payroll — pay runs, housekeeping commissions, payslips.',
@@ -24,7 +24,7 @@ export const ownerHelpTopics: HelpTopic[] = [
     title: 'Outstanding balances',
     summary: 'Find who still owes money.',
     steps: [
-      'Check the Outstanding KPI on the dashboard each morning — it is remaining due on open invoices, same as Billing.',
+      'Check Unpaid balances on the dashboard Overview each morning — tap it to open Billing. It is remaining due on open invoices.',
       'Needs attention lists those unpaid invoices plus today’s arrivals and departures (reception does not see invoice totals).',
       'Open Billing for unpaid invoices and partial payments.',
       'Filter Reservations by payment status (Unpaid, Deposit paid, etc.).',

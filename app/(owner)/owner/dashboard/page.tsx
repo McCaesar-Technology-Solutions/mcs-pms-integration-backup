@@ -53,13 +53,13 @@ const OWNER_HASH_TO_TAB: Record<string, string> = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ opsDate?: string }>
+  searchParams: Promise<{ opsDate?: string; period?: string }>
 }) {
-  const { opsDate: opsDateParam } = await searchParams
+  const { opsDate: opsDateParam, period: periodParam } = await searchParams
   const frontDesk = await loadFrontDeskOpsContext(opsDateParam)
   const opsDate = frontDesk?.opsDate ?? parseOpsDate(opsDateParam)
 
-  const [{ metrics, availability, reservations, invoices, hotelId }, tasks, nightAudits, monthlyAudits, yearlyAudits, monthClosed, yearClosed] =
+  const [{ metrics, availability, reservations, invoices, hotelId, dbRooms }, tasks, nightAudits, monthlyAudits, yearlyAudits, monthClosed, yearClosed] =
     await Promise.all([
       getDashboardData(),
       getHousekeepingTasks(),
@@ -96,7 +96,7 @@ export default async function DashboardPage({
       vacantRooms: 0,
       maintenanceRooms: 0,
     } as const)
-  const revenueTrend = computeRevenueTrend(invoices)
+  const revenueTrend = computeRevenueTrend(invoices, new Date(), dbRooms.length)
   const revenueSparkline = computeRevenueSparkline(invoices)
   const bookingsSparkline = computeBookingsSparkline(reservations)
   const occupancySparkline = computeOccupancySparkline(availability)
@@ -150,7 +150,11 @@ export default async function DashboardPage({
             overview: (
               <>
                 <section className="dashboard-section dashboard-section--featured">
-                  <SectionHeading prominent title="Business overview" />
+                  <SectionHeading
+                    prominent
+                    title="Business overview"
+                    description="Paid invoice totals in Ghana cedi. Switch September, prior month, or YTD — all-time stays for context."
+                  />
                   <KPICards
                     metrics={metrics}
                     revenueTrend={revenueTrend}
@@ -159,6 +163,8 @@ export default async function DashboardPage({
                     occupancyToday={occupancyToday}
                     occupancySparkline={occupancySparkline}
                     compactMetrics
+                    billingHref="/owner/billing"
+                    initialPeriod={periodParam}
                     aside={
                       <BookingsList
                         reservations={reservations}
@@ -168,12 +174,17 @@ export default async function DashboardPage({
                     }
                   />
                 </section>
-                <section className="dashboard-section dashboard-section--compact">
+
+                <section className="dashboard-section dashboard-section--compact space-y-4">
+                  <SectionHeading
+                    title="Housekeeping & schedule"
+                    description="Secondary to revenue — open tasks, failed guest messages when any, and this week’s ops calendar."
+                  />
                   <OperationsSummary tasks={tasks} />
+                  <DeliveryIssuesPanel items={deadNotifications} />
+                  <OpsCalendarPanel events={opsCalendarEvents} canManage />
+                  <DashboardMoreLinks />
                 </section>
-                <DeliveryIssuesPanel items={deadNotifications} />
-                <OpsCalendarPanel events={opsCalendarEvents} canManage />
-                <DashboardMoreLinks />
               </>
             ),
             requests: hotelId ? (

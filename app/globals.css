@@ -1032,6 +1032,12 @@
     transition: opacity 0.25s ease;
   }
 
+  .sparkline.kpi-sparkline--banner {
+    width: 100%;
+    max-width: 16rem;
+    height: 2.25rem;
+  }
+
   .kpi-card:hover .sparkline {
     opacity: 1;
   }

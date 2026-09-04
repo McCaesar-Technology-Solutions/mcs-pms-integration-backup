@@ -23,7 +23,7 @@ export function OperationsSummary({
     <div className="ops-summary">
       <div className="ops-summary__header">
         <div>
-          <h2 className="section-heading__title">Operations</h2>
+          <h2 className="section-heading__title">Housekeeping</h2>
           <p className="ops-summary__meta">
             {open === 0 ? 'No open tasks' : `${open} open task${open === 1 ? '' : 's'}`}
           </p>

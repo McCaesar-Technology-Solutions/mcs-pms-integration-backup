@@ -27,7 +27,7 @@ const toneFill: Record<NonNullable<MiniSparklineProps['tone']>, string> = {
 }
 
 export function MiniSparkline({ values, className = '', tone = 'primary' }: MiniSparklineProps) {
-  if (values.length < 2) return null
+  if (!sparklineHasSignal(values)) return null
 
   const max = Math.max(...values, 1)
   const min = Math.min(...values)
@@ -62,4 +62,10 @@ export function MiniSparkline({ values, className = '', tone = 'primary' }: Mini
       />
     </svg>
   )
+}
+
+/** True when a series can show a meaningful 14-day shape (not empty / all zeros). */
+export function sparklineHasSignal(values: number[] | undefined): boolean {
+  if (!values || values.length < 2) return false
+  return values.some((v) => v > 0)
 }

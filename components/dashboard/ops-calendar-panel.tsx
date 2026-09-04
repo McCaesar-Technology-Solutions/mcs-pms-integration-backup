@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import { CalendarDays, Plus, Trash2 } from 'lucide-react'
-import { DataEmptyState } from '@/components/dashboard/data-empty-state'
 import { toast } from 'sonner'
 import { createOpsCalendarEvent, deleteOpsCalendarEvent } from '@/app/actions/ops-calendar'
 import { OPS_EVENT_LABELS, isImportantOpsCategory } from '@/lib/ops-calendar/categories'
@@ -44,22 +43,27 @@ function formatWhen(event: OpsCalendarEventRow) {
 export function OpsCalendarPanel({ events, canManage = false }: OpsCalendarPanelProps) {
   const [creating, setCreating] = useState(false)
   const [pending, startTransition] = useTransition()
+  const isEmpty = events.length === 0
 
   return (
-    <div className="surface-card p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
+    <div className={`surface-card ${isEmpty ? 'p-4' : 'p-5'}`}>
+      <div className={`flex items-start justify-between gap-3 ${isEmpty ? '' : 'mb-4'}`}>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-[var(--brand-purple)]" />
+            <CalendarDays className="h-5 w-5 shrink-0 text-[var(--brand-purple)]" />
             <h3 className="text-base font-semibold text-foreground">Ops calendar</h3>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{panelDescription(Boolean(canManage))}</p>
+          {isEmpty ? (
+            <p className="mt-1 text-sm text-muted-foreground">Nothing scheduled this week</p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">{panelDescription(Boolean(canManage))}</p>
+          )}
         </div>
         {canManage && (
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"
           >
             <Plus className="h-3.5 w-3.5" />
             Add event
@@ -67,26 +71,7 @@ export function OpsCalendarPanel({ events, canManage = false }: OpsCalendarPanel
         )}
       </div>
 
-      {events.length === 0 ? (
-        <DataEmptyState
-          borderless
-          icon={CalendarDays}
-          title="Nothing on the calendar"
-          message="Schedule maintenance, inspections, and team events for the week ahead."
-          action={
-            canManage ? (
-              <button
-                type="button"
-                onClick={() => setCreating(true)}
-                className="app-btn app-btn-primary inline-flex items-center gap-2"
-              >
-                <Plus className="h-4 w-4" />
-                Add first event
-              </button>
-            ) : undefined
-          }
-        />
-      ) : (
+      {!isEmpty && (
         <ul className="space-y-2">
           {events.map((event) => (
             <li key={event.id} className="ops-calendar-row">

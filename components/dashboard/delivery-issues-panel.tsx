@@ -12,6 +12,8 @@ interface DeliveryIssuesPanelProps {
 }
 
 export function DeliveryIssuesPanel({ items }: DeliveryIssuesPanelProps) {
+  if (items.length === 0) return null
+
   return (
     <div className="surface-card">
       <div className="surface-card-accent" />
@@ -28,33 +30,29 @@ export function DeliveryIssuesPanel({ items }: DeliveryIssuesPanelProps) {
         </div>
       </div>
       <div className="surface-card-body">
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No failed deliveries on file.</p>
-        ) : (
-          <ul className="soft-list">
-            {items.map((item) => (
-              <li key={item.id} className="soft-list-item flex flex-col gap-1 px-4 py-3.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-semibold text-foreground">
-                    {CHANNEL_LABEL[item.channel]} · {item.recipientMasked}
-                  </p>
-                  <span className="text-[10px] text-muted-foreground">
-                    {new Date(item.createdAt).toLocaleString('en-GB', {
-                      day: 'numeric',
-                      month: 'short',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">{item.templateKey}</p>
-                {item.lastError ? (
-                  <p className="text-xs text-destructive">{item.lastError}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="soft-list">
+          {items.map((item) => (
+            <li key={item.id} className="soft-list-item flex flex-col gap-1 px-4 py-3.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-foreground">
+                  {CHANNEL_LABEL[item.channel]} · {item.recipientMasked}
+                </p>
+                <span className="text-[10px] text-muted-foreground">
+                  {new Date(item.createdAt).toLocaleString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">{item.templateKey}</p>
+              {item.lastError ? (
+                <p className="text-xs text-destructive">{item.lastError}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   )

@@ -18,6 +18,11 @@ export function formatOpsDateLabel(iso: string): string {
   })
 }
 
+/** Calendar month name only — e.g. "August", "September". */
+export function formatMonthLabel(date: Date, locale = 'en-GB'): string {
+  return date.toLocaleDateString(locale, { month: 'long' })
+}
+
 export function isOpsDateToday(iso: string): boolean {
   return iso === new Date().toISOString().slice(0, 10)
 }

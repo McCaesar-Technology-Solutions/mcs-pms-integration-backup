@@ -1,4 +1,5 @@
 import type { Availability, DbInvoice, Reservation } from '@/types'
+import { formatMonthLabel } from '@/lib/dates/ops-date'
 import {
   ARRIVING_STATUSES,
   DEPARTING_STATUSES,
@@ -29,24 +30,83 @@ export interface TodayOperations {
   departuresToday: number
 }
 
+export type RevenuePeriodId = 'mtd' | 'last_month' | 'ytd'
+
 export interface RevenueTrend {
   thisMonth: number
   lastMonth: number
+  /** Calendar month before last — e.g. July when now is September. */
+  priorMonth: number
+  /** Paid revenue from Jan 1 through today. */
+  ytd: number
+  /** Calendar name for the current month — e.g. "September". */
+  thisMonthLabel: string
+  /** Calendar name for the prior month — e.g. "August". */
+  lastMonthLabel: string
+  /** Calendar name for the month before last — e.g. "July". */
+  priorMonthLabel: string
+  /** MTD vs last full calendar month. */
   changePercent: number | null
+  /** Last month vs the month before that. */
+  lastMonthChangePercent: number | null
+  /**
+   * Month-to-date RevPAR: paid MTD revenue ÷ (rooms × days elapsed this month, inclusive).
+   * 0 when room count is unknown or zero.
+   */
+  revPar: number
+  /** Full prior-month RevPAR: paid last month ÷ (rooms × days in that month). */
+  lastMonthRevPar: number
+  /** YTD RevPAR: paid YTD ÷ (rooms × days from Jan 1 through today). */
+  ytdRevPar: number
 }
 
 function monthKeyFromIso(iso: string): string {
   return iso.slice(0, 7)
 }
 
-export function computeRevenueTrend(invoices: DbInvoice[]): RevenueTrend {
-  const now = new Date()
+function daysInCalendarMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate()
+}
+
+function daysYearToDate(now: Date): number {
+  const start = new Date(now.getFullYear(), 0, 1)
+  start.setHours(12, 0, 0, 0)
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  end.setHours(12, 0, 0, 0)
+  return Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1)
+}
+
+/** Classic RevPAR: revenue / (rooms × available room-nights in the period). */
+export function computePeriodRevPar(
+  periodRevenue: number,
+  roomCount: number,
+  daysElapsed: number,
+): number {
+  if (roomCount <= 0 || periodRevenue <= 0 || daysElapsed <= 0) return 0
+  return Math.round(periodRevenue / (roomCount * daysElapsed))
+}
+
+export function parseRevenuePeriod(value?: string | null): RevenuePeriodId {
+  if (value === 'last_month' || value === 'ytd' || value === 'mtd') return value
+  return 'mtd'
+}
+
+export function computeRevenueTrend(
+  invoices: DbInvoice[],
+  now: Date = new Date(),
+  roomCount = 0,
+): RevenueTrend {
   const thisKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   const last = new Date(now.getFullYear(), now.getMonth() - 1, 1)
   const lastKey = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`
+  const prior = new Date(now.getFullYear(), now.getMonth() - 2, 1)
+  const priorKey = `${prior.getFullYear()}-${String(prior.getMonth() + 1).padStart(2, '0')}`
+  const ytdPrefix = `${now.getFullYear()}-`
 
   let thisMonth = 0
   let lastMonth = 0
+  let priorMonth = 0
+  let ytd = 0
 
   for (const inv of invoices) {
     if (inv.payment_status !== 'paid') continue
@@ -56,12 +116,33 @@ export function computeRevenueTrend(invoices: DbInvoice[]): RevenueTrend {
     const key = monthKeyFromIso(date)
     if (key === thisKey) thisMonth += amount
     else if (key === lastKey) lastMonth += amount
+    else if (key === priorKey) priorMonth += amount
+    if (key.startsWith(ytdPrefix) && key <= thisKey) ytd += amount
   }
 
   const changePercent =
     lastMonth > 0 ? Math.round(((thisMonth - lastMonth) / lastMonth) * 100) : null
+  const lastMonthChangePercent =
+    priorMonth > 0 ? Math.round(((lastMonth - priorMonth) / priorMonth) * 100) : null
 
-  return { thisMonth, lastMonth, changePercent }
+  const mtdDays = Math.max(1, now.getDate())
+  const lastMonthDays = daysInCalendarMonth(last.getFullYear(), last.getMonth())
+  const ytdDays = daysYearToDate(now)
+
+  return {
+    thisMonth,
+    lastMonth,
+    priorMonth,
+    ytd,
+    thisMonthLabel: formatMonthLabel(now),
+    lastMonthLabel: formatMonthLabel(last),
+    priorMonthLabel: formatMonthLabel(prior),
+    changePercent,
+    lastMonthChangePercent,
+    revPar: computePeriodRevPar(thisMonth, roomCount, mtdDays),
+    lastMonthRevPar: computePeriodRevPar(lastMonth, roomCount, lastMonthDays),
+    ytdRevPar: computePeriodRevPar(ytd, roomCount, ytdDays),
+  }
 }
 
 export function computeOccupancySparkline(availability: Availability[]): number[] {
