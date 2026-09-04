@@ -143,7 +143,7 @@ Payment for the stay is taken **at check-in**. Checkout is departure + remaining
 2. **Begin checkout** — folio locks.
 3. If Outstanding is ₵0 → **Complete checkout**.
 4. If balance remains → collect remaining (required). Unpaid complete-checkout is blocked.
-5. **Early checkout** if leaving early.
+5. **Early checkout** if leaving before the booked date — full stay still charged; room goes **available** immediately. To cut unused nights from the bill, use **Shorten stay** before checkout instead.
 6. Confirm → room **Cleaning**; stay and extension invoices refreshed in place. In collect/print, **Choose invoice to print** if the stay has more than one bill. Print, download, or **WhatsApp** that invoice only.
 
 **Walkout** — only if the guest already left without paying. Not a “pay later” path.

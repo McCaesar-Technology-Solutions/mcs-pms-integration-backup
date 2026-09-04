@@ -1353,7 +1353,7 @@ function GuestCheckoutPanel({
           checked={earlyCheckout}
           onChange={(e) => setEarlyCheckout(e.target.checked)}
         />
-        Early checkout (bill through today)
+        Early checkout (full stay still charged; room available now)
       </label>
       <select
         value={paymentMethod}

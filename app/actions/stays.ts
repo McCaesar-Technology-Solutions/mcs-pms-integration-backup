@@ -756,10 +756,17 @@ async function executeStayCheckout(
   },
 ): Promise<StayActionResult<{ invoiceId: string | null; invoicePreview?: InvoiceExportRow }>> {
   const { reservation, profile, userId } = input
-  const today = todayISO()
+  const { data: hotelTzRow } = await admin
+    .from('hotels')
+    .select('timezone')
+    .eq('id', profile.hotel_id)
+    .maybeSingle()
+  const today = hotelTodayISO(normalizeHotelTimezone(hotelTzRow?.timezone))
   const actorRole = normalizeActorRole(profile.role)
   const isWalkout = input.departureStatus === 'walkout'
   const settleBalance = !isWalkout
+  const earlyCheckout =
+    input.earlyCheckout === true && today < reservation.check_out
 
   let guestPhone: string | null = null
   let roomNumber: string | null = null
@@ -780,8 +787,10 @@ async function executeStayCheckout(
     roomNumber = roomRow?.number ?? null
   }
 
-  const effectiveCheckOut = input.earlyCheckout ? today : reservation.check_out
-  if (effectiveCheckOut <= reservation.check_in) {
+  // Departure date may move to today; billing always keeps the booked check-out
+  // (early checkout does not refund / credit unused nights — use Shorten stay for that).
+  const departureCheckOut = earlyCheckout ? today : reservation.check_out
+  if (departureCheckOut <= reservation.check_in) {
     return { success: false, error: 'Check-out must be after check-in.' }
   }
 
@@ -791,27 +800,17 @@ async function executeStayCheckout(
   let folioSubtotal = 0
 
   try {
-    const issued =
-      input.earlyCheckout && effectiveCheckOut < reservation.check_out
-        ? await shortenStayInvoicesLifo(admin, {
-            reservation: { ...reservation, check_out: effectiveCheckOut },
-            newCheckOut: effectiveCheckOut,
-            paymentMethod: input.paymentMethod,
-            includeTax: input.includeTax,
-            guestPhone,
-            roomNumber,
-          })
-        : await createOrRefreshStayInvoice(admin, {
-            reservation,
-            paymentMethod: input.paymentMethod,
-            markAsPaid: false,
-            includeTax: input.includeTax,
-            effectiveCheckOut,
-            guestPhone,
-            roomNumber,
-            billToSameAsGuest: input.billToSameAsGuest,
-            billToName: input.billToName,
-          })
+    const issued = await createOrRefreshStayInvoice(admin, {
+      reservation,
+      paymentMethod: input.paymentMethod,
+      markAsPaid: false,
+      includeTax: input.includeTax,
+      effectiveCheckOut: reservation.check_out,
+      guestPhone,
+      roomNumber,
+      billToSameAsGuest: input.billToSameAsGuest,
+      billToName: input.billToName,
+    })
     invoiceId = issued.invoiceId
     invoicePreview = issued.invoicePreview
     taxesTotal = issued.stayTotals.total
@@ -869,7 +868,7 @@ async function executeStayCheckout(
   await admin
     .from('reservations')
     .update({
-      check_out: effectiveCheckOut,
+      check_out: departureCheckOut,
       total_amount: taxesTotal,
     })
     .eq('id', reservation.id)
@@ -880,10 +879,12 @@ async function executeStayCheckout(
     toStatus: input.departureStatus,
     actorId: userId,
     actorRole,
+    skipRoomStatus: earlyCheckout,
     payload: {
       paymentMethod: input.paymentMethod,
       folioSubtotal,
       walkout: isWalkout,
+      earlyCheckout,
     },
   })
   if (!departed.success) {
@@ -906,7 +907,7 @@ async function executeStayCheckout(
     await admin
       .from('guests')
       .update({
-        check_out: effectiveCheckOut,
+        check_out: departureCheckOut,
         room_id: null,
         token: null,
         token_expires_at: new Date().toISOString(),
@@ -927,25 +928,50 @@ async function executeStayCheckout(
       .eq('id', reservation.room_id)
       .maybeSingle()
 
-    if (roomBeforeCheckout && roomBeforeCheckout.status !== 'cleaning') {
-      void logRoomStatusChange({
-        hotelId: profile.hotel_id,
-        actorId: userId,
-        actorName: profile.name,
+    if (earlyCheckout) {
+      await admin
+        .from('rooms')
+        .update({
+          status: 'available',
+          updated_by: userId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', reservation.room_id)
+        .eq('hotel_id', reservation.hotel_id)
+
+      if (roomBeforeCheckout && roomBeforeCheckout.status !== 'available') {
+        void logRoomStatusChange({
+          hotelId: profile.hotel_id,
+          actorId: userId,
+          actorName: profile.name,
+          roomId: reservation.room_id,
+          roomNumber: roomBeforeCheckout.number,
+          from: roomBeforeCheckout.status ?? 'occupied',
+          to: 'available',
+          reason: isWalkout ? 'early-checkout-walkout' : 'early-checkout',
+        })
+      }
+    } else {
+      if (roomBeforeCheckout && roomBeforeCheckout.status !== 'cleaning') {
+        void logRoomStatusChange({
+          hotelId: profile.hotel_id,
+          actorId: userId,
+          actorName: profile.name,
+          roomId: reservation.room_id,
+          roomNumber: roomBeforeCheckout.number,
+          from: roomBeforeCheckout.status ?? 'available',
+          to: 'cleaning',
+          reason: isWalkout ? 'walkout' : 'check-out',
+        })
+      }
+
+      await createPostCheckoutCleanTask(admin, {
+        hotelId: reservation.hotel_id,
         roomId: reservation.room_id,
-        roomNumber: roomBeforeCheckout.number,
-        from: roomBeforeCheckout.status ?? 'available',
-        to: 'cleaning',
-        reason: isWalkout ? 'walkout' : 'check-out',
+        guestName: reservation.guest_name,
+        createdBy: userId,
       })
     }
-
-    await createPostCheckoutCleanTask(admin, {
-      hotelId: reservation.hotel_id,
-      roomId: reservation.room_id,
-      guestName: reservation.guest_name,
-      createdBy: userId,
-    })
   }
 
   if (guestPhone && !isWalkout) {
@@ -1160,8 +1186,9 @@ export async function checkOutStay(input: {
       return { success: false, error: 'This stay has already ended.' }
     }
 
-    const effectiveCheckOut = input.earlyCheckout ? today : guest.check_out
-    if (effectiveCheckOut <= guest.check_in) {
+    const earlyCheckout = input.earlyCheckout === true && today < guest.check_out
+    const departureCheckOut = earlyCheckout ? today : guest.check_out
+    if (departureCheckOut <= guest.check_in) {
       return { success: false, error: 'Check-out must be after check-in.' }
     }
 
@@ -1181,11 +1208,12 @@ export async function checkOutStay(input: {
     if (!billTo.ok) {
       return { success: false, error: billTo.error }
     }
+    // Bill the full booked stay; early checkout does not cut unused nights.
     const { taxes: roomTaxes, rates } = await computeCheckoutTaxes(
       admin,
       profile.hotel_id,
       guest.check_in,
-      effectiveCheckOut,
+      guest.check_out,
       guest.room_id,
       'nightly',
       nightlyRate,
@@ -1222,7 +1250,7 @@ export async function checkOutStay(input: {
         guest_id: guest.id,
         guest_name: guest.name,
         check_in: guest.check_in,
-        check_out: effectiveCheckOut,
+        check_out: departureCheckOut,
         status: 'checked_out',
         channel: 'walk_in',
         nightly_rate: nightlyRate,
@@ -1260,7 +1288,7 @@ export async function checkOutStay(input: {
         payment_status: checkoutPayment.paymentStatus,
         amount_paid: checkoutPayment.amountPaid,
         billing_period_start: guest.check_in,
-        billing_period_end: effectiveCheckOut,
+        billing_period_end: guest.check_out,
         issued_at: now,
         due_at: dueAt,
         paid_at: checkoutPayment.paymentStatus === 'paid' ? now : null,
@@ -1293,7 +1321,7 @@ export async function checkOutStay(input: {
     await admin
       .from('guests')
       .update({
-        check_out: effectiveCheckOut,
+        check_out: departureCheckOut,
         room_id: null,
         token: null,
         token_expires_at: new Date().toISOString(),
@@ -1307,12 +1335,13 @@ export async function checkOutStay(input: {
         .eq('id', guest.room_id)
         .maybeSingle()
 
+      const nextRoomStatus = earlyCheckout ? 'available' : 'cleaning'
       await admin
         .from('rooms')
-        .update({ status: 'cleaning', updated_by: userId, updated_at: now })
+        .update({ status: nextRoomStatus, updated_by: userId, updated_at: now })
         .eq('id', guest.room_id)
 
-      if (roomBeforeCheckout && roomBeforeCheckout.status !== 'cleaning') {
+      if (roomBeforeCheckout && roomBeforeCheckout.status !== nextRoomStatus) {
         void logRoomStatusChange({
           hotelId: profile.hotel_id,
           actorId: userId,
@@ -1320,17 +1349,19 @@ export async function checkOutStay(input: {
           roomId: guest.room_id,
           roomNumber: roomBeforeCheckout.number,
           from: roomBeforeCheckout.status ?? 'available',
-          to: 'cleaning',
-          reason: 'check-out',
+          to: nextRoomStatus,
+          reason: earlyCheckout ? 'early-checkout' : 'check-out',
         })
       }
 
-      await createPostCheckoutCleanTask(admin, {
-        hotelId: profile.hotel_id,
-        roomId: guest.room_id,
-        guestName: guest.name,
-        createdBy: userId,
-      })
+      if (!earlyCheckout) {
+        await createPostCheckoutCleanTask(admin, {
+          hotelId: profile.hotel_id,
+          roomId: guest.room_id,
+          guestName: guest.name,
+          createdBy: userId,
+        })
+      }
     }
 
     revalidateStayViews()

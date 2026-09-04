@@ -179,7 +179,7 @@ Stay payment is taken **at check-in**. Checkout refreshes each stay/extension in
 2. **Begin checkout** — locks folio.
 3. Post any final charges → **Complete checkout**.
 4. Collect the **full remaining balance** if Outstanding is above zero (checkout cannot leave a partial balance — use **Walkout** if they left unpaid).
-5. **Early checkout** if leaving before booked date.
+5. **Early checkout** if leaving before booked date — full stay still charged (no unused-night refund/credit); room goes **available** immediately. Use **Shorten stay** when unused nights should come off the bill.
 6. Confirm → stay and extension invoices refreshed (no merged cumulative bill), room → **Cleaning**, clean task created, door access revoked (if enabled).
 
 Print, download PDF, or **WhatsApp** a specific invoice from the checkout dialog (**Choose invoice to print** when there is more than one), **Stay invoices** on the reservation or guest card, or Billing. The original stay bill stays available after an extension.

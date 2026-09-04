@@ -2492,7 +2492,7 @@ function ReservationDrawer({
                       checked={earlyCheckout}
                       onChange={(e) => setEarlyCheckout(e.target.checked)}
                     />
-                    Early checkout (bill through today)
+                    Early checkout (full stay still charged; room available now)
                   </label>
                   {balance > 0 && (
                     <InvoicePaymentForm
