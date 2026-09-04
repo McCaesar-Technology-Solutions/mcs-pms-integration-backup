@@ -16,6 +16,9 @@ import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import { todayISO } from '@/lib/stays/helpers'
 import type { Complaint, Guest } from '@/types'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { DEMO_GUEST } from '@/lib/demo/fixtures'
+import { getDemoPersona } from '@/lib/demo/session'
 
 export type GuestActionResult<T = void> =
   | { success: true; data?: T }
@@ -50,6 +53,14 @@ export async function validateGuestToken(token: string): Promise<
 export async function getGuestFromSession(): Promise<
   GuestActionResult<{ guest: Guest; roomNumber: string | null }>
 > {
+  if (isDemoMode()) {
+    const persona = await getDemoPersona()
+    if (persona !== 'guest') {
+      return { success: false, error: 'No active guest session.' }
+    }
+    return { success: true, data: { guest: DEMO_GUEST, roomNumber: '101' } }
+  }
+
   const guestId = await getGuestSessionId()
   if (!guestId) {
     return { success: false, error: 'No active guest session.' }

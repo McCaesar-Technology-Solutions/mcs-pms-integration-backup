@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { getProfile } from '@/lib/auth/get-profile'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { DEMO_PROPERTIES } from '@/lib/demo/profiles'
 import type { Hotel, Property } from '@/types'
 
 async function getRoomCount(hotelId: string): Promise<number> {
@@ -37,6 +39,8 @@ function hotelToProperty(hotel: Hotel, roomCount: number): Property {
 
 /** Hotels owned by the signed-in owner, with live room counts. */
 export async function getOwnerProperties(): Promise<Property[]> {
+  if (isDemoMode()) return DEMO_PROPERTIES
+
   try {
     const profile = await getProfile()
     if (!profile || profile.role !== 'owner') return []
@@ -82,6 +86,8 @@ export async function getOwnerProperties(): Promise<Property[]> {
 
 /** Hotels a manager is assigned to, plus their current working hotel if missing. */
 export async function getManagerAssignedProperties(): Promise<Property[]> {
+  if (isDemoMode()) return DEMO_PROPERTIES
+
   try {
     const profile = await getProfile()
     if (!profile || profile.role !== 'manager') return []
@@ -114,6 +120,8 @@ export async function getManagerAssignedProperties(): Promise<Property[]> {
 
 /** Single assigned hotel for managers/technicians. */
 export async function getAssignedProperty(): Promise<Property | null> {
+  if (isDemoMode()) return DEMO_PROPERTIES[0] ?? null
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return null
 

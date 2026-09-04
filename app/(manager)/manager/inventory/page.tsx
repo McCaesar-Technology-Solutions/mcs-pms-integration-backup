@@ -41,6 +41,7 @@ export default async function ManagerInventoryPage() {
           movements={movements}
           movementsThisWeek={movementsThisWeek}
           staffRole="manager"
+          canRecordExpense
         />
       </Suspense>
     </div>

@@ -106,7 +106,7 @@ CRON_SECRET=long-random-string-for-vercel-cron
 
 ### 2. Schema and migrations
 
-Migrations live in `supabase/migrations/` (`001` through **`086`**). Tenant tables have RLS enabled.
+Migrations live in `supabase/migrations/` (`001` through **`087`**). Tenant tables have RLS enabled.
 
 Run `npm run check:migrations` locally to verify a contiguous numbered sequence before deploy.
 
@@ -119,8 +119,9 @@ Run `npm run check:migrations` locally to verify a contiguous numbered sequence 
 | **`051`** | Reservation lifecycle v2 + holds |
 | `052`–`079` | Audits, access control, payroll base, website maps, check-in payment policy |
 | **`085`–`086`** | Payroll SSNIT and PAYE columns (required before pay runs) |
+| **`087`** | Expenses RLS: owner + manager |
 
-**Apply all migrations (`001`–`086`) before production go-live.** SQL verify snippets: [docs/GO-LIVE.md](docs/GO-LIVE.md).
+**Apply all migrations (`001`–`087`) before production go-live.** SQL verify snippets: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
 After `051`, enable lifecycle v2 per hotel in Owner → Settings when the property is ready.
 
@@ -414,7 +415,7 @@ git push origin v1.0.0
 
 ## Security Checklist
 
-- [ ] Apply migrations `001`–`086` on Supabase ([GO-LIVE.md](docs/GO-LIVE.md))
+- [ ] Apply migrations `001`–`087` on Supabase ([GO-LIVE.md](docs/GO-LIVE.md))
 - [ ] Set `MFA_OTP_SECRET`, `GUEST_SESSION_SECRET`, `CRON_SECRET`
 - [ ] Set `NEXT_PUBLIC_APP_URL` to production domain (no trailing spaces)
 - [ ] Configure SMS (Arkesel) or email (Resend with verified domain)

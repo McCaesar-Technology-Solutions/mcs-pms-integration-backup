@@ -1,6 +1,6 @@
 # Manager guide — MOJO Apartments
 
-You run **daily operations** for the property you are currently working: guests, rooms, reservations, complaints, housekeeping, inventory, stay billing, and payroll drafts. You do **not** change GRA exports, analytics, expenses, invoice refunds, or add properties / tax-rate settings.
+You run **daily operations** for the property you are currently working: guests, rooms, reservations, complaints, housekeeping, inventory, stay billing, property expenses, and payroll drafts. You do **not** change GRA exports, analytics, invoice refunds, or add properties / tax-rate settings.
 
 Tap **Help** (bottom-right) for the same topics on the page you are on.
 
@@ -19,7 +19,7 @@ In production you may need **SMS two-factor authentication**.
 ### First day
 
 1. Add **phone** (top bar) — needed for SMS alerts.
-2. Walk through: Dashboard → Reservations → Guests → Billing → Complaints → Housekeeping → Staff.
+2. Walk through: Dashboard → Reservations → Guests → Billing → Expenses → Complaints → Housekeeping → Staff.
 
 The owner assigns you to properties. If you manage more than one, use the sidebar **property switcher**. Only the owner can add a property. Receptionists and technicians stay on one hotel.
 
@@ -40,6 +40,7 @@ The owner assigns you to properties. If you manage more than one, use the sideba
 | Housekeeping | `/manager/housekeeping` | Full cleaning board |
 | Complaints | `/manager/complaints` | Assign technicians and close work |
 | Billing | `/manager/invoices` | Issue invoices, record payments, print / WhatsApp |
+| Expenses | `/manager/expenses` | Log operating costs and pending bills |
 | Payroll | `/manager/payroll` | Prepare **draft** pay runs |
 | Guest portal | `/manager/dashboard#guest-portal` | Portal copy, rules, requests |
 | Inventory | `/manager/inventory` | Stock receive / issue / adjust |
@@ -286,12 +287,23 @@ Regenerate a draft if figures look like they predate SSNIT or PAYE. You cannot c
 - Create / edit items.
 - Receive, issue, adjust stock.
 - View movement history.
-- You **cannot** delete items or record expenses from stock (owner).
+- Optionally **record expense** when receiving stock (same as Expenses).
+- You **cannot** delete items (owner).
 - Reception **cannot** open inventory — they will ask you if supplies are low.
 
 ---
 
-## 14. Staff
+## 14. Expenses
+
+**Path:** `/manager/expenses`
+
+- Record property expenses (category, amount, date, vendor, paid/pending).
+- Delete when entered in error.
+- Owners see the same ledger at `/owner/expenses`.
+
+---
+
+## 15. Staff
 
 **Path:** `/manager/staff`
 
@@ -302,7 +314,7 @@ Regenerate a draft if figures look like they predate SSNIT or PAYE. You cannot c
 
 ---
 
-## 15. Guest portal settings
+## 16. Guest portal settings
 
 **Path:** Dashboard → **Guest portal** tab (also sidebar **Guest portal**)
 
@@ -317,7 +329,7 @@ Share personal links and property QR from **Guests**.
 
 ---
 
-## 16. Audits
+## 17. Audits
 
 On Dashboard:
 
@@ -327,12 +339,12 @@ On Dashboard:
 
 ---
 
-## 17. What managers cannot do
+## 18. What managers cannot do
 
 | No access | Who has it |
 |-----------|------------|
 | Invoice refunds / deposit refunds | Owner |
-| GRA reports, Analytics, Expenses | Owner |
+| GRA reports / Analytics | Owner |
 | Property portfolio / tax rates / lifecycle settings | Owner |
 | Add a property | Owner |
 | Delete rooms / inventory items | Owner |
@@ -342,7 +354,7 @@ On Dashboard:
 
 ---
 
-## 18. Daily routine
+## 19. Daily routine
 
 | Time | Tasks |
 |------|--------|
@@ -353,7 +365,7 @@ On Dashboard:
 
 ---
 
-## 19. Common mistakes
+## 20. Common mistakes
 
 - Cancelling a **checked-in** guest instead of checking out.
 - Forgetting **folio charges** before Begin checkout.

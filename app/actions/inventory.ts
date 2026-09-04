@@ -4,6 +4,7 @@ import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
+import { isDemoMode } from '@/lib/demo/enabled'
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { normalizeInventoryCategory } from '@/lib/inventory/categories'
 import {
@@ -71,6 +72,9 @@ function revalidateInventory() {
   // server-action responses (a common source of "Server Components render" errors).
   revalidatePath('/owner/inventory', 'page')
   revalidatePath('/manager/inventory', 'page')
+  // Receive may post a purchase expense — keep both expense ledgers fresh.
+  revalidatePath('/owner/expenses', 'page')
+  revalidatePath('/manager/expenses', 'page')
 }
 
 function scheduleInventoryRevalidation() {
@@ -298,8 +302,8 @@ export async function receiveInventoryStock(
 
     let expenseId: string | undefined
     if (parsed.data.createExpense) {
-      if (profile.role !== 'owner') {
-        return { success: false, error: 'Only owners can record purchase expenses.' }
+      if (isDemoMode()) {
+        return { success: false, error: 'Demo mode — sample data only.' }
       }
       if (parsed.data.unitCost == null) {
         return { success: false, error: 'Enter a unit cost to create an expense.' }

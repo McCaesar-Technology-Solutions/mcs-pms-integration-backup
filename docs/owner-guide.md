@@ -334,9 +334,9 @@ Discounts appear as a line before tax. On **new** invoices, VAT (default 15%) is
 
 ## 12. Expenses
 
-**Path:** `/owner/expenses` — **owner only**
+**Path:** `/owner/expenses` — owner and manager
 
-Record property expenses (category, amount, date, notes). Delete when entered in error. Use for cost tracking alongside revenue.
+Record property expenses (category, amount, date, notes). Delete when entered in error. Managers use `/manager/expenses` for the same hotel ledger. Use for cost tracking alongside revenue.
 
 ---
 
@@ -365,7 +365,7 @@ Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and
 - **Adjust** / **waste**.
 - View movement history.
 - **Delete** items (owner only).
-- **Record expense** from stock purchase (owner only).
+- **Record expense** from stock purchase (owner and manager).
 
 ---
 

@@ -1,6 +1,6 @@
 'use server'
 
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -22,6 +22,8 @@ import {
 } from '@/lib/validations'
 import { resolveSignInEmail } from '@/lib/auth/resolve-sign-in'
 import { recordManagerAssignment } from '@/lib/data/staff-assignments'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { DEMO_ROLE_COOKIE } from '@/lib/demo/constants'
 import type { UserRole } from '@/types'
 
 export type AuthActionResult =
@@ -276,6 +278,11 @@ export async function signUpOwner(input: {
 }
 
 export async function signOut(): Promise<void> {
+  if (isDemoMode()) {
+    const store = await cookies()
+    store.delete(DEMO_ROLE_COOKIE)
+    redirect('/')
+  }
   const supabase = await createClient()
   await supabase.auth.signOut()
   redirect('/login')

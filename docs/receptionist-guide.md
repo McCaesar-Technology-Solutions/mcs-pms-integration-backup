@@ -272,7 +272,7 @@ You can track status and message on the issue. You **cannot** assign technicians
 | Guest stay discounts / folio discount credits | Owner / Manager |
 | Unpaid stay invoices / ad-hoc bills | Owner / Manager |
 | Invoice or deposit refunds | Owner |
-| GRA / analytics / expenses / payroll | Owner (payroll drafts: manager) |
+| GRA / analytics / payroll | Owner (payroll drafts: manager; expenses: owner / manager) |
 | Change room prices / add-delete rooms | Owner / Manager |
 | Approve / close complaints | Manager |
 | Housekeeping kanban | Manager |

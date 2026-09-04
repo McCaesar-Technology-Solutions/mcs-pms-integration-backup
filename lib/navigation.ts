@@ -69,6 +69,7 @@ export const managerNavigation: NavItem[] = [
   { name: 'Housekeeping', href: '/manager/housekeeping', icon: 'briefcase' },
   { name: 'Complaints', href: '/manager/complaints', icon: 'wrench' },
   { name: 'Billing', href: '/manager/invoices', icon: 'banknote' },
+  { name: 'Expenses', href: '/manager/expenses', icon: 'receipt' },
   { name: 'Payroll', href: '/manager/payroll', icon: 'banknote' },
   { name: 'Guest portal', href: '/manager/dashboard#guest-portal', icon: 'globe' },
   { name: 'Inventory', href: '/manager/inventory', icon: 'package' },

@@ -6,6 +6,7 @@ import { receptionistNavigation } from '@/lib/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getOccupancyToday, type OccupancyToday } from '@/lib/data/occupancy'
 import { getNavBadgeMap } from '@/lib/data/staff-alerts'
+import { isDemoMode, getDemoProductName } from '@/lib/demo/enabled'
 
 function applyBadges<T extends { href: string; badge?: number }>(
   items: T[],
@@ -20,16 +21,17 @@ function applyBadges<T extends { href: string; badge?: number }>(
 export default async function ReceptionistLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const demo = isDemoMode()
   let profile
   try {
     profile = await getVerifiedProfile()
   } catch (err) {
     console.error('[receptionist layout] getVerifiedProfile failed:', err)
-    redirect('/login')
+    redirect(demo ? '/' : '/login')
   }
 
   if (!profile || profile.role !== 'receptionist') {
-    redirect('/login')
+    redirect(demo ? '/' : '/login')
   }
 
   let navigation = receptionistNavigation.map((item) => ({ ...item }))
@@ -51,7 +53,14 @@ export default async function ReceptionistLayout({
 
   return (
     <StaffShellErrorBoundary boundary="receptionist/shell" homeHref="/receptionist/dashboard">
-      <AppShell navigation={navigation} profile={profile} enableRealtime occupancyToday={occupancyToday}>
+      <AppShell
+        navigation={navigation}
+        profile={profile}
+        enableRealtime={!demo}
+        occupancyToday={occupancyToday}
+        demoMode={demo}
+        productName={demo ? getDemoProductName() : 'MOJO'}
+      >
         {children}
       </AppShell>
     </StaffShellErrorBoundary>

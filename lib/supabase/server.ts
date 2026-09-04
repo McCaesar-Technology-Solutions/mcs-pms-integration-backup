@@ -1,8 +1,16 @@
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { createDemoStubClient } from '@/lib/demo/stub-client'
 import type { Database } from './types'
 
 export async function createClient() {
+  if (isDemoMode()) {
+    return createDemoStubClient() as unknown as ReturnType<
+      typeof createServerClient<Database>
+    >
+  }
+
   const cookieStore = await cookies()
 
   return createServerClient<Database>(

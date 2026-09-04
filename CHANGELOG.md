@@ -6,6 +6,7 @@ All notable changes to this production PMS are recorded here. Format: [Keep a Ch
 
 ### Added
 
+- Manager property expenses (`/manager/expenses`) with create/delete parity; inventory receive can record purchase expenses.
 - Agent constitution (`AGENTS.md`), ADRs, feature spec template, Dependabot, and `npm run typecheck` in CI.
 - Rate limits on iCal export and website confirm/decline.
 - MFA-aware staff layouts and mobile housekeeping.
@@ -15,7 +16,8 @@ All notable changes to this production PMS are recorded here. Format: [Keep a Ch
 
 ### Changed
 
-- Operator docs and migration ceiling aligned to `086` (SSNIT + PAYE).
+- Operator docs and migration ceiling aligned to `087` (manager expenses RLS).
+- Expense create/delete refreshes the ledger; payroll/inventory revalidate manager expense paths.
 - GRA reports copy: invoice tax only — not payroll PAYE/SSNIT.
 - `SECURITY.md` split into live controls vs design targets.
 - Developer guide, deployment, and feature docs match the live repo (receptionist, App Router, no prototype screen dump).

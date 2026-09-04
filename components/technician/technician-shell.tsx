@@ -13,6 +13,7 @@ import {
 } from '@/components/dashboard/account-profile-photo-dialog'
 import { MessengerAvatar } from '@/components/messaging/messenger-avatar'
 import { ProfilePhoneBanner } from '@/components/dashboard/profile-phone-banner'
+import { DemoModeBanner } from '@/components/demo/demo-mode-banner'
 import { PhoneContactList } from '@/components/ui/phone-contact'
 import { PortalBrand } from '@/components/brand/portal-brand'
 import { CommandPaletteProvider } from '@/components/dashboard/command-palette'
@@ -29,6 +30,7 @@ interface TechnicianShellProps {
   managerContacts: StaffContact[]
   propertyName: string
   propertyImageUrl?: string | null
+  demoMode?: boolean
   children: ReactNode
 }
 
@@ -37,6 +39,7 @@ export function TechnicianShell({
   managerContacts,
   propertyName,
   propertyImageUrl = null,
+  demoMode = false,
   children,
 }: TechnicianShellProps) {
   const [phoneDialogOpen, setPhoneDialogOpen] = useState(false)
@@ -51,7 +54,8 @@ export function TechnicianShell({
     <TechnicianRealtime userId={profile.id}>
     <CommandPaletteProvider profile={profile}>
     <div className="technician-portal-shell technician-portal-shell--with-nav">
-      {!hasPhoneNumber(profile.phone) && <ProfilePhoneBanner roleLabel="technician" />}
+      {demoMode ? <DemoModeBanner /> : null}
+      {!demoMode && !hasPhoneNumber(profile.phone) && <ProfilePhoneBanner roleLabel="technician" />}
       <header className="technician-portal-header">
         <div className="technician-portal-header__inner">
           <div className="min-w-0 flex-1 space-y-3">

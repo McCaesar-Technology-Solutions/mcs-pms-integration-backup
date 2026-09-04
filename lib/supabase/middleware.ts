@@ -16,6 +16,9 @@ import {
 import { buildMfaStatus } from '@/lib/auth/mfa-status'
 import { mfaRedirectIfNeeded } from '@/lib/auth/mfa-server'
 import { isPublicSignupAllowed } from '@/lib/env'
+import { DEMO_ROLE_COOKIE, type DemoPersona } from '@/lib/demo/constants'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { isDemoPersona } from '@/lib/demo/constants'
 import type { Database } from '@/lib/supabase/types'
 import type { UserRole } from '@/types'
 
@@ -65,11 +68,109 @@ async function loadStaffProfile(supabase: ReturnType<typeof createServerClient<D
   }
 }
 
+function readDemoPersona(request: NextRequest): DemoPersona | null {
+  const raw = request.cookies.get(DEMO_ROLE_COOKIE)?.value
+  return isDemoPersona(raw) ? raw : null
+}
+
+/** Fixture demo: cookie persona only — no Supabase session. */
+function updateDemoSession(request: NextRequest) {
+  const { pathname } = request.nextUrl
+  const response = NextResponse.next({ request })
+  const persona = readDemoPersona(request)
+
+  if (pathname === '/' || pathname === '') {
+    return response
+  }
+
+  if (pathname.startsWith('/api/')) {
+    return response
+  }
+
+  if (pathname.startsWith(GUEST_PREFIX)) {
+    if (persona === 'guest') return response
+    if (!persona) {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+    // Staff persona visiting guest routes — send them home
+    if (isStaffRole(persona)) {
+      return NextResponse.redirect(new URL(ROLE_HOME[persona], request.url))
+    }
+    return NextResponse.redirect(new URL('/', request.url))
+  }
+
+  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    if (persona && isStaffRole(persona)) {
+      return NextResponse.redirect(new URL(ROLE_HOME[persona], request.url))
+    }
+    if (persona === 'guest') {
+      return NextResponse.redirect(new URL('/guest', request.url))
+    }
+    // Demo uses role picker on `/`, not `/login`
+    if (pathname === '/login' || pathname.startsWith('/login/')) {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+    return response
+  }
+
+  if (pathname.startsWith('/get-started') || isMfaPath(pathname)) {
+    if (persona && isStaffRole(persona)) {
+      return NextResponse.redirect(new URL(ROLE_HOME[persona], request.url))
+    }
+    return NextResponse.redirect(new URL('/', request.url))
+  }
+
+  const required = roleRequiredPath(pathname)
+  const isLegacyStaff =
+    LEGACY_STAFF_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+
+  if (isLegacyStaff) {
+    if (!persona || persona === 'guest' || !isStaffRole(persona)) {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+    return NextResponse.redirect(new URL(legacyPathForRole(pathname, persona), request.url))
+  }
+
+  if (required) {
+    if (!persona || persona === 'guest') {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+    if (!isStaffRole(persona)) {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+    if (required === 'staff') {
+      return response
+    }
+    if (persona !== required) {
+      return NextResponse.redirect(new URL(ROLE_HOME[persona], request.url))
+    }
+    return response
+  }
+
+  if (
+    pathname.startsWith('/owner') ||
+    pathname.startsWith('/manager') ||
+    pathname.startsWith('/technician') ||
+    pathname.startsWith('/receptionist') ||
+    pathname.startsWith('/mobile')
+  ) {
+    if (!persona || persona === 'guest' || !isStaffRole(persona)) {
+      return NextResponse.redirect(new URL('/', request.url))
+    }
+  }
+
+  return response
+}
+
 export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (pathname.startsWith('/api/health') || pathname.startsWith('/api/ready')) {
     return NextResponse.next({ request })
+  }
+
+  if (isDemoMode()) {
+    return updateDemoSession(request)
   }
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {

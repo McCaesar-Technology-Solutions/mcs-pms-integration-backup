@@ -9,6 +9,7 @@ import type { Profile } from '@/types'
 import type { OccupancyToday } from '@/lib/data/occupancy'
 import { HotelRealtimeProvider } from '@/components/realtime/hotel-realtime'
 import { ProfilePhoneBanner } from '@/components/dashboard/profile-phone-banner'
+import { DemoModeBanner } from '@/components/demo/demo-mode-banner'
 import { hasPhoneNumber } from '@/lib/phone'
 
 const CommandPaletteProvider = dynamic(
@@ -31,6 +32,8 @@ interface AppShellProps {
   profile?: Profile | null
   enableRealtime?: boolean
   occupancyToday?: OccupancyToday
+  demoMode?: boolean
+  productName?: string
 }
 
 export function AppShell({
@@ -40,6 +43,8 @@ export function AppShell({
   profile,
   enableRealtime = false,
   occupancyToday,
+  demoMode = false,
+  productName,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
@@ -74,10 +79,12 @@ export function AppShell({
         navigation={navigation}
         navGroups={navGroups}
         occupancyToday={occupancyToday}
+        productName={productName}
       />
       <main id="main-content" className="app-main h-dvh min-w-0 flex-1 overflow-y-auto">
+        {demoMode ? <DemoModeBanner /> : null}
         <Topbar onMenuOpen={() => setMobileNavOpen(true)} profile={profile} />
-        {profile && !hasPhoneNumber(profile.phone) && profile.role !== 'technician' && (
+        {!demoMode && profile && !hasPhoneNumber(profile.phone) && profile.role !== 'technician' && (
           <ProfilePhoneBanner
             roleLabel={
               profile.role === 'owner'
@@ -96,7 +103,7 @@ export function AppShell({
     </CommandPaletteProvider>
   )
 
-  if (enableRealtime && profile?.hotel_id) {
+  if (enableRealtime && profile?.hotel_id && !demoMode) {
     return (
       <HotelRealtimeProvider hotelId={profile.hotel_id} currentUserId={profile.id}>
         {content}

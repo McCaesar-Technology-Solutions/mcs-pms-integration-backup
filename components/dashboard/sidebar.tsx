@@ -20,6 +20,8 @@ interface SidebarProps {
   navigation?: NavItem[]
   navGroups?: NavGroup[]
   occupancyToday?: OccupancyToday
+  /** First word of product brand (e.g. Harbor / MOJO). */
+  productName?: string
 }
 
 function groupSlug(label: string) {
@@ -36,6 +38,7 @@ export default function Sidebar({
   navigation = [],
   navGroups,
   occupancyToday,
+  productName = 'MOJO',
 }: SidebarProps) {
   const pathname = usePathname() ?? ''
   const navId = useId()
@@ -184,14 +187,13 @@ export default function Sidebar({
         <div className={`sidebar-header shrink-0 ${isCollapsedRail ? 'sidebar-header--collapsed' : ''}`}>
           <div
             className={`sidebar-brand-row ${isCollapsedRail ? 'sidebar-brand-row--collapsed' : ''}`}
-            aria-label="MOJO Apartments"
+            aria-label={productName}
           >
             <SidebarLogo compact={isCollapsedRail} />
             {(!isCollapsedRail || isDrawer) && (
               <div className="min-w-0 flex-1">
                 <p className="sidebar-brand-title">
-                  <span className="text-[var(--accent)]">MOJO</span>
-                  <span className="text-white"> APARTMENTS</span>
+                  <span className="text-[var(--accent)]">{productName.toUpperCase()}</span>
                 </p>
               </div>
             )}

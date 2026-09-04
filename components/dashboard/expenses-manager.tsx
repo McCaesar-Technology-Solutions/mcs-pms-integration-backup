@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Plus, Receipt, Trash2 } from 'lucide-react'
 import { DataEmptyState } from '@/components/dashboard/data-empty-state'
 import { toast } from 'sonner'
@@ -20,9 +21,14 @@ interface ExpensesManagerProps {
 }
 
 export function ExpensesManager({ expenses }: ExpensesManagerProps) {
+  const router = useRouter()
   const [creating, setCreating] = useState(false)
   const [pending, startTransition] = useTransition()
   const summary = expenseSummary(expenses)
+
+  function refresh() {
+    router.refresh()
+  }
 
   return (
     <div className="space-y-6">
@@ -106,8 +112,10 @@ export function ExpensesManager({ expenses }: ExpensesManagerProps) {
                       onClick={() => {
                         startTransition(async () => {
                           const result = await deleteExpense(e.id)
-                          if (result.success) toast.success('Expense removed')
-                          else toast.error(result.error ?? 'Delete failed')
+                          if (result.success) {
+                            toast.success('Expense removed')
+                            refresh()
+                          } else toast.error(result.error ?? 'Delete failed')
                         })
                       }}
                       className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
@@ -151,8 +159,10 @@ export function ExpensesManager({ expenses }: ExpensesManagerProps) {
                         onClick={() => {
                           startTransition(async () => {
                             const result = await deleteExpense(e.id)
-                            if (result.success) toast.success('Expense removed')
-                            else toast.error(result.error ?? 'Delete failed')
+                            if (result.success) {
+                              toast.success('Expense removed')
+                              refresh()
+                            } else toast.error(result.error ?? 'Delete failed')
                           })
                         }}
                         className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
@@ -172,7 +182,13 @@ export function ExpensesManager({ expenses }: ExpensesManagerProps) {
       </div>
 
       {creating && (
-        <ExpenseFormModal onClose={() => setCreating(false)} onDone={() => setCreating(false)} />
+        <ExpenseFormModal
+          onClose={() => setCreating(false)}
+          onDone={() => {
+            setCreating(false)
+            refresh()
+          }}
+        />
       )}
     </div>
   )

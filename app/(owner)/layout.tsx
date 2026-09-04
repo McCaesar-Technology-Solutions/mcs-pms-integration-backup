@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/server'
 import { requiresOnboarding } from '@/lib/onboarding/state'
 import { getOccupancyToday, type OccupancyToday } from '@/lib/data/occupancy'
 import { getNavBadgeMap } from '@/lib/data/staff-alerts'
+import { isDemoMode, getDemoProductName } from '@/lib/demo/enabled'
 
 function applyBadges<T extends { href: string; badge?: number }>(
   items: T[],
@@ -33,11 +34,11 @@ export default async function OwnerLayout({
     profile = await getVerifiedProfile()
   } catch (err) {
     console.error('[owner layout] getVerifiedProfile failed:', err)
-    redirect('/login')
+    redirect(isDemoMode() ? '/' : '/login')
   }
 
   if (!profile || profile.role !== 'owner') {
-    redirect('/login')
+    redirect(isDemoMode() ? '/' : '/login')
   }
 
   if (requiresOnboarding(profile)) {
@@ -63,14 +64,18 @@ export default async function OwnerLayout({
     }
   }
 
+  const demo = isDemoMode()
+
   return (
     <StaffShellErrorBoundary boundary="owner/shell" homeHref="/owner/dashboard">
       <AppShell
         navigation={navigation}
         navGroups={navGroups}
         profile={profile}
-        enableRealtime
+        enableRealtime={!demo}
         occupancyToday={occupancyToday}
+        demoMode={demo}
+        productName={demo ? getDemoProductName() : 'MOJO'}
       >
         {children}
       </AppShell>

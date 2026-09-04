@@ -1,14 +1,25 @@
-'use client'
+import { redirect } from 'next/navigation'
+import { DemoRolePicker } from '@/components/demo/demo-role-picker'
+import { getDemoProductName, getDemoProductTagline, isDemoMode } from '@/lib/demo/enabled'
+import { getDemoPersona } from '@/lib/demo/session'
+import { ROLE_HOME, isStaffRole } from '@/lib/auth/roles'
 
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+export default async function Home() {
+  if (isDemoMode()) {
+    const persona = await getDemoPersona()
+    if (persona === 'guest') {
+      redirect('/guest')
+    }
+    if (persona && isStaffRole(persona)) {
+      redirect(ROLE_HOME[persona])
+    }
+    return (
+      <DemoRolePicker
+        productName={getDemoProductName()}
+        tagline={getDemoProductTagline()}
+      />
+    )
+  }
 
-export default function Home() {
-  const router = useRouter()
-
-  useEffect(() => {
-    router.replace('/login')
-  }, [router])
-
-  return null
+  redirect('/login')
 }

@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
 
 ## 1. Supabase migrations
 
-Apply all **86** migrations in `supabase/migrations/` (`001` → `086`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing.
+Apply all **87** migrations in `supabase/migrations/` (`001` → `087`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`.
 
 **Fresh project:**
 
@@ -98,6 +98,11 @@ WHERE table_schema = 'public'
   )
 ORDER BY table_name, column_name;
 -- Expect 6 rows. If any are missing, apply 085_payroll_ssnit.sql then 086_payroll_paye.sql.
+
+-- Manager expenses RLS (087)
+SELECT polname FROM pg_policy
+WHERE polrelid = 'public.expenses'::regclass AND polname = 'expenses_owner_manager';
+-- Expect 1 row. If missing, apply 087_expenses_manager_access.sql.
 
 -- Desk payment void status (083)
 SELECT pg_get_constraintdef(c.oid)

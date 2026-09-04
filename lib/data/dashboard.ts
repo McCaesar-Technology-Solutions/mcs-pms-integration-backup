@@ -12,6 +12,8 @@ import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billin
 import { computeHotelOutstandingBalance } from '@/lib/billing/outstanding-balance'
 import { reservationBalanceDue } from '@/lib/billing/reservation-payment'
 import { folioSubtotalForStay, loadFolioSubtotalMap } from '@/lib/folio/batch-totals'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { getDemoDashboardData } from '@/lib/demo/fixtures'
 import type {
   Availability,
   DbInvoice,
@@ -285,6 +287,10 @@ export async function getDashboardData(): Promise<DashboardData> {
     occupancySpans: [],
     timelineRooms: [],
     timelineBars: [],
+  }
+
+  if (isDemoMode()) {
+    return getDemoDashboardData()
   }
 
   const profile = await getProfile()

@@ -28,7 +28,9 @@ function revalidatePayroll() {
   revalidatePath('/owner/staff')
   revalidatePath('/manager/staff')
   revalidatePath('/owner/expenses')
+  revalidatePath('/manager/expenses')
   revalidatePath('/owner/dashboard')
+  revalidatePath('/manager/dashboard')
 }
 
 const compensationSchema = z.object({

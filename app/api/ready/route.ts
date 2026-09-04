@@ -1,8 +1,22 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validateCoreEnv, validateProductionEnv } from '@/lib/env'
+import { isDemoMode, validateDemoEnv } from '@/lib/demo/enabled'
 
 export async function GET() {
+  if (isDemoMode()) {
+    const demo = validateDemoEnv()
+    if (!demo.ok) {
+      console.error('[ready] Demo env validation failed:', demo.errors.join('; '))
+      return NextResponse.json({ status: 'not_ready', mode: 'demo' }, { status: 503 })
+    }
+    return NextResponse.json({
+      status: 'ready',
+      mode: 'demo',
+      timestamp: new Date().toISOString(),
+    })
+  }
+
   const core = validateCoreEnv()
   if (!core.ok) {
     console.error('[ready] Missing core env:', core.missing.join(', '))
