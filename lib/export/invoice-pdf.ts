@@ -32,7 +32,8 @@ let paymentFooterDataUrlCache: string | null = null
 
 const INVOICE_PAYMENT_DETAILS = {
   payableTo: 'Mojo Apartment',
-  banking: 'Bank Account Details: Cal Bank. Graphic Road Branch. Account No. 1400008111059',
+  banking:
+    'Bank Account Details: UMB. Tema Main Branch. Account No. 1111091022012. Swift: MBGHGHAC. Sort Code: 100102',
   momoName: 'Mojo Apartment',
   momoNumber: '0530541766',
 } as const
@@ -574,7 +575,7 @@ async function buildInvoicePdf(hotelInput: ExportHotelInfo, invoice: InvoiceExpo
 
   // ── Payable / banking / MoMo (+ signature image) ─────────────
   const paymentFooter = await loadPaymentFooterImage()
-  const paymentImgAspect = 348 / 1008
+  const paymentImgAspect = 400 / 1008
   const paymentBlockH = contentW * paymentImgAspect
   const footerReserve = 18
   if (y + paymentBlockH + footerReserve > pageH) {
