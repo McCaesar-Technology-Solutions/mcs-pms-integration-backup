@@ -178,6 +178,15 @@ describe('shouldFreezeIssuedStayInvoice', () => {
         existingEnd: '2026-06-20',
         periodStart: '2026-06-17',
         periodEnd: '2026-06-20',
+        repricePeriodStarts: ['2026-06-20'],
+      }),
+    ).toBe(true)
+    expect(
+      shouldFreezeIssuedStayInvoice({
+        existingStart: '2026-06-17',
+        existingEnd: '2026-06-20',
+        periodStart: '2026-06-17',
+        periodEnd: '2026-06-20',
         attachingFolio: true,
       }),
     ).toBe(false)
@@ -188,6 +197,15 @@ describe('shouldFreezeIssuedStayInvoice', () => {
         periodStart: '2026-06-17',
         periodEnd: '2026-06-20',
         repriceIssued: true,
+      }),
+    ).toBe(false)
+    expect(
+      shouldFreezeIssuedStayInvoice({
+        existingStart: '2026-06-20',
+        existingEnd: '2026-06-20',
+        periodStart: '2026-06-20',
+        periodEnd: '2026-06-20',
+        repricePeriodStarts: ['2026-06-20'],
       }),
     ).toBe(false)
   })

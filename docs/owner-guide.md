@@ -166,7 +166,7 @@ Open a confirmed booking → **Collect payment before check-in**. This creates o
 - **Extend stay** — updates nights and issues a **unique invoice for the extra nights**. The original stay invoice is not rewritten and stays printable from **Stay invoices**. Stay total on the reservation is informational.
 - **Shorten stay** — return unused nights from tomorrow onward, starting with the latest extension invoice. Extra already collected stays as credit until you refund.
 - **Move room** — reassign if free.
-- **Guest folio** — post extras from **Guests** (minibar, laundry). Shows as **Folio (unbilled)** on the reservation. You can also post a **Discount (credit)**.
+- **Guest folio** — post extras from **Guests** (minibar, laundry). The guest card shows the **current-stay folio**: charges for that stay plus any unassigned guest-level charge, not a prior stay’s history. **Unbilled for this stay** is what can roll into checkout. You can also post a **Discount (credit)**.
 - **Approve late checkout** — when overstay needs more time.
 - **Dispute hold** — pause checkout while a billing dispute is open (reason required). You can start it from in-house or **checkout in progress**; the folio unlocks so charges can still be posted. The guest still occupies the room; guest requests stay on this stay. **Release hold** (note required) resumes the stay; checkout and walkout also work from the hold.
 - **Release no-show hold** — when a no-show is still blocking a room.
@@ -180,6 +180,7 @@ Stay payment is taken **at check-in**. Checkout refreshes each stay/extension in
 3. Post any final charges → **Complete checkout**.
 4. Collect the **full remaining balance** if Outstanding is above zero (checkout cannot leave a partial balance — use **Walkout** if they left unpaid).
 5. **Early checkout** if leaving before booked date — full stay still charged (no unused-night refund/credit); room goes **available** immediately. Use **Shorten stay** when unused nights should come off the bill.
+6. **Emergency checkout** (owner/manager) — one-shot: release departing guest as walkout (balance left due, full stay still owed) and check in a temporary **gap guest** on the same room (nightly rate, payment deferred). Gap stay is a real reservation (`emergency_gap` channel), not a shadow occupant.
 6. Confirm → stay and extension invoices refreshed (no merged cumulative bill), room → **Cleaning**, clean task created, door access revoked (if enabled).
 
 Print, download PDF, or **WhatsApp** a specific invoice from the checkout dialog (**Choose invoice to print** when there is more than one), **Stay invoices** on the reservation or guest card, or Billing. The original stay bill stays available after an extension.
@@ -209,7 +210,7 @@ Rules:
 - **Register in-house guest** — go-live for people already staying (real past arrival allowed). Creates a stay invoice; skips automatic welcome SMS.
 - **Walk-in check-in** — for guests arriving now.
 - **Guest portal** — copy link, QR, WhatsApp, regenerate, revoke.
-- **Guest folio** (in-house) — post charges; discount credits allowed for you and managers.
+- **Current-stay folio** (in-house) — post charges; discount credits allowed for you and managers. Prior-stay charges are excluded from its total.
 - **Stay invoices** — View, Print, or WhatsApp the original stay bill and each extension.
 - **Generate stay invoice & collect** if they are in house without an invoice.
 - **Extend stay** — pick a later check-out from the guest card (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice stays as issued and printable.

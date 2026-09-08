@@ -86,6 +86,7 @@ const VALID_CHANNELS: ReservationChannel[] = [
   'direct',
   'walk_in',
   'other',
+  'emergency_gap',
 ]
 
 async function requireManager() {
@@ -664,6 +665,38 @@ export async function recordWalkoutReservation(
   if (!result.success) return { success: false, error: result.error }
   revalidateReservationViews()
   return { success: true, invoiceId: result.data?.invoiceId ?? undefined }
+}
+
+export async function emergencyCheckoutReservation(input: {
+  reservationId: string
+  gapName: string
+  gapPhone: string
+  gapEmail?: string
+  gapCheckOut?: string
+  gapNightlyRate?: number
+  paymentMethod?: PaymentMethod
+  includeTax?: boolean
+  idDocumentType?: 'ghana_card' | 'passport' | 'drivers_license' | null
+  idDocumentNumber?: string
+  idDocumentCountry?: string
+}): Promise<
+  ReservationActionResult & {
+    gapReservationId?: string
+    gapInvoiceId?: string | null
+    releasedInvoiceId?: string | null
+  }
+> {
+  const { emergencyCheckoutWithGapStay } = await import('@/app/actions/stays')
+  const result = await emergencyCheckoutWithGapStay(input)
+  if (!result.success) return { success: false, error: result.error }
+  revalidateReservationViews()
+  return {
+    success: true,
+    invoiceId: result.data?.gapInvoiceId ?? undefined,
+    gapReservationId: result.data?.gapReservationId,
+    gapInvoiceId: result.data?.gapInvoiceId ?? null,
+    releasedInvoiceId: result.data?.releasedInvoiceId ?? null,
+  }
 }
 
 export async function approveLateCheckoutReservation(

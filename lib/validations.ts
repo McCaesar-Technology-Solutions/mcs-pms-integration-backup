@@ -173,7 +173,7 @@ const createReservationObjectSchema = z
     roomId: z.string().uuid('Select a room'),
     checkIn: z.string().min(1),
     checkOut: z.string().min(1),
-    channel: z.enum(['airbnb', 'booking_com', 'direct', 'walk_in', 'other']),
+    channel: z.enum(['airbnb', 'booking_com', 'direct', 'walk_in', 'other', 'emergency_gap']),
     rateType: z.enum(['nightly', 'weekly', 'monthly']).default('nightly'),
     nightlyRate: z.coerce.number().min(0, 'Rate cannot be negative'),
     weeklyRate: z.coerce.number().min(0, 'Rate cannot be negative').optional(),

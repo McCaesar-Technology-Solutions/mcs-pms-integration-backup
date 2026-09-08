@@ -178,4 +178,14 @@ describe('folio subtotal for stay', () => {
     expect(folioSubtotalForStay(map, 'g1', 'r1')).toBe(50)
     expect(folioSubtotalForStay(map, 'g2', 'r1')).toBe(0)
   })
+
+  it('excludes charges from the guest’s other reservations', () => {
+    const map = new Map<string, number>([
+      ['g1:r-current', 30],
+      ['g1:r-prior', 90],
+      ['g1:', 20],
+    ])
+
+    expect(folioSubtotalForStay(map, 'g1', 'r-current')).toBe(50)
+  })
 })

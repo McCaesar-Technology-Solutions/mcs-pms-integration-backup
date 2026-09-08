@@ -56,6 +56,7 @@ import {
 } from '@/lib/billing/reservation-payment'
 import { appendReservationEvent, transitionReservation } from '@/lib/reservations/state-machine'
 import { normalizeActorRole } from '@/lib/reservations/transitions'
+import { resolveEmergencyGapCheckOut } from '@/lib/reservations/emergency-gap'
 import type { InvoiceExportRow } from '@/lib/export/types'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import type { PaymentMethod, ReservationChannel } from '@/types'
@@ -102,6 +103,30 @@ const walkInCheckInSchema = z.object({
   billToSameAsGuest: z.boolean().optional(),
   billToName: z.string().max(120).optional().or(z.literal('')),
 }).superRefine(refineGuestIdDocumentFields)
+
+const emergencyCheckoutGapSchema = z
+  .object({
+    reservationId: z.string().uuid(),
+    gapName: z.string().trim().min(2).max(120),
+    gapPhone: phoneSchema,
+    gapEmail: z.string().email().optional().or(z.literal('')),
+    gapCheckOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    gapNightlyRate: z.coerce.number().min(0).optional(),
+    paymentMethod: z
+      .enum([
+        'mtn_momo',
+        'telecel_cash',
+        'airteltigo',
+        'visa',
+        'mastercard',
+        'cash',
+        'bank_transfer',
+      ])
+      .optional(),
+    includeTax: z.boolean().optional(),
+    ...guestIdDocumentFieldShape,
+  })
+  .superRefine(refineGuestIdDocumentFields)
 
 async function requireManager() {
   const result = await requireVerifiedStaff()
@@ -1446,6 +1471,203 @@ export async function recordWalkoutStay(
   })
 }
 
+/**
+ * One-shot emergency release of an occupying stay + lightweight gap stay on the same room.
+ * Spec: docs/specs/2026-09-emergency-checkout-gap-stay.md
+ */
+export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
+  StayActionResult<{
+    releasedReservationId: string
+    releasedInvoiceId: string | null
+    gapReservationId: string
+    gapGuestId: string
+    gapInvoiceId: string | null
+    loginUrl: string
+    token: string
+    portalPin: string
+  }>
+> {
+  const parsed = emergencyCheckoutGapSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? 'Invalid emergency checkout details.',
+    }
+  }
+
+  const { profile, userId } = await requireManager()
+  if (!profile?.hotel_id || !userId || !['owner', 'manager'].includes(profile.role)) {
+    return { success: false, error: 'Only owners and managers can run emergency checkout.' }
+  }
+
+  const paymentMethod = parsed.data.paymentMethod ?? 'cash'
+  if (!VALID_PAYMENT_METHODS.includes(paymentMethod)) {
+    return { success: false, error: 'Invalid payment method.' }
+  }
+
+  const admin = createAdminClient()
+  const { data: hotelTzRow } = await admin
+    .from('hotels')
+    .select('timezone')
+    .eq('id', profile.hotel_id)
+    .maybeSingle()
+  const today = hotelTodayISO(normalizeHotelTimezone(hotelTzRow?.timezone))
+
+  const gapDates = resolveEmergencyGapCheckOut(today, parsed.data.gapCheckOut)
+  if (!gapDates.ok) return { success: false, error: gapDates.error }
+
+  const { data: reservation } = await admin
+    .from('reservations')
+    .select('*')
+    .eq('id', parsed.data.reservationId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (!reservation) return { success: false, error: 'Reservation not found.' }
+  if (!reservation.room_id) return { success: false, error: 'Reservation has no room assigned.' }
+
+  const releaseAllowed = ['checked_in', 'overstay', 'checkout_in_progress', 'dispute_hold']
+  if (!releaseAllowed.includes(reservation.status ?? '')) {
+    return { success: false, error: 'Emergency checkout is only available for in-house stays.' }
+  }
+
+  const roomId = reservation.room_id
+  const departingName = reservation.guest_name
+
+  // Departing: walkout (balance left due) + early departure date; full booked stay still charged.
+  const released = await executeStayCheckout(admin, {
+    reservation,
+    profile: { ...profile, hotel_id: profile.hotel_id },
+    userId,
+    paymentMethod,
+    earlyCheckout: true,
+    includeTax: parsed.data.includeTax === true,
+    departureStatus: 'walkout',
+  })
+  if (!released.success) {
+    return { success: false, error: released.error ?? 'Could not release the departing stay.' }
+  }
+
+  const checkIn = today
+  const checkOut = gapDates.checkOut
+  const roomRates = await getRoomRates(admin, roomId)
+  const nightlyRate =
+    parsed.data.gapNightlyRate != null ? Number(parsed.data.gapNightlyRate) : roomRates.nightlyRate
+  const total = calculateStayTotal('nightly', checkIn, checkOut, nightlyRate, roomRates.monthlyRate, roomRates.weeklyRate)
+
+  const { data: gapReservation, error: gapInsertError } = await admin
+    .from('reservations')
+    .insert({
+      hotel_id: profile.hotel_id,
+      room_id: roomId,
+      guest_name: parsed.data.gapName.trim(),
+      check_in: checkIn,
+      check_out: checkOut,
+      status: 'inquiry',
+      channel: 'emergency_gap' as ReservationChannel,
+      rate_type: 'nightly',
+      nightly_rate: nightlyRate,
+      weekly_rate: roomRates.weeklyRate,
+      monthly_rate: roomRates.monthlyRate,
+      total_amount: total,
+      created_by: userId,
+    })
+    .select('id')
+    .single()
+
+  if (gapInsertError || !gapReservation) {
+    return {
+      success: false,
+      error:
+        gapInsertError?.message ??
+        `Departing guest released, but gap stay could not be created. Walk in ${parsed.data.gapName.trim()} manually.`,
+    }
+  }
+
+  const confirmed = await transitionReservation({
+    reservationId: gapReservation.id,
+    hotelId: profile.hotel_id,
+    toStatus: 'confirmed',
+    actorId: userId,
+    actorRole: normalizeActorRole(profile.role),
+    payload: {
+      emergencyGap: true,
+      releasedReservationId: reservation.id,
+      suppressGuestNotify: true,
+    },
+  })
+  if (!confirmed.success) {
+    await admin.from('reservations').delete().eq('id', gapReservation.id)
+    return {
+      success: false,
+      error:
+        confirmed.error ??
+        `Departing guest released, but gap stay could not be confirmed. Walk in ${parsed.data.gapName.trim()} manually.`,
+    }
+  }
+
+  void writeAuditLog({
+    hotelId: profile.hotel_id,
+    actorId: userId,
+    actorName: profile.name,
+    entityType: 'reservation',
+    entityId: gapReservation.id,
+    action: 'created',
+    summary: `Emergency gap stay for ${parsed.data.gapName.trim()} after releasing ${departingName} (${checkIn} → ${checkOut})`,
+  })
+
+  const checkInResult = await checkInStay(
+    gapReservation.id,
+    {
+      phone: parsed.data.gapPhone,
+      email: parsed.data.gapEmail,
+      guestName: parsed.data.gapName.trim(),
+      idDocumentType: parsed.data.idDocumentType,
+      idDocumentNumber: parsed.data.idDocumentNumber,
+      idDocumentCountry: parsed.data.idDocumentCountry,
+      includeTax: parsed.data.includeTax === true,
+    },
+    { quiet: true },
+  )
+
+  if (!checkInResult.success || !checkInResult.data) {
+    return {
+      success: false,
+      error: checkInResult.success
+        ? `Departing guest released and gap booking created, but check-in failed. Finish check-in on the gap stay.`
+        : `${checkInResult.error} (Departing guest was released; finish the gap stay manually.)`,
+    }
+  }
+
+  void writeAuditLog({
+    hotelId: profile.hotel_id,
+    actorId: userId,
+    actorName: profile.name,
+    entityType: 'reservation',
+    entityId: reservation.id,
+    action: 'emergency_checkout',
+    summary: `Emergency checkout: released ${departingName}; gap stay ${parsed.data.gapName.trim()} in room`,
+    details: {
+      releasedReservationId: reservation.id,
+      gapReservationId: gapReservation.id,
+    },
+  })
+
+  return {
+    success: true,
+    data: {
+      releasedReservationId: reservation.id,
+      releasedInvoiceId: released.data?.invoiceId ?? null,
+      gapReservationId: gapReservation.id,
+      gapGuestId: checkInResult.data.guestId,
+      gapInvoiceId: checkInResult.data.invoiceId ?? null,
+      loginUrl: checkInResult.data.loginUrl,
+      token: checkInResult.data.token,
+      portalPin: checkInResult.data.portalPin,
+    },
+  }
+}
+
 export async function approveLateCheckout(
   reservationId: string,
   input?: { approvedUntil?: string; note?: string },
@@ -1610,13 +1832,16 @@ export async function extendStay(
     }
   }
 
-  await admin
+  const { error: extendReservationError } = await admin
     .from('reservations')
     .update({
       check_out: newCheckOut,
       total_amount: total,
     })
     .eq('id', reservationId)
+  if (extendReservationError) {
+    return { success: false, error: `Could not update the extended stay: ${extendReservationError.message}` }
+  }
 
   await reverseOverstayChargeOnExtend(admin, {
     hotelId: profile.hotel_id,
@@ -1818,13 +2043,16 @@ export async function reduceStay(
     }
   }
 
-  await admin
+  const { error: reduceReservationError } = await admin
     .from('reservations')
     .update({
       check_out: newCheckOut,
       total_amount: total,
     })
     .eq('id', reservationId)
+  if (reduceReservationError) {
+    return { success: false, error: `Could not update the shortened stay: ${reduceReservationError.message}` }
+  }
 
   await refreshPreCheckoutPaymentStatus(admin, reservationId)
 
@@ -1873,6 +2101,19 @@ export async function reduceStay(
     invoicePreview = issued.invoicePreview
     balanceDue = issued.stayTotals.balance
     creditAmount = stayCreditAfterShorten(issued.stayTotals.total, issued.stayTotals.paid)
+
+    const { data: refreshedReservation, error: totalCheckError } = await admin
+      .from('reservations')
+      .select('total_amount')
+      .eq('id', reservationId)
+      .eq('hotel_id', profile.hotel_id)
+      .maybeSingle()
+    if (totalCheckError || !refreshedReservation) {
+      throw new Error(totalCheckError?.message ?? 'Could not verify the shortened stay total.')
+    }
+    if (Math.abs(Number(refreshedReservation.total_amount ?? 0) - issued.stayTotals.total) > 0.009) {
+      throw new Error('Shortened stay total did not match the refreshed invoices.')
+    }
   } catch (err) {
     invoiceError = err instanceof Error ? err.message : 'Could not update stay bills after shortening.'
     void writeAuditLog({
@@ -1884,6 +2125,8 @@ export async function reduceStay(
       action: 'invoice_failed',
       summary: `Stay shorten invoice update failed for ${reservation.guest_name}: ${invoiceError}`,
     })
+    revalidateStayViews()
+    return { success: false, error: invoiceError }
   }
 
   if (reservation.guest_id) {

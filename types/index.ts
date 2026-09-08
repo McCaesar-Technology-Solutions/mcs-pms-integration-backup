@@ -318,7 +318,13 @@ export interface RoomCategory {
   created_at: string | null
 }
 
-export type ReservationChannel = 'airbnb' | 'booking_com' | 'direct' | 'walk_in' | 'other'
+export type ReservationChannel =
+  | 'airbnb'
+  | 'booking_com'
+  | 'direct'
+  | 'walk_in'
+  | 'other'
+  | 'emergency_gap'
 
 export type ComplaintCategory =
   | 'plumbing'

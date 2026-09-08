@@ -139,6 +139,7 @@ const SOURCE_LABEL: Record<ReservationChannel, string> = {
   direct: 'Direct',
   walk_in: 'Walk-in',
   other: 'Other',
+  emergency_gap: 'Emergency gap',
 }
 
 function formatDate(value: string | null) {
@@ -160,6 +161,8 @@ function getSourceColor(source: ReservationChannel) {
       return 'bg-yellow-100 text-yellow-700'
     case 'walk_in':
       return 'bg-green-100 text-green-700'
+    case 'emergency_gap':
+      return 'bg-orange-100 text-orange-800'
     default:
       return 'bg-gray-100 text-gray-700'
   }
@@ -453,7 +456,7 @@ export function GuestsTable({
                 <th className="text-left font-semibold text-foreground">Contact</th>
                 <th className="text-left font-semibold text-foreground">Source</th>
                 <th className="text-center font-semibold text-foreground">Stays</th>
-                <th className="text-right font-semibold text-foreground">Total Spent</th>
+                <th className="text-right font-semibold text-foreground">Total stay value</th>
                 <th className="text-center font-semibold text-foreground">Status</th>
               </tr>
             </thead>
@@ -566,7 +569,7 @@ export function GuestsTable({
                 </div>
                 <div className="info-block info-block-emerald p-4">
                   <p className="modal-panel-subtle text-xs font-medium text-muted-foreground">
-                    Total Spent
+                    Total stay value
                   </p>
                   <p className="text-2xl font-bold text-amber-600 mt-2">
                     ₵{selectedGuest.totalSpent.toLocaleString()}
@@ -650,7 +653,7 @@ export function GuestsTable({
                 </div>
               </div>
 
-              {!readOnly && selectedGuest.isInHouse && (
+              {!readOnly && selectedGuest.isInHouse && selectedGuest.reservationId && (
                 <GuestFolioPanel
                   guestId={selectedGuest.id}
                   guestName={selectedGuest.name}

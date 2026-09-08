@@ -26,7 +26,7 @@ Documentation aligned with the **Supabase-backed** application (August 2026). Us
 | [README.md](README.md) | Stack and routes |
 | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | Structure, receptionist, add-a-feature playbook |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System design + ADRs |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Hosting, migrations `001`–`087`, env vars |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Hosting, migrations `001`–`088`, env vars |
 | [SECURITY.md](SECURITY.md) | Live vs design targets |
 | [FEATURES.md](FEATURES.md) | Current product only (prototype screen notes removed) |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Supabase, migrations, realtime |

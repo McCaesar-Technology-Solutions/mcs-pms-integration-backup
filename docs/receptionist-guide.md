@@ -144,6 +144,7 @@ Payment for the stay is taken **at check-in**. Checkout is departure + remaining
 3. If Outstanding is ₵0 → **Complete checkout**.
 4. If balance remains → collect remaining (required). Unpaid complete-checkout is blocked.
 5. **Early checkout** if leaving before the booked date — full stay still charged; room goes **available** immediately. To cut unused nights from the bill, use **Shorten stay** before checkout instead.
+6. Need a temporary fill-in on that room without full desk ceremony? Ask a **manager or owner** to run **Emergency checkout** (they release the departing guest and check in a gap guest).
 6. Confirm → room **Cleaning**; stay and extension invoices refreshed in place. In collect/print, **Choose invoice to print** if the stay has more than one bill. Print, download, or **WhatsApp** that invoice only.
 
 **Walkout** — only if the guest already left without paying. Not a “pay later” path.
@@ -191,7 +192,7 @@ For people **already staying**:
 ### Guest card
 
 - Edit phone / email / ID document.
-- **Guest folio** — post description + amount (₵). Cannot post while checkout in progress. You can still post during **dispute hold**. Cannot post discount credits.
+- **Current-stay folio** — post description + amount (₵). Its total and **Unbilled for this stay** include this stay plus unassigned guest-level charges, not any prior stay. Cannot post while checkout in progress. You can still post during **dispute hold**. Cannot post discount credits.
 - Copy / regenerate / revoke portal link; WhatsApp share.
 - **Export PII** if asked (erase is manager/owner only).
 - **Extend stay** — pick a later check-out (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice is not rewritten and stays printable from **Stay invoices**.

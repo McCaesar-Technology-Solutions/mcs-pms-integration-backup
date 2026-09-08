@@ -73,10 +73,11 @@ export async function syncReservationPaymentFromInvoice(
   admin: SupabaseClient,
   reservationId: string,
 ): Promise<void> {
-  const { data: invoices } = await admin
+  const { data: invoices, error: invoicesError } = await admin
     .from('invoices')
     .select('total_amount, amount_paid, payment_status, payment_method')
     .eq('reservation_id', reservationId)
+  if (invoicesError) throw new Error(`Could not load invoices for reservation sync: ${invoicesError.message}`)
 
   if (!invoices?.length) return
 
@@ -89,7 +90,7 @@ export async function syncReservationPaymentFromInvoice(
       ? invoices[0]!.payment_status
       : deriveInvoicePaymentStatus(total, paid, null)
 
-  await admin
+  const { error } = await admin
     .from('reservations')
     .update({
       total_amount: total,
@@ -98,6 +99,7 @@ export async function syncReservationPaymentFromInvoice(
       payment_method: method as PaymentMethod | null,
     })
     .eq('id', reservationId)
+  if (error) throw new Error(`Could not sync reservation payment from invoices: ${error.message}`)
 }
 
 export async function refreshPreCheckoutPaymentStatus(

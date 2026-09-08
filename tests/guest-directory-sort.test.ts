@@ -136,6 +136,20 @@ describe('buildGuestDirectoryFields', () => {
     expect(fields.reservationId).toBe('res-2')
   })
 
+  it('uses the persisted shortened active-stay total for Total Spent', () => {
+    const fields = buildGuestDirectoryFields({
+      reservations: [
+        stay({ status: 'checked_out', total_amount: 500 }),
+        stay({ id: 'res-2', status: 'checked_in', total_amount: 400 }),
+      ],
+      guestRoomId: 'room-1',
+      guestCheckIn: '2026-08-01',
+      guestCheckOut: '2026-08-05',
+    })
+
+    expect(fields.totalSpent).toBe(900)
+  })
+
   it('does not count upcoming bookings as completed stays', () => {
     const fields = buildGuestDirectoryFields({
       reservations: [

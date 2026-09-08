@@ -9,6 +9,7 @@ import { writeAuditLog } from '@/lib/audit/log'
 import { clampLimit } from '@/lib/data/pagination'
 import { isFolioPostingBlocked } from '@/lib/folio/lock'
 import { canApplyGuestDiscount } from '@/lib/auth/tenant-access'
+import { isOccupyingReservationStatus } from '@/lib/reservations/lifecycle'
 
 const postChargeSchema = z
   .object({
@@ -112,20 +113,45 @@ export async function postGuestCharge(input: unknown): Promise<FolioActionResult
   return { success: true, data: { id: data.id } }
 }
 
-export async function getGuestFolioCharges(guestId: string, limit?: number) {
+const getFolioChargesSchema = z.object({
+  guestId: z.string().uuid(),
+  reservationId: z.string().uuid(),
+  limit: z.number().int().positive().optional(),
+})
+
+/** Current-stay folio: its reservation's lines plus intentional guest-level lines. */
+export async function getGuestFolioCharges(
+  guestId: string,
+  reservationId: string,
+  limit?: number,
+) {
+  const parsed = getFolioChargesSchema.safeParse({ guestId, reservationId, limit })
+  if (!parsed.success) return []
+
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return []
   }
 
   const supabase = await createClient()
+  const { data: reservation } = await supabase
+    .from('reservations')
+    .select('id, status')
+    .eq('id', parsed.data.reservationId)
+    .eq('guest_id', parsed.data.guestId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (!reservation || !isOccupyingReservationStatus(reservation.status)) return []
+
   const { data } = await supabase
     .from('guest_charges')
     .select('id, description, amount, charge_type, created_at, invoice_id')
     .eq('hotel_id', profile.hotel_id)
-    .eq('guest_id', guestId)
+    .eq('guest_id', parsed.data.guestId)
+    .or(`reservation_id.eq.${parsed.data.reservationId},reservation_id.is.null`)
     .order('created_at', { ascending: false })
-    .limit(clampLimit(limit))
+    .limit(clampLimit(parsed.data.limit))
 
   return data ?? []
 }

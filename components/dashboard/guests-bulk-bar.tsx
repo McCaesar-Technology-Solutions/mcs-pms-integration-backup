@@ -56,7 +56,7 @@ export function GuestsBulkBar({ selected, onClear }: GuestsBulkBarProps) {
       'ID number',
       'ID country',
       'Stays',
-      'Total spent',
+      'Total stay value',
       'Last stay',
       'Check-in',
       'Check-out',

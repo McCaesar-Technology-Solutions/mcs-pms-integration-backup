@@ -192,6 +192,8 @@ export function billingPeriodLabel(period: StayBillingPeriod): string {
 /** Issued stay invoices keep number, dates, and room total unless shortened, repriced, or folio is attached. */
 export function shouldFreezeIssuedStayInvoice(input: {
   repriceIssued?: boolean
+  /** A period changed by a shorten operation must be repriced after its dates are stamped. */
+  repricePeriodStarts?: readonly string[]
   paidNow?: boolean
   attachingFolio?: boolean
   existingStart: string | null
@@ -199,7 +201,14 @@ export function shouldFreezeIssuedStayInvoice(input: {
   periodStart: string
   periodEnd: string
 }): boolean {
-  if (input.repriceIssued || input.paidNow || input.attachingFolio) return false
+  if (
+    input.repriceIssued ||
+    input.repricePeriodStarts?.includes(input.periodStart) ||
+    input.paidNow ||
+    input.attachingFolio
+  ) {
+    return false
+  }
   if (!input.existingStart || !input.existingEnd) return false
   return input.existingStart === input.periodStart && input.existingEnd === input.periodEnd
 }

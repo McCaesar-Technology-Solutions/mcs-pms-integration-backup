@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
-import { ChevronRight, LogIn, LogOut, Plus, Receipt, Search, X, XCircle, CalendarPlus, CalendarMinus, ArrowRightLeft, UserX, Pencil, Unlock } from 'lucide-react'
+import { ChevronRight, LogIn, LogOut, Plus, Receipt, Search, X, XCircle, CalendarPlus, CalendarMinus, ArrowRightLeft, UserX, Pencil, Unlock, Siren } from 'lucide-react'
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
 import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
@@ -15,6 +15,7 @@ import {
   beginCheckoutReservation,
   completeCheckoutReservation,
   recordWalkoutReservation,
+  emergencyCheckoutReservation,
   approveLateCheckoutReservation,
   createReservation,
   markChannelPrepaid,
@@ -75,6 +76,10 @@ import {
 } from '@/lib/reservations/lifecycle'
 import type { RoomOption } from '@/lib/data/dashboard'
 import { addDaysISO } from '@/lib/hotel-time'
+import {
+  defaultEmergencyGapCheckOut,
+  maxEmergencyGapCheckOut,
+} from '@/lib/reservations/emergency-gap'
 import type { OccupancySpan } from '@/lib/data/occupancy'
 import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import { calculateStayTotal, rateTypeLabel } from '@/lib/pricing/stay-totals'
@@ -96,7 +101,12 @@ const CHANNEL_LABELS: Record<ReservationChannel, string> = {
   direct: 'Direct',
   walk_in: 'Walk-in',
   other: 'Other',
+  emergency_gap: 'Emergency gap',
 }
+
+const BOOKABLE_CHANNELS = (Object.keys(CHANNEL_LABELS) as ReservationChannel[]).filter(
+  (c) => c !== 'emergency_gap',
+)
 
 function formatStatus(status: string) {
   return reservationStatusLabel(status)
@@ -930,6 +940,10 @@ function ReservationDrawer({
   const [extending, setExtending] = useState(false)
   const [reducing, setReducing] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [emergencyMode, setEmergencyMode] = useState(false)
+  const [gapName, setGapName] = useState('')
+  const [gapPhone, setGapPhone] = useState('')
+  const [gapCheckOut, setGapCheckOut] = useState('')
   const [holdMode, setHoldMode] = useState<'start' | 'release' | null>(null)
   const [holdNote, setHoldNote] = useState('')
   const [voidDialog, setVoidDialog] = useState<'cancel' | 'no_show' | null>(null)
@@ -1016,8 +1030,45 @@ function ReservationDrawer({
 
   function openReducePanel() {
     setExtending(false)
+    setEmergencyMode(false)
     setReduceCheckOut(maxReduceCheckOut(reservation.checkOutDate))
     setReducing(true)
+  }
+
+  function openEmergencyPanel() {
+    setCheckingOut(false)
+    setExtending(false)
+    setReducing(false)
+    setMoving(false)
+    setHoldMode(null)
+    setGapName('')
+    setGapPhone('')
+    setGapCheckOut(defaultEmergencyGapCheckOut(today))
+    setEmergencyMode(true)
+  }
+
+  function submitEmergencyCheckout() {
+    setError(null)
+    startTransition(async () => {
+      const result = await emergencyCheckoutReservation({
+        reservationId: reservation.id,
+        gapName,
+        gapPhone,
+        gapCheckOut: gapCheckOut || undefined,
+        paymentMethod,
+        includeTax,
+        ...idFields.payload,
+      })
+      if (!result.success) {
+        setError(result.error ?? 'Emergency checkout failed.')
+        toast.error(result.error ?? 'Emergency checkout failed.')
+        return
+      }
+      toast.success('Emergency checkout done — gap guest is in-house. Collect gap stay payment when ready.')
+      setEmergencyMode(false)
+      onMutated()
+      onClose()
+    })
   }
 
   function run(
@@ -1205,6 +1256,14 @@ function ReservationDrawer({
   const canWalkoutFromHold = lifecycleActions.includes('record_walkout')
   const canReleaseNoShowRoom =
     lifecycleActions.includes('release_no_show_room') && Boolean(reservation.roomHeldUntil)
+  const canEmergencyCheckout =
+    (staffRole === 'owner' || staffRole === 'manager') &&
+    (reservation.status === 'checked_in' ||
+      reservation.status === 'overstay' ||
+      reservation.status === 'checkout_in_progress' ||
+      reservation.status === 'dispute_hold')
+  const gapMinOut = defaultEmergencyGapCheckOut(today)
+  const gapMaxOut = maxEmergencyGapCheckOut(today)
   const editDatesValid = editCheckOut > editCheckIn
   const editNights = Math.max(
     1,
@@ -1712,7 +1771,11 @@ function ReservationDrawer({
                       onChange={(e) => setEditChannel(e.target.value as ReservationChannel)}
                       className={APP_FIELD_CLASS}
                     >
-                      {(Object.keys(CHANNEL_LABELS) as ReservationChannel[]).map((c) => (
+                      {(
+                        editChannel === 'emergency_gap'
+                          ? (Object.keys(CHANNEL_LABELS) as ReservationChannel[])
+                          : BOOKABLE_CHANNELS
+                      ).map((c) => (
                         <option key={c} value={c}>{CHANNEL_LABELS[c]}</option>
                       ))}
                     </select>
@@ -1990,6 +2053,7 @@ function ReservationDrawer({
                 !extending &&
                 !reducing &&
                 !moving &&
+                !emergencyMode &&
                 holdMode === null && (
                 <>
                   <button
@@ -2073,6 +2137,17 @@ function ReservationDrawer({
                     <UserX className="h-4 w-4" />
                     Record walkout
                   </button>
+                  {canEmergencyCheckout && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => openEmergencyPanel()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-50 py-3 text-sm font-semibold text-orange-950"
+                    >
+                      <Siren className="h-4 w-4" />
+                      Emergency checkout
+                    </button>
+                  )}
                   {canDisputeHold && (
                     <button
                       type="button"
@@ -2094,6 +2169,7 @@ function ReservationDrawer({
                 !extending &&
                 !reducing &&
                 !moving &&
+                !emergencyMode &&
                 holdMode === null && (
                 <>
                   <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-950">
@@ -2155,6 +2231,17 @@ function ReservationDrawer({
                     >
                       <UserX className="h-4 w-4" />
                       Record walkout
+                    </button>
+                  )}
+                  {canEmergencyCheckout && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => openEmergencyPanel()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-50 py-3 text-sm font-semibold text-orange-950"
+                    >
+                      <Siren className="h-4 w-4" />
+                      Emergency checkout
                     </button>
                   )}
                 </>
@@ -2245,6 +2332,7 @@ function ReservationDrawer({
                 !extending &&
                 !reducing &&
                 !moving &&
+                !emergencyMode &&
                 holdMode === null && (
                 <>
                   <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-950">
@@ -2326,7 +2414,76 @@ function ReservationDrawer({
                     <UserX className="h-4 w-4" />
                     Record walkout
                   </button>
+                  {canEmergencyCheckout && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => openEmergencyPanel()}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-orange-50 py-3 text-sm font-semibold text-orange-950"
+                    >
+                      <Siren className="h-4 w-4" />
+                      Emergency checkout
+                    </button>
+                  )}
                 </>
+              )}
+
+              {emergencyMode && canEmergencyCheckout && (
+                <div className="space-y-3 rounded-xl surface-inset p-4">
+                  <p className="text-sm font-semibold">Emergency checkout</p>
+                  <p className="text-xs text-muted-foreground">
+                    Releases {reservation.guestName} without collecting balance (full stay still
+                    owed), then checks in a temporary gap guest on room {reservation.roomNumber}.
+                    Payment for the gap stay is collected later at normal checkout.
+                  </p>
+                  <FormField label="Gap guest name">
+                    <input
+                      value={gapName}
+                      onChange={(e) => setGapName(e.target.value)}
+                      className={APP_FIELD_CLASS}
+                      placeholder="Who is filling the room?"
+                    />
+                  </FormField>
+                  <FormField label="Gap guest phone">
+                    <input
+                      value={gapPhone}
+                      onChange={(e) => setGapPhone(e.target.value)}
+                      className={APP_FIELD_CLASS}
+                      placeholder="Phone for access / contact"
+                    />
+                  </FormField>
+                  <FormField label="Gap check-out">
+                    <input
+                      type="date"
+                      value={gapCheckOut || gapMinOut}
+                      min={gapMinOut}
+                      max={gapMaxOut}
+                      onChange={(e) => setGapCheckOut(e.target.value)}
+                      className={APP_FIELD_CLASS}
+                    />
+                  </FormField>
+                  <GuestIdDocumentFields state={idFields.state} onChange={idFields.setState} />
+                  {error && <p className="text-sm text-destructive">{error}</p>}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEmergencyMode(false)}
+                      className="flex-1 rounded-xl bg-white py-2.5 text-sm font-semibold shadow-elevation-1"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={
+                        pending || gapName.trim().length < 2 || gapPhone.trim().length < 8
+                      }
+                      onClick={submitEmergencyCheckout}
+                      className="flex-[2] rounded-xl bg-orange-700 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {pending ? 'Working…' : 'Release & put gap guest in'}
+                    </button>
+                  </div>
+                </div>
               )}
 
               {extending && (
@@ -2549,7 +2706,13 @@ function ReservationDrawer({
                 </div>
               )}
 
-              {!checkingOut && !checkingIn && !extending && !reducing && !moving && !editing && (
+              {!checkingOut &&
+                !checkingIn &&
+                !extending &&
+                !reducing &&
+                !moving &&
+                !emergencyMode &&
+                !editing && (
                 <>
                   {voidDialog && (
                     <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -3139,7 +3302,7 @@ function ReservationFormModal({
               disabled={flowMode === 'check_in_now'}
               className={APP_FIELD_CLASS}
             >
-              {(Object.keys(CHANNEL_LABELS) as ReservationChannel[]).map((c) => (
+              {BOOKABLE_CHANNELS.map((c) => (
                 <option key={c} value={c}>
                   {CHANNEL_LABELS[c]}
                 </option>

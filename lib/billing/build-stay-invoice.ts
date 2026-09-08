@@ -250,6 +250,8 @@ export async function createOrRefreshStayInvoice(
     preferLatest?: boolean
     /** Recalculate issued invoices (move room). Default keeps original stay totals frozen. */
     repriceIssued?: boolean
+    /** Reprice only these invoice periods (used when shortening changes their dates). */
+    repricePeriodStarts?: readonly string[]
   },
 ): Promise<StayInvoiceIssueResult> {
   const effectiveCheckOut = input.effectiveCheckOut ?? input.reservation.check_out
@@ -259,7 +261,7 @@ export async function createOrRefreshStayInvoice(
   const preserveOverpayment = input.preserveOverpayment ?? !paidNow
   const includeFolio = input.includeFolio ?? true
 
-  const { data: existingRows } = await admin
+  const { data: existingRows, error: existingRowsError } = await admin
     .from('invoices')
     .select(
       'id, invoice_number, amount_paid, payment_status, paid_at, guest_tax_id, tax_snapshot, nhil_amount, getfund_amount, covid_levy_amount, vat_amount, elevy_amount, tourism_levy_amount, bill_to_name, room_category_name, billing_period_start, billing_period_end, discount_amount, subtotal, total_amount',
@@ -267,6 +269,9 @@ export async function createOrRefreshStayInvoice(
     .eq('reservation_id', reservation.id)
     .eq('hotel_id', reservation.hotel_id)
     .order('billing_period_start', { ascending: true })
+  if (existingRowsError) {
+    throw new Error(`Could not load stay invoices: ${existingRowsError.message}`)
+  }
 
   const existingList = (existingRows ?? []) as ExistingStayInvoice[]
   const existing = existingList[0] ?? null
@@ -496,6 +501,7 @@ export async function createOrRefreshStayInvoice(
       const balance = paidNow ? invoiceBalanceDue(row.taxes.total, priorPaid) : 0
       const freezeIssued = shouldFreezeIssuedStayInvoice({
         repriceIssued: input.repriceIssued,
+        repricePeriodStarts: input.repricePeriodStarts,
         paidNow,
         attachingFolio: row.folioCharges.length > 0,
         existingStart: row.existing.billing_period_start,
@@ -514,7 +520,7 @@ export async function createOrRefreshStayInvoice(
         total: Number(row.existing.total_amount ?? row.taxes.total),
       }
 
-      await admin
+      const { error: updateInvoiceError } = await admin
         .from('invoices')
         .update(
           freezeIssued
@@ -542,6 +548,10 @@ export async function createOrRefreshStayInvoice(
         )
         .eq('id', row.existing.id)
         .eq('hotel_id', reservation.hotel_id)
+
+      if (updateInvoiceError) {
+        throw new Error(`Could not refresh stay invoice: ${updateInvoiceError.message}`)
+      }
 
       if (row.folioCharges.length) {
         await linkFolioChargesToInvoice(
@@ -760,12 +770,15 @@ export async function shortenStayInvoicesLifo(
     preferLatest?: boolean
   },
 ): Promise<StayInvoiceIssueResult> {
-  const { data: existingRows } = await admin
+  const { data: existingRows, error: existingRowsError } = await admin
     .from('invoices')
     .select(STAY_INVOICE_SELECT)
     .eq('reservation_id', input.reservation.id)
     .eq('hotel_id', input.reservation.hotel_id)
     .order('billing_period_start', { ascending: true })
+  if (existingRowsError) {
+    throw new Error(`Could not load shortened stay invoices: ${existingRowsError.message}`)
+  }
 
   const existingList = (existingRows ?? []) as ExistingStayInvoice[]
   if (existingList.length > 0) {
@@ -776,12 +789,13 @@ export async function shortenStayInvoicesLifo(
       })),
       input.newCheckOut,
     )
+    const repricePeriodStarts: string[] = []
     for (let i = 0; i < existingList.length; i++) {
       const row = existingList[i]!
       const action = actions[i]
       if (!action) continue
       if (action.action === 'keep') continue
-      await admin
+      const { error: updatePeriodError } = await admin
         .from('invoices')
         .update({
           billing_period_start: action.start,
@@ -789,7 +803,25 @@ export async function shortenStayInvoicesLifo(
         })
         .eq('id', row.id)
         .eq('hotel_id', input.reservation.hotel_id)
+      if (updatePeriodError) {
+        throw new Error(`Could not update shortened stay invoice period: ${updatePeriodError.message}`)
+      }
+      repricePeriodStarts.push(action.start)
     }
+
+    return createOrRefreshStayInvoice(admin, {
+      reservation: { ...input.reservation, check_out: input.newCheckOut },
+      paymentMethod: input.paymentMethod,
+      markAsPaid: false,
+      includeTax: input.includeTax,
+      effectiveCheckOut: input.newCheckOut,
+      guestPhone: input.guestPhone,
+      roomNumber: input.roomNumber,
+      preserveOverpayment: true,
+      includeFolio: input.includeFolio,
+      preferLatest: input.preferLatest ?? true,
+      repricePeriodStarts,
+    })
   }
 
   return createOrRefreshStayInvoice(admin, {

@@ -80,6 +80,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
       'Tap Begin checkout — folio locks so no new charges can be posted.',
       'If Outstanding is ₵0, confirm checkout to release the room.',
       'Early checkout (leaving before the booked date) still charges the full stay and sets the room Available now — it does not refund unused nights.',
+      'Emergency checkout is owner/manager only: they release the departing guest (balance left due) and check in a temporary gap guest on the same room. Ask them if you need a fill-in.',
       'To give back unused future nights before departure, use Shorten stay (tomorrow or later). Extra already paid stays as credit — refunds are owner-only. Same-day leave is early checkout, not shorten.',
       'If there is a remaining balance (folio extras), collect it now — unpaid complete-checkout is blocked.',
       'Checkout leaves earlier stay and extension invoices as issued, puts extras on the latest, and does not merge bills. Normal checkout moves the room to Cleaning; early checkout sets Available.',
@@ -197,9 +198,10 @@ export const receptionistHelpTopics: HelpTopic[] = [
   {
     id: 'folio',
     title: 'Post folio charges',
-    summary: 'Add minibar, laundry, or other extras during the stay.',
+    summary: 'Add minibar, laundry, or other extras to the current stay.',
     steps: [
       'Go to Guests and open the in-house guest.',
+      'The current-stay folio includes this stay and unassigned guest-level charges, not prior stays.',
       'Post to folio — description and amount in ₵.',
       'You cannot post discount credits — ask a manager.',
       'Charges roll into the latest stay or extension invoice when you refresh it or complete checkout.',

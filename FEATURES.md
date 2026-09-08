@@ -70,7 +70,7 @@ The app is **production-ready as a custom PMS** for a hotel or portfolio operato
 | 2FA | SMS OTP — **mandatory** owner, manager, and receptionist in production |
 | Guest sessions | HMAC-signed tokens; `SameSite=Strict`; room + surname entry |
 | Privacy / Terms | `/privacy`, `/terms` published |
-| Migrations | Through `087` (includes manager expenses RLS `087`) — apply all; run payment ledger backfill once; see `docs/GO-LIVE.md` |
+| Migrations | Through `088` (includes emergency gap channel `088`) — apply all; run payment ledger backfill once; see `docs/GO-LIVE.md` |
 | Agent / AI workflow | [AGENTS.md](AGENTS.md), [docs/adr/](docs/adr/), [docs/specs/](docs/specs/) |
 
 #### 5. Partial features

@@ -114,7 +114,7 @@ export const ownerHelpTopics: HelpTopic[] = [
     steps: [
       'On New reservation or Edit booking, choose percent or fixed discount and add a reason.',
       'Discounts apply to the pre-tax room base. Reception cannot enter them — they will ask you or a manager.',
-      'You can also post a Discount (credit) on the in-house guest folio.',
+      'You can also post a Discount (credit) on the in-house guest’s current-stay folio; prior-stay charges are excluded.',
       'The amount is frozen on the invoice when it is issued or refreshed.',
     ],
     href: '/owner/reservations',
@@ -135,6 +135,21 @@ export const ownerHelpTopics: HelpTopic[] = [
     hrefLabel: 'Open reservations',
     keywords: ['dispute', 'hold', 'billing', 'paused'],
     pathPrefixes: ['/owner/reservations', '/owner/guests'],
+  },
+  {
+    id: 'emergency-checkout',
+    title: 'Emergency checkout + gap stay',
+    summary: 'Clear a room fast and put a temporary guest in without shadow occupancy.',
+    steps: [
+      'On Reservations, open an in-house stay → Emergency checkout (owner/manager only).',
+      'Departing guest is released as walkout: balance left due, full booked stay still owed.',
+      'Enter the gap guest name, phone, and check-out (default tomorrow, max 7 nights).',
+      'Gap stay is a real reservation (Emergency gap channel) with a pending nightly invoice — collect at their normal checkout.',
+    ],
+    href: '/owner/reservations',
+    hrefLabel: 'Open reservations',
+    keywords: ['emergency', 'gap', 'fill-in', 'temporary', 'checkout'],
+    pathPrefixes: ['/owner/reservations'],
   },
   {
     id: 'erase-guest',

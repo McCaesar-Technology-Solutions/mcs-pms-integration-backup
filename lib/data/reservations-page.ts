@@ -67,6 +67,7 @@ const CHANNEL_SOURCE_MAP: Record<string, Reservation['source']> = {
   direct: 'website',
   walk_in: 'walk_in',
   other: 'other',
+  emergency_gap: 'other',
 }
 
 const RESERVATION_SELECT =

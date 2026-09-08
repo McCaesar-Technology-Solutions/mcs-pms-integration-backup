@@ -21,7 +21,7 @@ interface FolioCharge {
 interface GuestFolioPanelProps {
   guestId: string
   guestName: string
-  reservationId?: string | null
+  reservationId: string
   readOnly?: boolean
   staffRole?: UserRole
   initialCharges?: FolioCharge[]
@@ -64,14 +64,14 @@ export function GuestFolioPanel({
 
   useEffect(() => {
     startTransition(async () => {
-      const rows = await getGuestFolioCharges(guestId)
+      const rows = await getGuestFolioCharges(guestId, reservationId)
       setCharges(rows as FolioCharge[])
     })
-  }, [guestId])
+  }, [guestId, reservationId])
 
   function refreshCharges() {
     startTransition(async () => {
-      const rows = await getGuestFolioCharges(guestId)
+      const rows = await getGuestFolioCharges(guestId, reservationId)
       setCharges(rows as FolioCharge[])
     })
   }
@@ -89,7 +89,7 @@ export function GuestFolioPanel({
         description: description.trim(),
         amount: amountNum,
         chargeType,
-        reservationId: reservationId ?? undefined,
+        reservationId,
       })
       if (result.success) {
         toast.success('Charge posted to folio')
@@ -107,7 +107,7 @@ export function GuestFolioPanel({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold">Guest folio</h4>
+        <h4 className="font-semibold">Current-stay folio</h4>
         {!readOnly && (
           <button
             type="button"
@@ -122,17 +122,17 @@ export function GuestFolioPanel({
 
       <div className="grid grid-cols-2 gap-3">
         <div className="surface-inset rounded-xl p-3">
-          <p className="text-xs text-muted-foreground">Folio total</p>
+          <p className="text-xs text-muted-foreground">Current-stay total</p>
           <p className="mt-1 text-lg font-bold">{money(total)}</p>
         </div>
         <div className="surface-inset rounded-xl p-3">
-          <p className="text-xs text-muted-foreground">Unbilled</p>
+          <p className="text-xs text-muted-foreground">Unbilled for this stay</p>
           <p className="mt-1 text-lg font-bold text-amber-600">{money(unbilled)}</p>
         </div>
       </div>
 
       {charges.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No folio charges for {guestName} yet.</p>
+        <p className="text-sm text-muted-foreground">No folio charges for this stay yet.</p>
       ) : (
         <ul className="max-h-40 space-y-2 overflow-y-auto">
           {charges.map((charge) => (

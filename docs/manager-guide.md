@@ -132,6 +132,8 @@ Phone required → optional ID (Ghana Card, passport, or driver’s licence) →
 
 **Walkout** — guest left without paying (not for desk settlement).
 
+**Emergency checkout** — one-shot release of the departing guest (balance left due; full stay still owed) and check-in of a temporary **gap guest** on the same room. Owner/manager only. Gap stay uses the room nightly rate; collect payment at their normal checkout.
+
 ### Cancel / no-show
 
 | Rule | Detail |
@@ -160,7 +162,7 @@ For people already staying: real arrival (can be past) + planned departure. A st
 
 - Edit contact and ID document.
 - Manage portal link / QR / WhatsApp / regenerate / revoke.
-- **Guest folio** — post incidentals; you can post a **Discount (credit)**.
+- **Current-stay folio** — post incidentals; you can post a **Discount (credit)**. Its total includes this stay and unassigned guest-level charges, not previous stays.
 - **Stay invoices** — View, Print, or WhatsApp the original stay bill and each extension (the original stays printable after an extension).
 - **Generate stay invoice & collect** if they have no invoice yet.
 - **Export PII** or **Delete guest** (manager/owner). Deletes remove the guest from the directory, end an in-house stay or cancel an upcoming booking, and erase personal data. Invoices stay printable.

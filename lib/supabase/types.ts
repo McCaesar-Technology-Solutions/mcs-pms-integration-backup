@@ -708,7 +708,14 @@ export type Database = {
             | 'overstay'
             | 'walkout'
             | null
-          channel: 'airbnb' | 'booking_com' | 'direct' | 'walk_in' | 'other' | null
+          channel:
+            | 'airbnb'
+            | 'booking_com'
+            | 'direct'
+            | 'walk_in'
+            | 'other'
+            | 'emergency_gap'
+            | null
           rate_type: 'nightly' | 'weekly' | 'monthly' | null
           nightly_rate: number | null
           weekly_rate: number | null
@@ -774,7 +781,14 @@ export type Database = {
             | 'overstay'
             | 'walkout'
             | null
-          channel?: 'airbnb' | 'booking_com' | 'direct' | 'walk_in' | 'other' | null
+          channel?:
+            | 'airbnb'
+            | 'booking_com'
+            | 'direct'
+            | 'walk_in'
+            | 'other'
+            | 'emergency_gap'
+            | null
           rate_type?: 'nightly' | 'weekly' | 'monthly' | null
           nightly_rate?: number | null
           weekly_rate?: number | null
@@ -840,7 +854,14 @@ export type Database = {
             | 'overstay'
             | 'walkout'
             | null
-          channel?: 'airbnb' | 'booking_com' | 'direct' | 'walk_in' | 'other' | null
+          channel?:
+            | 'airbnb'
+            | 'booking_com'
+            | 'direct'
+            | 'walk_in'
+            | 'other'
+            | 'emergency_gap'
+            | null
           rate_type?: 'nightly' | 'weekly' | 'monthly' | null
           nightly_rate?: number | null
           weekly_rate?: number | null
