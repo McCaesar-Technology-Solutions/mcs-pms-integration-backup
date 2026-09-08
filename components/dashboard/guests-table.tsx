@@ -26,7 +26,13 @@ import {
 import { CenteredModal, ModalBody, ModalHeader } from '@/components/ui/centered-modal'
 import { GuestDndBadge } from '@/components/ui/guest-dnd-badge'
 import { regenerateGuestAccess, revokeGuestAccess, checkOutGuest, updateGuest } from '@/app/actions/guest'
-import { extendStay, reduceStay } from '@/app/actions/stays'
+import {
+  cancelStayReductionRequest,
+  extendStay,
+  getPendingStayReductionRequest,
+  reduceStay,
+  requestStayReduction,
+} from '@/app/actions/stays'
 import {
   deleteGuest,
   getGuestDeleteEligibility,
@@ -764,6 +770,7 @@ export function GuestsTable({
                   selectedGuest.occupancy === 'checking_out') && (
                   <GuestReduceStayPanel
                     guest={selectedGuest}
+                    staffRole={staffRole}
                     open={stayDatePanel === 'reduce'}
                     onOpenChange={(next) => setStayDatePanel(next ? 'reduce' : null)}
                     onReduced={(payload) => {
@@ -1066,7 +1073,7 @@ function GuestExtendStayPanel({
 
   useEffect(() => {
     if (currentOut) setNewCheckOut(addDaysISO(currentOut, 1))
-  }, [currentOut])
+  }, [currentOut, guest.reservationId])
 
   if (!guest.reservationId || !currentOut) return null
 
@@ -1161,11 +1168,13 @@ function GuestExtendStayPanel({
 
 function GuestReduceStayPanel({
   guest,
+  staffRole,
   open,
   onOpenChange,
   onReduced,
 }: {
   guest: GuestRow
+  staffRole?: UserRole
   open: boolean
   onOpenChange: (open: boolean) => void
   onReduced: (payload: { checkOut: string }) => void
@@ -1175,12 +1184,30 @@ function GuestReduceStayPanel({
   const minOut = minReduceCheckOut(today, guest.checkIn)
   const maxOut = currentOut ? maxReduceCheckOut(currentOut) : ''
   const [newCheckOut, setNewCheckOut] = useState(() => maxOut)
+  const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null)
+  const [canCancelSubmittedRequest, setCanCancelSubmittedRequest] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
   useEffect(() => {
     if (currentOut) setNewCheckOut(maxReduceCheckOut(currentOut))
-  }, [currentOut])
+    setSubmittedRequestId(null)
+    setCanCancelSubmittedRequest(false)
+  }, [currentOut, guest.reservationId])
+
+  useEffect(() => {
+    if (staffRole !== 'receptionist' || !guest.reservationId) return
+    let active = true
+    void getPendingStayReductionRequest(guest.reservationId).then((result) => {
+      if (!active || !result.success || !result.data) return
+      setSubmittedRequestId(result.data.eventId)
+      setNewCheckOut(result.data.requestedCheckOut)
+      setCanCancelSubmittedRequest(result.data.requestedByMe)
+    })
+    return () => {
+      active = false
+    }
+  }, [guest.reservationId, staffRole])
 
   if (!guest.reservationId || !currentOut || !maxOut) return null
 
@@ -1188,6 +1215,18 @@ function GuestReduceStayPanel({
     if (!guest.reservationId) return
     setError(null)
     startTransition(async () => {
+      if (staffRole === 'receptionist') {
+        const requested = await requestStayReduction(guest.reservationId!, newCheckOut)
+        if (!requested.success) {
+          setError(requested.error ?? 'Could not submit the approval request.')
+          toast.error(requested.error ?? 'Could not submit the approval request.')
+          return
+        }
+        setSubmittedRequestId(requested.data!.requestEventId)
+        setCanCancelSubmittedRequest(true)
+        toast.success('Manager approval requested. The stay and bill are unchanged until approval.')
+        return
+      }
       const result = await reduceStay(guest.reservationId!, newCheckOut)
       if (!result.success) {
         setError(result.error ?? 'Could not shorten stay.')
@@ -1217,18 +1256,69 @@ function GuestReduceStayPanel({
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-semibold text-foreground shadow-elevation-1"
       >
         <CalendarMinus className="h-4 w-4" />
-        Shorten stay
+        {staffRole === 'receptionist' ? 'Request shorter stay' : 'Shorten stay'}
       </button>
+    )
+  }
+
+  function cancelRequest() {
+    if (!guest.reservationId || !submittedRequestId) return
+    setError(null)
+    startTransition(async () => {
+      const result = await cancelStayReductionRequest(guest.reservationId!, submittedRequestId)
+      if (!result.success) {
+        setError(result.error ?? 'Could not cancel the approval request.')
+        toast.error(result.error ?? 'Could not cancel the approval request.')
+        return
+      }
+      setSubmittedRequestId(null)
+      setCanCancelSubmittedRequest(false)
+      toast.success('Stay-shortening request cancelled.')
+    })
+  }
+
+  if (submittedRequestId) {
+    return (
+      <div aria-live="polite" className="space-y-3 rounded-xl bg-amber-50 p-4 text-amber-950 shadow-elevation-1">
+        <div>
+          <p className="text-sm font-semibold">Manager approval requested</p>
+          <p className="mt-1 text-xs text-amber-950/85">
+            Requested check-out: <strong>{newCheckOut}</strong>. The stay and bill remain unchanged until approval.
+          </p>
+        </div>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenChange(false)}
+            className="min-h-11 flex-1 rounded-xl bg-white py-2 text-sm font-semibold shadow-elevation-1"
+          >
+            Close
+          </button>
+          {canCancelSubmittedRequest && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={cancelRequest}
+              className="min-h-11 flex-1 rounded-xl bg-white py-2 text-sm font-semibold shadow-elevation-1 disabled:opacity-50"
+            >
+              {pending ? 'Saving…' : 'Cancel request'}
+            </button>
+          )}
+        </div>
+      </div>
     )
   }
 
   return (
     <div className="space-y-3 rounded-xl surface-inset p-4">
-      <p className="text-sm font-semibold">Shorten stay</p>
+      <p className="text-sm font-semibold">
+        {staffRole === 'receptionist' ? 'Request a shorter stay' : 'Shorten stay'}
+      </p>
       <p className="text-xs text-muted-foreground">
-        Current check-out {currentOut}. New date must be tomorrow or later, and before the current
-        check-out. Unused nights come off the latest extension first; extra already collected stays
-        as credit.
+        {staffRole === 'receptionist'
+          ? `Current check-out ${currentOut}. A manager must approve before the dates, bill, or guest access change.`
+          : `Current check-out ${currentOut}. New date must be tomorrow or later, and before the current check-out. Unused nights come off the latest extension first; extra already collected stays as credit.`}
       </p>
       <FormField label="New check-out date">
         <input
@@ -1261,7 +1351,7 @@ function GuestReduceStayPanel({
           onClick={submit}
           className="flex-[2] rounded-xl bg-primary py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
         >
-          {pending ? 'Saving…' : 'Shorten'}
+          {pending ? 'Saving…' : staffRole === 'receptionist' ? 'Request approval' : 'Shorten'}
         </button>
       </div>
     </div>

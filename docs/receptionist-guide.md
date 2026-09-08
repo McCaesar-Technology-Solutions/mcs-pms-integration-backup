@@ -118,7 +118,7 @@ You can also **Collect payment before check-in** on a confirmed booking.
 
 ### While in house
 
-- **Extend stay** / **Shorten stay** (unused nights from tomorrow onward; shorten the latest extension invoice first) / **Move room**. Extra nights get their own invoice; print the original anytime from **Stay invoices**.
+- **Extend stay** / **Request a shorter stay** / **Move room**. For a shorter stay, choose the proposed check-out and submit it for manager approval. Nothing changes on the guest’s dates, bill, credit, or door access until approval; you may cancel your own pending request and submit a new one. Extra nights get their own invoice; print the original anytime from **Stay invoices**.
 - Post **folio** charges from **Guests** (no discount credits — ask a manager). Charges and guest requests stay on the stay during **dispute hold**; a manager must start or release the hold, or check out, from Reservations.
 - **Approve late checkout** when policy allows.
 - **Stay invoices** on the reservation Payment box or guest card — View, Print, or WhatsApp each bill (including a paid original after an extension).
@@ -166,6 +166,7 @@ Payment for the stay is taken **at check-in**. Checkout is departure + remaining
 | Skip forfeit/refund when money was collected | Forfeit deposit or ask owner for refund |
 | Ignore Outstanding | Collect remaining or record **Walkout** |
 | Promise a discount at the desk | Ask a manager to enter it on the booking |
+| Promise unused nights were removed | Submit a shorter-stay request and wait for manager approval |
 
 ---
 

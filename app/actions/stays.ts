@@ -57,6 +57,15 @@ import {
 import { appendReservationEvent, transitionReservation } from '@/lib/reservations/state-machine'
 import { normalizeActorRole } from '@/lib/reservations/transitions'
 import { resolveEmergencyGapCheckOut } from '@/lib/reservations/emergency-gap'
+import {
+  findPendingStayShortenRequest,
+  stayShortenRequestPayloadSchema,
+  STAY_SHORTEN_APPROVED_EVENT,
+  STAY_SHORTEN_CANCELLED_EVENT,
+  STAY_SHORTEN_REJECTED_EVENT,
+  STAY_SHORTEN_REQUESTED_EVENT,
+  type StayShortenApprovalEvent,
+} from '@/lib/reservations/stay-shorten-approval'
 import type { InvoiceExportRow } from '@/lib/export/types'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import type { PaymentMethod, ReservationChannel } from '@/types'
@@ -75,6 +84,20 @@ const VALID_PAYMENT_METHODS: PaymentMethod[] = [
   'cash',
   'bank_transfer',
 ]
+
+const stayShortenRequestInputSchema = z.object({
+  reservationId: z.string().uuid(),
+  newCheckOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+})
+
+const stayShortenDecisionInputSchema = z.object({
+  reservationId: z.string().uuid(),
+  requestEventId: z.string().uuid(),
+})
+
+const stayShortenRejectionInputSchema = stayShortenDecisionInputSchema.extend({
+  reason: z.string().trim().min(3).max(200),
+})
 
 const checkInStaySchema = z.object({
   phone: phoneSchema,
@@ -132,6 +155,27 @@ async function requireManager() {
   const result = await requireVerifiedStaff()
   if (!result.ok) return { supabase: result.supabase, profile: null, userId: null }
   return { supabase: result.supabase, profile: result.profile, userId: result.userId }
+}
+
+async function getStayShortenApprovalEvents(
+  admin: ReturnType<typeof createAdminClient>,
+  hotelId: string,
+  reservationId: string,
+): Promise<{ events: StayShortenApprovalEvent[]; error?: string }> {
+  const { data, error } = await admin
+    .from('reservation_events')
+    .select('id, event_type, actor_id, payload, created_at')
+    .eq('hotel_id', hotelId)
+    .eq('reservation_id', reservationId)
+    .in('event_type', [
+      STAY_SHORTEN_REQUESTED_EVENT,
+      STAY_SHORTEN_APPROVED_EVENT,
+      STAY_SHORTEN_REJECTED_EVENT,
+      STAY_SHORTEN_CANCELLED_EVENT,
+    ])
+
+  if (error) return { events: [], error: error.message }
+  return { events: (data ?? []) as StayShortenApprovalEvent[] }
 }
 
 async function getRoomNightlyRate(
@@ -1951,9 +1995,257 @@ export async function extendStay(
   }
 }
 
+/** Reception submits intent only; this action never changes dates or billing. */
+export async function requestStayReduction(
+  reservationId: string,
+  newCheckOut: string,
+): Promise<StayActionResult<{ requestEventId: string }>> {
+  const parsed = stayShortenRequestInputSchema.safeParse({ reservationId, newCheckOut })
+  if (!parsed.success) return { success: false, error: 'Enter a valid reservation and check-out date.' }
+  if (!isIsoDateString(parsed.data.newCheckOut)) {
+    return { success: false, error: 'Enter a valid check-out date.' }
+  }
+
+  const { profile } = await requireManager()
+  if (!profile?.hotel_id || profile.role !== 'receptionist') {
+    return { success: false, error: 'Only receptionists can request a stay shortening.' }
+  }
+
+  const admin = createAdminClient()
+  const { data: reservation, error: reservationError } = await admin
+    .from('reservations')
+    .select('check_in, check_out, room_id, status')
+    .eq('id', parsed.data.reservationId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+  if (reservationError || !reservation) return { success: false, error: 'Reservation not found.' }
+
+  const { data: hotel } = await admin
+    .from('hotels')
+    .select('timezone')
+    .eq('id', profile.hotel_id)
+    .maybeSingle()
+  const today = hotelTodayISO(normalizeHotelTimezone(hotel?.timezone))
+  if (!canReduceStay(reservation.status, reservation.check_out, today, reservation.check_in)) {
+    return { success: false, error: 'This stay has no unused nights to return.' }
+  }
+  if (!reservation.room_id) return { success: false, error: 'No room is assigned to this stay.' }
+  if (parsed.data.newCheckOut < minReduceCheckOut(today, reservation.check_in)) {
+    return { success: false, error: 'Same-day departure is checkout, not a shorter stay.' }
+  }
+  if (parsed.data.newCheckOut >= reservation.check_out || parsed.data.newCheckOut <= reservation.check_in) {
+    return { success: false, error: 'New check-out must be after check-in and before the current check-out date.' }
+  }
+
+  const approvalEvents = await getStayShortenApprovalEvents(admin, profile.hotel_id, parsed.data.reservationId)
+  if (approvalEvents.error) return { success: false, error: 'Could not check existing approval requests.' }
+  if (findPendingStayShortenRequest(approvalEvents.events)) {
+    return { success: false, error: 'A stay-shortening request is already awaiting a manager decision.' }
+  }
+
+  const logged = await appendReservationEvent({
+    reservationId: parsed.data.reservationId,
+    hotelId: profile.hotel_id,
+    eventType: STAY_SHORTEN_REQUESTED_EVENT,
+    actorId: profile.id,
+    actorRole: normalizeActorRole(profile.role),
+    payload: {
+      current_check_out: reservation.check_out,
+      requested_check_out: parsed.data.newCheckOut,
+    },
+  })
+  if (!logged.success || !logged.eventId) {
+    return { success: false, error: logged.error ?? 'Could not submit the approval request.' }
+  }
+
+  revalidateStayViews()
+  return { success: true, data: { requestEventId: logged.eventId } }
+}
+
+/** Read-only UI state for the currently selected stay; RLS scopes the event read to the hotel. */
+export async function getPendingStayReductionRequest(
+  reservationId: string,
+): Promise<StayActionResult<{
+  eventId: string
+  requestedCheckOut: string
+  currentCheckOut: string
+  requestedAt: string
+  requestedByMe: boolean
+} | null>> {
+  const parsed = z.string().uuid().safeParse(reservationId)
+  if (!parsed.success) return { success: false, error: 'Invalid reservation.' }
+  const { supabase, profile } = await requireManager()
+  if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
+    return { success: false, error: 'Not authorized.' }
+  }
+
+  const { data, error } = await supabase
+    .from('reservation_events')
+    .select('id, event_type, actor_id, payload, created_at')
+    .eq('hotel_id', profile.hotel_id)
+    .eq('reservation_id', parsed.data)
+    .in('event_type', [
+      STAY_SHORTEN_REQUESTED_EVENT,
+      STAY_SHORTEN_APPROVED_EVENT,
+      STAY_SHORTEN_REJECTED_EVENT,
+      STAY_SHORTEN_CANCELLED_EVENT,
+    ])
+  if (error) return { success: false, error: 'Could not load the approval request.' }
+
+  const pending = findPendingStayShortenRequest((data ?? []) as StayShortenApprovalEvent[])
+  return {
+    success: true,
+    data: pending
+      ? {
+          eventId: pending.eventId,
+          requestedCheckOut: pending.requestedCheckOut,
+          currentCheckOut: pending.currentCheckOut,
+          requestedAt: pending.requestedAt,
+          requestedByMe: pending.requestedBy === profile.id,
+        }
+      : null,
+  }
+}
+
+/** A receptionist may withdraw only the request they created. */
+export async function cancelStayReductionRequest(
+  reservationId: string,
+  requestEventId: string,
+): Promise<StayActionResult> {
+  const parsed = stayShortenDecisionInputSchema.safeParse({ reservationId, requestEventId })
+  if (!parsed.success) return { success: false, error: 'Invalid stay-shortening request.' }
+
+  const { profile } = await requireManager()
+  if (!profile?.hotel_id || profile.role !== 'receptionist') {
+    return { success: false, error: 'Only the requesting receptionist can cancel this request.' }
+  }
+  const admin = createAdminClient()
+  const approvalEvents = await getStayShortenApprovalEvents(admin, profile.hotel_id, parsed.data.reservationId)
+  const pending = findPendingStayShortenRequest(approvalEvents.events)
+  if (approvalEvents.error || !pending || pending.eventId !== parsed.data.requestEventId || pending.requestedBy !== profile.id) {
+    return { success: false, error: 'This approval request is no longer pending.' }
+  }
+
+  const logged = await appendReservationEvent({
+    reservationId: parsed.data.reservationId,
+    hotelId: profile.hotel_id,
+    eventType: STAY_SHORTEN_CANCELLED_EVENT,
+    actorId: profile.id,
+    actorRole: normalizeActorRole(profile.role),
+    payload: { request_event_id: pending.eventId, requested_check_out: pending.requestedCheckOut },
+  })
+  if (!logged.success) return { success: false, error: logged.error ?? 'Could not cancel the approval request.' }
+  revalidateStayViews()
+  return { success: true }
+}
+
+export async function approveStayReductionRequest(
+  reservationId: string,
+  requestEventId: string,
+): Promise<StayActionResult<{
+  invoiceId: string | null
+  invoicePreview?: InvoiceExportRow
+  balanceDue: number
+  creditAmount: number
+  invoiceError?: string
+}>> {
+  const parsed = stayShortenDecisionInputSchema.safeParse({ reservationId, requestEventId })
+  if (!parsed.success) return { success: false, error: 'Invalid stay-shortening request.' }
+  const { profile } = await requireManager()
+  if (!profile?.hotel_id || !['owner', 'manager'].includes(profile.role)) {
+    return { success: false, error: 'Only managers or owners can approve a stay shortening.' }
+  }
+
+  const admin = createAdminClient()
+  const approvalEvents = await getStayShortenApprovalEvents(admin, profile.hotel_id, parsed.data.reservationId)
+  const pending = findPendingStayShortenRequest(approvalEvents.events)
+  if (approvalEvents.error || !pending || pending.eventId !== parsed.data.requestEventId) {
+    return { success: false, error: 'This approval request is no longer pending.' }
+  }
+  const requestPayload = stayShortenRequestPayloadSchema.safeParse(
+    approvalEvents.events.find((event) => event.id === pending.eventId)?.payload,
+  )
+  if (!requestPayload.success) return { success: false, error: 'The stored approval request is invalid.' }
+
+  const { data: reservation } = await admin
+    .from('reservations')
+    .select('check_out')
+    .eq('id', parsed.data.reservationId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+  if (!reservation) return { success: false, error: 'Reservation not found.' }
+  if (reservation.check_out !== requestPayload.data.current_check_out) {
+    return { success: false, error: 'The stay changed after this request. Ask reception to submit a new request.' }
+  }
+
+  const shortened = await reduceStay(
+    parsed.data.reservationId,
+    requestPayload.data.requested_check_out,
+    pending.eventId,
+  )
+  if (!shortened.success) return shortened
+
+  const logged = await appendReservationEvent({
+    reservationId: parsed.data.reservationId,
+    hotelId: profile.hotel_id,
+    eventType: STAY_SHORTEN_APPROVED_EVENT,
+    actorId: profile.id,
+    actorRole: normalizeActorRole(profile.role),
+    payload: { request_event_id: pending.eventId, requested_check_out: pending.requestedCheckOut },
+  })
+  if (!logged.success) {
+    void writeAuditLog({
+      hotelId: profile.hotel_id,
+      actorId: profile.id,
+      actorName: profile.name,
+      entityType: 'reservation',
+      entityId: parsed.data.reservationId,
+      action: 'stay_shorten_approval_log_failed',
+      summary: `Stay shortening completed but approval audit logging failed: ${logged.error ?? 'unknown error'}`,
+    })
+  }
+  return shortened
+}
+
+export async function rejectStayReductionRequest(
+  reservationId: string,
+  requestEventId: string,
+  reason: string,
+): Promise<StayActionResult> {
+  const parsed = stayShortenRejectionInputSchema.safeParse({ reservationId, requestEventId, reason })
+  if (!parsed.success) return { success: false, error: 'Provide a rejection reason of at least 3 characters.' }
+  const { profile } = await requireManager()
+  if (!profile?.hotel_id || !['owner', 'manager'].includes(profile.role)) {
+    return { success: false, error: 'Only managers or owners can reject a stay shortening.' }
+  }
+  const admin = createAdminClient()
+  const approvalEvents = await getStayShortenApprovalEvents(admin, profile.hotel_id, parsed.data.reservationId)
+  const pending = findPendingStayShortenRequest(approvalEvents.events)
+  if (approvalEvents.error || !pending || pending.eventId !== parsed.data.requestEventId) {
+    return { success: false, error: 'This approval request is no longer pending.' }
+  }
+
+  const logged = await appendReservationEvent({
+    reservationId: parsed.data.reservationId,
+    hotelId: profile.hotel_id,
+    eventType: STAY_SHORTEN_REJECTED_EVENT,
+    actorId: profile.id,
+    actorRole: normalizeActorRole(profile.role),
+    payload: {
+      request_event_id: pending.eventId,
+      requested_check_out: pending.requestedCheckOut,
+      reason: parsed.data.reason,
+    },
+  })
+  if (!logged.success) return { success: false, error: logged.error ?? 'Could not reject the approval request.' }
+  revalidateStayViews()
+  return { success: true }
+}
+
 export async function reduceStay(
   reservationId: string,
   newCheckOut: string,
+  approvedRequestEventId?: string,
 ): Promise<
   StayActionResult<{
     invoiceId: string | null
@@ -1963,8 +2255,16 @@ export async function reduceStay(
     invoiceError?: string
   }>
 > {
+  const parsed = stayShortenRequestInputSchema.safeParse({ reservationId, newCheckOut })
+  if (!parsed.success) return { success: false, error: 'Enter a valid reservation and check-out date.' }
+  reservationId = parsed.data.reservationId
+  newCheckOut = parsed.data.newCheckOut
+  if (approvedRequestEventId && !z.string().uuid().safeParse(approvedRequestEventId).success) {
+    return { success: false, error: 'Invalid stay-shortening approval.' }
+  }
+
   const { profile } = await requireManager()
-  if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
+  if (!profile?.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
   }
 
@@ -1977,6 +2277,19 @@ export async function reduceStay(
     .maybeSingle()
 
   if (!reservation) return { success: false, error: 'Reservation not found.' }
+
+  const approvalEvents = await getStayShortenApprovalEvents(admin, profile.hotel_id, reservationId)
+  if (approvalEvents.error) return { success: false, error: 'Could not check stay-shortening approvals.' }
+  const pendingApproval = findPendingStayShortenRequest(approvalEvents.events)
+  if (approvedRequestEventId && pendingApproval?.eventId !== approvedRequestEventId) {
+    return { success: false, error: 'This stay-shortening request is no longer pending.' }
+  }
+  if (!approvedRequestEventId && pendingApproval) {
+    return {
+      success: false,
+      error: 'A receptionist request is awaiting a decision. Approve or reject it before shortening this stay.',
+    }
+  }
 
   const { data: hotel } = await admin
     .from('hotels')
@@ -2043,14 +2356,23 @@ export async function reduceStay(
     }
   }
 
-  const { error: reduceReservationError } = await admin
+  // Compare the original checkout too: this is the concurrency guard for a
+  // manager approval racing another stay-date change or another approval.
+  const { data: reducedReservation, error: reduceReservationError } = await admin
     .from('reservations')
     .update({
       check_out: newCheckOut,
       total_amount: total,
     })
     .eq('id', reservationId)
-  if (reduceReservationError) {
+    .eq('hotel_id', profile.hotel_id)
+    .eq('check_out', reservation.check_out)
+    .select('id')
+    .maybeSingle()
+  if (reduceReservationError || !reducedReservation) {
+    if (!reducedReservation && !reduceReservationError) {
+      return { success: false, error: 'This stay changed before it could be shortened. Refresh and try again.' }
+    }
     return { success: false, error: `Could not update the shortened stay: ${reduceReservationError.message}` }
   }
 

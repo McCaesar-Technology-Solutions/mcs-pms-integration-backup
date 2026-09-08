@@ -79,7 +79,7 @@ export const managerHelpTopics: HelpTopic[] = [
       'Watch for Overstay badges — guest past departure time.',
       'Early checkout still charges the full booked stay and sets the room Available; it does not refund unused nights.',
       'Emergency checkout (owner/manager): one-shot release of the departing guest (balance left due, full stay owed) plus a real gap stay on the same room. Collect gap payment at normal checkout.',
-      'Shorten stay returns unused nights from tomorrow onward; extra collected stays as credit until the owner refunds.',
+      'Shorten stay returns unused nights from tomorrow onward; extra collected stays as credit until the owner refunds. Review receptionist requests in the reservation drawer, then approve or reject with a reason.',
       'Approve late checkout on overstay if the guest needs more time.',
       'Record walkout only if they left without paying.',
     ],

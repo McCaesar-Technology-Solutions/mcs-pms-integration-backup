@@ -81,7 +81,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
       'If Outstanding is ₵0, confirm checkout to release the room.',
       'Early checkout (leaving before the booked date) still charges the full stay and sets the room Available now — it does not refund unused nights.',
       'Emergency checkout is owner/manager only: they release the departing guest (balance left due) and check in a temporary gap guest on the same room. Ask them if you need a fill-in.',
-      'To give back unused future nights before departure, use Shorten stay (tomorrow or later). Extra already paid stays as credit — refunds are owner-only. Same-day leave is early checkout, not shorten.',
+      'To give back unused future nights before departure, use Request a shorter stay (tomorrow or later). A manager must approve before dates, bills, credit, or access change. Same-day leave is early checkout, not shorten.',
       'If there is a remaining balance (folio extras), collect it now — unpaid complete-checkout is blocked.',
       'Checkout leaves earlier stay and extension invoices as issued, puts extras on the latest, and does not merge bills. Normal checkout moves the room to Cleaning; early checkout sets Available.',
     ],

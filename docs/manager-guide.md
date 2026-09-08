@@ -118,7 +118,7 @@ Phone required → optional ID (Ghana Card, passport, or driver’s licence) →
 
 ### While in-house
 
-- **Extend stay**, **Shorten stay** (unused nights from tomorrow onward, latest extension invoice first; extra paid stays as credit), **Move room**, **Edit** (confirmed only).
+- **Extend stay**, **Shorten stay**, **Move room**, **Edit** (confirmed only). Receptionist shorten-stay requests appear in the reservation drawer: review the requested date, then **Approve & shorten stay** or reject with a reason. Approval rechecks the stay and updates invoices, credit, access, and total; before approval, nothing financial changes.
 - Post **folio** from Guests (including **Discount (credit)**).
 - **Approve late checkout** on overstay.
 - **Dispute hold** pauses checkout while a billing dispute is open (reason required). You can start it from in-house or **checkout in progress**; the folio unlocks so charges can still be posted. The guest still occupies the room; guest requests stay on this stay. **Release hold** (note required) resumes the stay, or check out / walkout from the hold.
@@ -167,7 +167,7 @@ For people already staying: real arrival (can be past) + planned departure. A st
 - **Generate stay invoice & collect** if they have no invoice yet.
 - **Export PII** or **Delete guest** (manager/owner). Deletes remove the guest from the directory, end an in-house stay or cancel an upcoming booking, and erase personal data. Invoices stay printable.
 - **Extend stay** — pick a later check-out (same as Reservations). A unique invoice is issued for the extra nights; the original stay invoice stays as issued and printable. Stay total on the reservation is informational.
-- **Shorten stay** — return unused nights from tomorrow onward (latest extension invoice first). Extra already collected stays as credit (refunds are owner-only).
+- **Shorten stay** — return unused nights from tomorrow onward (latest extension invoice first). Extra already collected stays as credit (refunds are owner-only). A receptionist request must be approved from the reservation before it takes effect.
 - **Check out** from guest card when useful. **Dispute hold** stays stay in house — use Reservations to release the hold, begin checkout, or record a walkout.
 
 ---

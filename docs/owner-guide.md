@@ -164,7 +164,7 @@ Open a confirmed booking → **Collect payment before check-in**. This creates o
 ### While in-house
 
 - **Extend stay** — updates nights and issues a **unique invoice for the extra nights**. The original stay invoice is not rewritten and stays printable from **Stay invoices**. Stay total on the reservation is informational.
-- **Shorten stay** — return unused nights from tomorrow onward, starting with the latest extension invoice. Extra already collected stays as credit until you refund.
+- **Shorten stay** — return unused nights from tomorrow onward, starting with the latest extension invoice. Extra already collected stays as credit until you refund. You can approve or reject a receptionist’s pending request from the reservation drawer; approval recalculates the stay through the normal invoice path.
 - **Move room** — reassign if free.
 - **Guest folio** — post extras from **Guests** (minibar, laundry). The guest card shows the **current-stay folio**: charges for that stay plus any unassigned guest-level charge, not a prior stay’s history. **Unbilled for this stay** is what can roll into checkout. You can also post a **Discount (credit)**.
 - **Approve late checkout** — when overstay needs more time.
@@ -214,7 +214,7 @@ Rules:
 - **Stay invoices** — View, Print, or WhatsApp the original stay bill and each extension.
 - **Generate stay invoice & collect** if they are in house without an invoice.
 - **Extend stay** — pick a later check-out from the guest card (same as Reservations). A unique invoice is created for the extra nights; the original stay invoice stays as issued and printable.
-- **Shorten stay** — return unused nights from tomorrow onward from the guest card (latest extension invoice first). Extra collected stays as credit.
+- **Shorten stay** — return unused nights from tomorrow onward from the guest card (latest extension invoice first). Extra collected stays as credit. Receptionist requests require manager or owner approval before this occurs.
 - **Check out** from the guest card (same two-step flow). **Dispute hold** stays stay in house — use Reservations to release the hold, begin checkout, or record a walkout.
 - **Export PII** — download guest personal data.
 - **Delete guest** — manager/owner. Removes the guest from the directory, ends an in-house stay or cancels an upcoming booking, and erases personal data. Invoices stay printable. Orphan rows with no history are permanently deleted.

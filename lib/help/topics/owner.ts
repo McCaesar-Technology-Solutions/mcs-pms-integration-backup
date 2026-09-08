@@ -108,6 +108,21 @@ export const ownerHelpTopics: HelpTopic[] = [
     pathPrefixes: ['/owner/reservations', '/owner/guests', '/owner/billing'],
   },
   {
+    id: 'shorten-stay-approval',
+    title: 'Approve a receptionist’s shorter-stay request',
+    summary: 'Reception submits intent; approval is the only step that changes the stay or bill.',
+    steps: [
+      'Open the in-house reservation. A pending approval card shows the current and requested check-out dates.',
+      'Approve & shorten stay to rerun the normal server-calculated invoice, credit, access, and total reconciliation.',
+      'Reject requires a reason. Reception can then correct the request and submit another one.',
+      'Until approval, the reservation date, invoices, payment balance, guest access, and total stay value do not change.',
+    ],
+    href: '/owner/reservations',
+    hrefLabel: 'Open reservations',
+    keywords: ['shorten stay', 'shorter stay', 'approval', 'approve', 'reject', 'credit'],
+    pathPrefixes: ['/owner/reservations', '/owner/guests'],
+  },
+  {
     id: 'discounts',
     title: 'Guest stay discounts',
     summary: 'Percent or fixed ₵ off, applied before tax.',

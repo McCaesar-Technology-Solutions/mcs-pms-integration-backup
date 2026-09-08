@@ -25,9 +25,14 @@ import {
 import { initiateStaffDepositPayment } from '@/app/actions/payments'
 import {
   beginDisputeHold,
+  approveStayReductionRequest,
+  cancelStayReductionRequest,
   checkInStay,
   extendStay,
+  getPendingStayReductionRequest,
   reduceStay,
+  rejectStayReductionRequest,
+  requestStayReduction,
   markNoShow,
   moveStayRoom,
   releaseDisputeHold,
@@ -1001,6 +1006,15 @@ function ReservationDrawer({
   const [reduceCheckOut, setReduceCheckOut] = useState(() =>
     maxReduceCheckOut(reservation.checkOutDate),
   )
+  const [pendingStayReduction, setPendingStayReduction] = useState<{
+    eventId: string
+    requestedCheckOut: string
+    currentCheckOut: string
+    requestedAt: string
+    requestedByMe: boolean
+  } | null>(null)
+  const [rejectionMode, setRejectionMode] = useState(false)
+  const [rejectionReason, setRejectionReason] = useState('')
   const [newRoomId, setNewRoomId] = useState(reservation.roomId)
   const [billToSameAsGuest, setBillToSameAsGuest] = useState(
     !reservation.invoiceBillToName?.trim(),
@@ -1012,6 +1026,16 @@ function ReservationDrawer({
     setBillToSameAsGuest(!existing)
     setBillToName(existing)
   }, [reservation.id, reservation.invoiceBillToName])
+
+  useEffect(() => {
+    let active = true
+    void getPendingStayReductionRequest(reservation.id).then((result) => {
+      if (active && result.success) setPendingStayReduction(result.data ?? null)
+    })
+    return () => {
+      active = false
+    }
+  }, [reservation.id])
 
   useEffect(() => {
     if (initialExtendStay) {
@@ -1157,6 +1181,26 @@ function ReservationDrawer({
   function submitReduction() {
     setError(null)
     startTransition(async () => {
+      if (staffRole === 'receptionist') {
+        const requested = await requestStayReduction(reservation.id, reduceCheckOut)
+        if (!requested.success) {
+          setError(requested.error ?? 'Could not submit the request.')
+          toast.error(requested.error ?? 'Could not submit the request.')
+          return
+        }
+        setReducing(false)
+        toast.success('Manager approval requested. The stay and bill are unchanged until approval.')
+        setPendingStayReduction({
+          eventId: requested.data!.requestEventId,
+          requestedCheckOut: reduceCheckOut,
+          currentCheckOut: reservation.checkOutDate,
+          requestedAt: new Date().toISOString(),
+          requestedByMe: true,
+        })
+        onMutated()
+        return
+      }
+
       const result = await reduceStay(reservation.id, reduceCheckOut)
       if (!result.success) {
         setError(result.error ?? 'Something went wrong.')
@@ -1180,6 +1224,66 @@ function ReservationDrawer({
       } else {
         toast.success('Stay shortened.')
       }
+      onMutated()
+    })
+  }
+
+  function approvePendingReduction() {
+    if (!pendingStayReduction) return
+    setError(null)
+    startTransition(async () => {
+      const result = await approveStayReductionRequest(reservation.id, pendingStayReduction.eventId)
+      if (!result.success) {
+        setError(result.error ?? 'Could not approve the request.')
+        toast.error(result.error ?? 'Could not approve the request.')
+        return
+      }
+      setPendingStayReduction(null)
+      setRejectionMode(false)
+      const credit = result.data?.creditAmount ?? 0
+      toast.success(
+        credit > 0.009
+          ? `Stay shortened. ₵${credit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} credit remains.`
+          : 'Stay-shortening request approved.',
+      )
+      onMutated()
+    })
+  }
+
+  function rejectPendingReduction() {
+    if (!pendingStayReduction) return
+    setError(null)
+    startTransition(async () => {
+      const result = await rejectStayReductionRequest(
+        reservation.id,
+        pendingStayReduction.eventId,
+        rejectionReason,
+      )
+      if (!result.success) {
+        setError(result.error ?? 'Could not reject the request.')
+        toast.error(result.error ?? 'Could not reject the request.')
+        return
+      }
+      setPendingStayReduction(null)
+      setRejectionMode(false)
+      setRejectionReason('')
+      toast.success('Stay-shortening request rejected.')
+      onMutated()
+    })
+  }
+
+  function cancelPendingReduction() {
+    if (!pendingStayReduction) return
+    setError(null)
+    startTransition(async () => {
+      const result = await cancelStayReductionRequest(reservation.id, pendingStayReduction.eventId)
+      if (!result.success) {
+        setError(result.error ?? 'Could not cancel the request.')
+        toast.error(result.error ?? 'Could not cancel the request.')
+        return
+      }
+      setPendingStayReduction(null)
+      toast.success('Stay-shortening request cancelled.')
       onMutated()
     })
   }
@@ -2047,6 +2151,90 @@ function ReservationDrawer({
                 </div>
               )}
 
+              {pendingStayReduction && (
+                <section
+                  aria-live="polite"
+                  className="space-y-3 rounded-xl bg-amber-50 p-4 text-amber-950 shadow-elevation-1"
+                >
+                  <div>
+                    <p className="text-sm font-semibold">
+                      {staffRole === 'receptionist'
+                        ? 'Manager approval requested'
+                        : 'Stay-shortening approval needed'}
+                    </p>
+                    <p className="mt-1 text-xs text-amber-950/85">
+                      Requested check-out: <strong>{pendingStayReduction.requestedCheckOut}</strong>.
+                      The current stay and bill remain unchanged until a manager approves it.
+                    </p>
+                  </div>
+                  {staffRole === 'receptionist' && pendingStayReduction.requestedByMe && (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={cancelPendingReduction}
+                      className="min-h-11 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-amber-950 shadow-elevation-1 disabled:opacity-50"
+                    >
+                      {pending ? 'Saving…' : 'Cancel request'}
+                    </button>
+                  )}
+                  {(staffRole === 'manager' || staffRole === 'owner') && !rejectionMode && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={approvePendingReduction}
+                        className="min-h-11 flex-1 rounded-xl bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                      >
+                        {pending ? 'Saving…' : 'Approve & shorten stay'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => setRejectionMode(true)}
+                        className="min-h-11 flex-1 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-amber-950 shadow-elevation-1 disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+                  {(staffRole === 'manager' || staffRole === 'owner') && rejectionMode && (
+                    <div className="space-y-2">
+                      <FormField label="Reason for rejecting this request">
+                        <input
+                          value={rejectionReason}
+                          onChange={(event) => setRejectionReason(event.target.value)}
+                          className={APP_FIELD_CLASS}
+                          minLength={3}
+                          maxLength={200}
+                          aria-describedby="stay-shorten-rejection-help"
+                        />
+                      </FormField>
+                      <p id="stay-shorten-rejection-help" className="text-xs text-amber-950/85">
+                        This reason is recorded with the decision before reception submits another request.
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => setRejectionMode(false)}
+                          className="min-h-11 flex-1 rounded-xl bg-white px-3 py-2 text-sm font-semibold text-amber-950 shadow-elevation-1 disabled:opacity-50"
+                        >
+                          Back
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending || rejectionReason.trim().length < 3}
+                          onClick={rejectPendingReduction}
+                          className="min-h-11 flex-1 rounded-xl bg-amber-800 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        >
+                          {pending ? 'Saving…' : 'Confirm rejection'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
               {canExtendNow &&
                 reservation.status !== 'checkout_in_progress' &&
                 !checkingOut &&
@@ -2529,11 +2717,13 @@ function ReservationDrawer({
 
               {reducing && (
                 <div className="space-y-3 rounded-xl surface-inset p-4">
-                  <p className="text-sm font-semibold">Shorten stay</p>
+                  <p className="text-sm font-semibold">
+                    {staffRole === 'receptionist' ? 'Request a shorter stay' : 'Shorten stay'}
+                  </p>
                   <p className="text-xs text-muted-foreground">
-                    Returns unused nights from tomorrow onward, latest extension invoice first.
-                    Nights already started stay billed. Extra already collected stays as credit —
-                    refunds are owner-only.
+                    {staffRole === 'receptionist'
+                      ? 'A manager must approve before the dates, invoices, credit, or guest access change.'
+                      : 'Returns unused nights from tomorrow onward, latest extension invoice first. Nights already started stay billed. Extra already collected stays as credit — refunds are owner-only.'}
                     {reservation.status === 'checkout_in_progress'
                       ? ' Checkout is cancelled and the folio unlocks.'
                       : ''}
@@ -2563,7 +2753,11 @@ function ReservationDrawer({
                       onClick={submitReduction}
                       className="flex-[2] rounded-xl bg-primary py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                     >
-                      {pending ? 'Saving…' : 'Shorten'}
+                      {pending
+                        ? 'Saving…'
+                        : staffRole === 'receptionist'
+                          ? 'Request approval'
+                          : 'Shorten'}
                     </button>
                   </div>
                 </div>
