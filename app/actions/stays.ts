@@ -2369,11 +2369,13 @@ export async function reduceStay(
     .eq('check_out', reservation.check_out)
     .select('id')
     .maybeSingle()
-  if (reduceReservationError || !reducedReservation) {
-    if (!reducedReservation && !reduceReservationError) {
-      return { success: false, error: 'This stay changed before it could be shortened. Refresh and try again.' }
+  if (!reducedReservation) {
+    return {
+      success: false,
+      error: reduceReservationError
+        ? `Could not update the shortened stay: ${reduceReservationError.message}`
+        : 'This stay changed before it could be shortened. Refresh and try again.',
     }
-    return { success: false, error: `Could not update the shortened stay: ${reduceReservationError.message}` }
   }
 
   await refreshPreCheckoutPaymentStatus(admin, reservationId)
