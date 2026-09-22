@@ -232,11 +232,11 @@ Watch the orange **pending approvals** banner and sidebar badge. Message the gue
 
 **Path:** `/manager/housekeeping` · Mobile: `/mobile/housekeeping`
 
-### Clean → inspect
+### Checkout cleaning
 
-1. Checkout → room **Cleaning** + **Clean** task.
-2. Clean done → **Needs inspection** + **Inspect** task.
-3. Inspect done → **Available**.
+1. Checkout → room **Cleaning** + **Clean** task on To do.
+2. Clean done → room **Available**.
+3. Until that task is done, the room cannot be sold.
 
 ### Who can move tasks?
 
@@ -372,6 +372,6 @@ On Dashboard:
 - Cancelling a **checked-in** guest instead of checking out.
 - Forgetting **folio charges** before Begin checkout.
 - Promising a **discount** that reception cannot apply — you or the owner must enter it.
-- Marking Clean done and forgetting Inspect (room stays “needs inspection”).
+- Selling a room that is still on a Clean task (it stays unavailable until the task is done).
 - Closing a guest-linked complaint before the guest signs off in the portal.
 - Promising a deposit or invoice refund — only the owner can refund in the system.

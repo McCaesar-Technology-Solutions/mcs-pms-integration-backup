@@ -324,6 +324,7 @@ export interface EnrollRoomOption {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  status?: string | null
 }
 
 export type EnrollGuestResult =
@@ -359,7 +360,7 @@ export async function getEnrollmentRooms(): Promise<
     admin
       .from('rooms')
       .select(
-        'id, number, nightly_rate, weekly_rate, monthly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
+        'id, number, status, nightly_rate, weekly_rate, monthly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
       )
       .eq('hotel_id', profile.hotel_id)
       .order('number'),
@@ -378,6 +379,7 @@ export async function getEnrollmentRooms(): Promise<
         return {
           id: r.id,
           number: r.number,
+          status: r.status,
           nightlyRate:
             r.nightly_rate != null ? Number(r.nightly_rate) : Number(cat?.default_nightly_rate ?? 0),
           weeklyRate:

@@ -11,6 +11,7 @@ import { transitionReservation } from '@/lib/reservations/state-machine'
 import { normalizeActorRole } from '@/lib/reservations/transitions'
 import { canCancelReservationStatus, OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
+import { createPostCheckoutCleanTask } from '@/lib/housekeeping/checkout-task'
 import { PROFILE_PHOTO_BUCKET } from '@/lib/profile-photos/storage'
 
 const GUEST_ID_DOCUMENT_BUCKET = 'guest-id-documents'
@@ -248,6 +249,16 @@ async function releaseGuestBookings(input: {
       .update({ status: 'cleaning', updated_by: actorId })
       .eq('id', roomId)
       .eq('hotel_id', hotelId)
+  }
+
+  if (roomId) {
+    await createPostCheckoutCleanTask(admin, {
+      hotelId,
+      roomId,
+      guestName: 'Departed guest',
+      createdBy: actorId,
+      notes: 'Guest record removed — clean before selling',
+    })
   }
 
   return { ok: true }

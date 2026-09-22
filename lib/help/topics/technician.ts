@@ -38,7 +38,7 @@ export const technicianHelpTopics: HelpTopic[] = [
     steps: [
       'Claim or accept housekeeping tasks from the pool.',
       'Update status as you clean — managers see progress on the board.',
-      'Finishing Clean creates an Inspect task — the room is not Available until Inspect is done.',
+      'Finishing Clean makes the room Available. Until then the room cannot be sold.',
       'Checkout automatically creates clean tasks for departed rooms.',
     ],
     href: '/technician/tasks',

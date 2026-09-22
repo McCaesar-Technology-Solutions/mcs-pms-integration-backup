@@ -21,6 +21,7 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import { phoneSchema } from '@/lib/phone'
 
 type EnrollRoom = {
@@ -29,6 +30,7 @@ type EnrollRoom = {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  status?: string | null
 }
 
 function todayISO() {
@@ -152,7 +154,7 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
   }, [occupied, checkIn, checkOut])
 
   const availableRooms = useMemo(
-    () => rooms.filter((r) => !occupiedRoomIds.has(r.id)),
+    () => rooms.filter((r) => !occupiedRoomIds.has(r.id) && !roomStatusBlocksAssignment(r.status)),
     [rooms, occupiedRoomIds],
   )
 
@@ -408,6 +410,7 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
             {availableRooms.map((r) => (
               <option key={r.id} value={r.id}>
                 Room {r.number}
+                {roomSellBlockLabel(r.status) ? ` · ${roomSellBlockLabel(r.status)}` : ''}
               </option>
             ))}
           </select>

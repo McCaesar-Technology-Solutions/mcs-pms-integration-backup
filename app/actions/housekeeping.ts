@@ -223,6 +223,19 @@ export async function setHousekeepingTaskStatus(
 
   if (error) return { success: false, error: 'Could not update the task.' }
 
+  if (task.task_type === 'clean' && currentStatus === 'done' && status !== 'done' && task.room_id) {
+    await admin
+      .from('rooms')
+      .update({
+        status: 'cleaning',
+        updated_by: profile.id,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', task.room_id)
+      .eq('hotel_id', hotelId)
+      .eq('status', 'available')
+  }
+
   if (status === 'done') {
     const sideEffect = await applyHousekeepingSideEffects(admin, {
       hotelId,
@@ -321,6 +334,21 @@ export async function deleteHousekeepingTask(
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
   const supabase = await createClient()
+  const { data: task } = await supabase
+    .from('housekeeping_tasks')
+    .select('id, task_type, status')
+    .eq('id', taskId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (!task) return { success: false, error: 'Task not found.' }
+  if (task.task_type === 'clean' && task.status !== 'done') {
+    return {
+      success: false,
+      error: 'Mark the cleaning task done to release the room. Deleting it would leave the room stuck.',
+    }
+  }
+
   const { error } = await supabase
     .from('housekeeping_tasks')
     .delete()

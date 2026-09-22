@@ -4,6 +4,7 @@ import {
   OCCUPANCY_BLOCKING_STATUSES,
   STALE_IN_HOUSE_STATUSES,
 } from '@/lib/reservations/lifecycle'
+import { roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/types'
 import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
@@ -41,6 +42,8 @@ export interface ClashOptions {
   excludeReservationId?: string
   excludeGuestId?: string
 }
+
+export { roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 
 function todayISO(): string {
   return new Date().toISOString().split('T')[0]
@@ -267,6 +270,14 @@ export async function roomHasClash(
   ])
   if ((reservationData?.length ?? 0) > 0 || (guestData?.length ?? 0) > 0) return true
 
+  const { data: roomRow } = await client
+    .from('rooms')
+    .select('status')
+    .eq('id', roomId)
+    .eq('hotel_id', hotelId)
+    .maybeSingle()
+  if (roomStatusBlocksAssignment(roomRow?.status)) return true
+
   // A room with an overstay/dispute-hold occupant is unavailable for any window
   // that reaches today or the future, regardless of the occupant's stale dates.
   if (checkOut > todayISO()) {
@@ -327,9 +338,11 @@ export async function findAvailableRooms(
 
   const { data: rooms } = await client
     .from('rooms')
-    .select('id, number')
+    .select('id, number, status')
     .eq('hotel_id', hotelId)
     .order('number')
 
-  return ((rooms ?? []) as RoomRef[]).filter((r) => !takenRoomIds.has(r.id))
+  return ((rooms ?? []) as (RoomRef & { status?: string | null })[]).filter(
+    (r) => !takenRoomIds.has(r.id) && !roomStatusBlocksAssignment(r.status),
+  )
 }

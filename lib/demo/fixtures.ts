@@ -286,6 +286,7 @@ export function getDemoDashboardData(): DashboardData {
     roomOptions: DEMO_DB_ROOMS.map((r) => ({
       id: r.id,
       number: r.number,
+      status: r.status,
       nightlyRate: Number(r.nightly_rate ?? 0),
       weeklyRate: Number(r.weekly_rate ?? 0),
       monthlyRate: Number(r.monthly_rate ?? 0),

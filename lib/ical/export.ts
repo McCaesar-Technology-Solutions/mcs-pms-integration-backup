@@ -71,6 +71,8 @@ export function buildAvailabilityIcs(input: {
   reservations: ExportReservationRow[]
   excludeImportFeedId?: string | null
   prodId?: string
+  /** Extra closed nights, such as a room waiting on housekeeping. */
+  blocks?: { id: string; checkIn: string; checkOut: string }[]
 }): string {
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -103,6 +105,23 @@ export function buildAvailabilityIcs(input: {
       `DTEND;VALUE=DATE:${formatDateValue(res.check_out)}`,
       `SUMMARY:${escapeText(summary.slice(0, 120))}`,
       `DESCRIPTION:${escapeText(`MOJO PMS · ${res.status ?? 'booked'} · ${res.channel ?? 'direct'}`)}`,
+      'STATUS:CONFIRMED',
+      'TRANSP:OPAQUE',
+      'END:VEVENT',
+    ]
+    for (const line of eventLines) lines.push(foldLine(line))
+  }
+
+  for (const block of input.blocks ?? []) {
+    if (!block.checkIn || !block.checkOut || block.checkOut <= block.checkIn) continue
+    const eventLines = [
+      'BEGIN:VEVENT',
+      `UID:mojo-block-${block.id}@mojo-pms`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${formatDateValue(block.checkIn)}`,
+      `DTEND;VALUE=DATE:${formatDateValue(block.checkOut)}`,
+      'SUMMARY:Blocked',
+      'DESCRIPTION:MOJO PMS · housekeeping',
       'STATUS:CONFIRMED',
       'TRANSP:OPAQUE',
       'END:VEVENT',

@@ -60,7 +60,7 @@ export const managerHelpTopics: HelpTopic[] = [
     steps: [
       'Open Housekeeping — kanban columns by status.',
       'Rooms move to Cleaning automatically after checkout.',
-      'Clean done creates an Inspect task; inspect done makes the room Available.',
+      'Checkout adds a Clean task on To do. The room becomes Available only when that task is marked done.',
       'Mobile: /mobile/housekeeping for floor staff.',
     ],
     href: '/manager/housekeeping',
@@ -77,7 +77,7 @@ export const managerHelpTopics: HelpTopic[] = [
       'Collect the full remaining balance at checkout (folio extras only). Walkout if the guest departed without paying.',
       'Collect remaining balance only if folio extras left Outstanding.',
       'Watch for Overstay badges — guest past departure time.',
-      'Early checkout still charges the full booked stay and sets the room Available; it does not refund unused nights.',
+      'Early checkout still charges the full booked stay and does not refund unused nights. The room waits for the cleaning task, same as a normal checkout.',
       'Emergency checkout (owner/manager): one-shot release of the departing guest (balance left due, full stay owed) plus a real gap stay on the same room. Collect gap payment at normal checkout.',
       'Shorten stay returns unused nights from tomorrow onward; extra collected stays as credit until the owner refunds. Review receptionist requests in the reservation drawer, then approve or reject with a reason.',
       'Approve late checkout on overstay if the guest needs more time.',

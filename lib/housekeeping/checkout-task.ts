@@ -12,7 +12,7 @@ export async function createPostCheckoutCleanTask(
     createdBy: string
     notes?: string
   },
-): Promise<void> {
+): Promise<boolean> {
   const { data: existing } = await admin
     .from('housekeeping_tasks')
     .select('id')
@@ -22,9 +22,9 @@ export async function createPostCheckoutCleanTask(
     .neq('status', 'done')
     .limit(1)
 
-  if (existing && existing.length > 0) return
+  if (existing && existing.length > 0) return true
 
-  await admin.from('housekeeping_tasks').insert({
+  const { error } = await admin.from('housekeeping_tasks').insert({
     hotel_id: input.hotelId,
     room_id: input.roomId,
     task_type: 'clean',
@@ -35,4 +35,10 @@ export async function createPostCheckoutCleanTask(
     created_by: input.createdBy,
     due_date: todayISO(),
   })
+
+  if (error) {
+    console.error('[housekeeping] post-checkout clean task failed', error.message)
+    return false
+  }
+  return true
 }

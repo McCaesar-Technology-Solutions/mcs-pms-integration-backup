@@ -1,4 +1,4 @@
-import { occupancyWindowForCurrentStay } from '@/lib/data/occupancy'
+import { occupancyWindowForCurrentStay, roomStatusBlocksAssignment } from '@/lib/data/occupancy'
 import { describe, expect, it } from 'vitest'
 import {
   INDEFINITE_OCCUPANCY_STATUSES,
@@ -28,6 +28,14 @@ describe('occupancy', () => {
   it('includes dispute hold in occupying statuses used for folio and requests', () => {
     expect(OCCUPYING_STATUSES).toContain('dispute_hold')
     expect(isOccupyingReservationStatus('dispute_hold')).toBe(true)
+  })
+
+  it('keeps a room off sale while it is being cleaned or repaired', () => {
+    expect(roomStatusBlocksAssignment('cleaning')).toBe(true)
+    expect(roomStatusBlocksAssignment('needs_inspection')).toBe(true)
+    expect(roomStatusBlocksAssignment('maintenance')).toBe(true)
+    expect(roomStatusBlocksAssignment('available')).toBe(false)
+    expect(roomStatusBlocksAssignment('occupied')).toBe(false)
   })
 
   it('extends an overstay move window through tomorrow so the new room is checked', () => {

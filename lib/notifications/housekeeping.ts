@@ -47,7 +47,7 @@ export async function notifyHousekeepingTaskAssigned(taskId: string): Promise<vo
   await notifyPhones([phone], body, phoneNotifyOpts('housekeeping_assigned', { hotelId: task.hotel_id }))
 }
 
-/** Clean task marked done — room needs inspection; alert managers to verify. */
+/** Clean task marked done — room is available to sell again. */
 export async function notifyHousekeepingCleanCompleted(input: {
   taskId: string
   hotelId: string
@@ -71,7 +71,7 @@ export async function notifyHousekeepingCleanCompleted(input: {
     'MOJO: Cleaning complete',
     roomNumber ? `Room ${roomNumber}` : 'A room',
     `${input.completedByName} finished cleaning.`,
-    'An inspection task was created — please verify before marking the room available.',
+    'The room is available again.',
     smsUrl('/manager/housekeeping'),
   )
 
@@ -80,11 +80,11 @@ export async function notifyHousekeepingCleanCompleted(input: {
     templateKey: 'housekeeping_clean_done',
     smsBody,
     email: {
-      subject: `Room ${roomNumber ?? '?'} ready for inspection`,
+      subject: `Room ${roomNumber ?? '?'} is available`,
       preview: `${input.completedByName} finished cleaning${roomNumber ? ` room ${roomNumber}` : ''}.`,
       lines: [
         `${input.completedByName} finished cleaning${roomNumber ? ` room ${roomNumber}` : ''}.`,
-        'An inspection task was created — approve before marking the room available.',
+        'The room is available again.',
       ],
       actionUrl: appUrl('/manager/housekeeping'),
       actionLabel: 'Open housekeeping board',

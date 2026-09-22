@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildAvailabilityIcs, ICAL_EXPORT_STATUSES } from '@/lib/ical/export'
-import { hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
+import { addDaysISO, hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
+import { roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import {
   API_RATE_LIMITS,
   assertRateLimit,
@@ -59,7 +60,7 @@ export async function GET(
 
   const [{ data: hotel }, { data: room }, { data: importFeed }] = await Promise.all([
     admin.from('hotels').select('name, timezone').eq('id', feed.hotel_id).maybeSingle(),
-    admin.from('rooms').select('number').eq('id', feed.room_id).maybeSingle(),
+    admin.from('rooms').select('number, status').eq('id', feed.room_id).maybeSingle(),
     admin
       .from('channel_ical_feeds')
       .select('id')
@@ -89,6 +90,9 @@ export async function GET(
     calendarName,
     reservations: reservations ?? [],
     excludeImportFeedId: importFeed?.id ?? null,
+    blocks: roomStatusBlocksAssignment(room?.status)
+      ? [{ id: feed.room_id, checkIn: today, checkOut: addDaysISO(today, 2) }]
+      : [],
   })
 
   return new NextResponse(ics, {

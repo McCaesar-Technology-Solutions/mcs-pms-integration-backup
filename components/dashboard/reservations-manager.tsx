@@ -86,6 +86,7 @@ import {
   maxEmergencyGapCheckOut,
 } from '@/lib/reservations/emergency-gap'
 import type { OccupancySpan } from '@/lib/data/occupancy'
+import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import { calculateStayTotal, rateTypeLabel } from '@/lib/pricing/stay-totals'
 import { usePagination } from '@/lib/hooks/use-pagination'
@@ -1847,7 +1848,10 @@ function ReservationDrawer({
                       className={APP_FIELD_CLASS}
                     >
                       {roomOptions.map((r) => (
-                        <option key={r.id} value={r.id}>Room {r.number}</option>
+                        <option key={r.id} value={r.id}>
+                          Room {r.number}
+                          {roomSellBlockLabel(r.status) ? ` · ${roomSellBlockLabel(r.status)}` : ''}
+                        </option>
                       ))}
                     </select>
                   </FormField>
@@ -2771,6 +2775,7 @@ function ReservationDrawer({
                       {roomOptions.map((r) => (
                         <option key={r.id} value={r.id}>
                           Room {r.number}
+                          {roomSellBlockLabel(r.status) ? ` · ${roomSellBlockLabel(r.status)}` : ''}
                         </option>
                       ))}
                     </select>
@@ -2843,7 +2848,7 @@ function ReservationDrawer({
                       checked={earlyCheckout}
                       onChange={(e) => setEarlyCheckout(e.target.checked)}
                     />
-                    Early checkout (full stay still charged; room available now)
+                    Early checkout (full stay still charged; room waits for housekeeping)
                   </label>
                   {balance > 0 && (
                     <InvoicePaymentForm
@@ -3144,12 +3149,21 @@ function ReservationFormModal({
     return set
   }, [occupancySpans, checkIn, checkOut, datesValid])
 
+  const unsellableRoomIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const room of roomOptions) {
+      if (roomStatusBlocksAssignment(room.status)) set.add(room.id)
+    }
+    return set
+  }, [roomOptions])
+
   const availableRooms = useMemo(
-    () => roomOptions.filter((r) => !occupiedRoomIds.has(r.id)),
-    [roomOptions, occupiedRoomIds],
+    () => roomOptions.filter((r) => !occupiedRoomIds.has(r.id) && !unsellableRoomIds.has(r.id)),
+    [roomOptions, occupiedRoomIds, unsellableRoomIds],
   )
 
   const selectedRoomClashes = datesValid && occupiedRoomIds.has(roomId)
+  const selectedRoomUnsellable = unsellableRoomIds.has(roomId)
   const suggestions = availableRooms.slice(0, 5)
 
   const nights = Math.max(
@@ -3380,14 +3394,23 @@ function ReservationFormModal({
             >
               {roomOptions.map((room) => {
                 const booked = occupiedRoomIds.has(room.id)
+                const held = roomSellBlockLabel(room.status)
                 return (
                   <option key={room.id} value={room.id}>
                     Room {room.number}
-                    {booked ? ' · booked these dates' : ''}
+                    {booked ? ' · booked these dates' : held ? ` · ${held}` : ''}
                   </option>
                 )
               })}
             </select>
+          )}
+
+          {selectedRoomUnsellable && (
+            <div className="mt-2 rounded-xl bg-amber-50 px-3 py-3 text-sm">
+              <p className="font-semibold text-amber-800">
+                This room is not ready to sell until housekeeping finishes.
+              </p>
+            </div>
           )}
 
           {selectedRoomClashes && (

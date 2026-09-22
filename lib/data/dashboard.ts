@@ -40,6 +40,7 @@ export interface RoomOption {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  status?: string | null
 }
 
 export interface DashboardData {
@@ -352,6 +353,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       roomOptions: dbRooms.map((r) => ({
         id: r.id,
         number: r.number,
+        status: r.status,
         nightlyRate:
           r.nightly_rate != null
             ? Number(r.nightly_rate)
@@ -433,6 +435,7 @@ export async function getStaffReservationsPageData(): Promise<StaffReservationsP
       roomOptions: dbRooms.map((r) => ({
         id: r.id,
         number: r.number,
+        status: r.status,
         nightlyRate:
           r.nightly_rate != null
             ? Number(r.nightly_rate)

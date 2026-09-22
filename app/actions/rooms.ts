@@ -280,6 +280,23 @@ export async function updateRoomStatus(
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
+  if (status === 'available') {
+    const { data: openClean } = await supabase
+      .from('housekeeping_tasks')
+      .select('id')
+      .eq('hotel_id', profile.hotel_id)
+      .eq('room_id', id)
+      .eq('task_type', 'clean')
+      .neq('status', 'done')
+      .limit(1)
+    if (openClean && openClean.length > 0) {
+      return {
+        success: false,
+        error: 'Finish the cleaning task before marking this room available.',
+      }
+    }
+  }
+
   const { error } = await supabase
     .from('rooms')
     .update({ status, updated_by: profile.id, updated_at: new Date().toISOString() })

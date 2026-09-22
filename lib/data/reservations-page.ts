@@ -222,6 +222,7 @@ export async function getReservationWorkspaceData(): Promise<ReservationWorkspac
       roomOptions: dbRooms.map((r) => ({
         id: r.id,
         number: r.number,
+        status: r.status,
         nightlyRate:
           r.nightly_rate != null
             ? Number(r.nightly_rate)

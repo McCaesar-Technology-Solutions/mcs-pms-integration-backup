@@ -822,6 +822,8 @@ async function executeStayCheckout(
     departureStatus: StayDepartureStatus
     paymentAmount?: number
     payFullBalance?: boolean
+    /** Emergency gap stays reoccupy the room immediately, so skip the clean task. */
+    skipTurnover?: boolean
   },
 ): Promise<StayActionResult<{ invoiceId: string | null; invoicePreview?: InvoiceExportRow }>> {
   const { reservation, profile, userId } = input
@@ -948,7 +950,7 @@ async function executeStayCheckout(
     toStatus: input.departureStatus,
     actorId: userId,
     actorRole,
-    skipRoomStatus: earlyCheckout,
+    skipRoomStatus: input.skipTurnover === true,
     payload: {
       paymentMethod: input.paymentMethod,
       folioSubtotal,
@@ -997,30 +999,7 @@ async function executeStayCheckout(
       .eq('id', reservation.room_id)
       .maybeSingle()
 
-    if (earlyCheckout) {
-      await admin
-        .from('rooms')
-        .update({
-          status: 'available',
-          updated_by: userId,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', reservation.room_id)
-        .eq('hotel_id', reservation.hotel_id)
-
-      if (roomBeforeCheckout && roomBeforeCheckout.status !== 'available') {
-        void logRoomStatusChange({
-          hotelId: profile.hotel_id,
-          actorId: userId,
-          actorName: profile.name,
-          roomId: reservation.room_id,
-          roomNumber: roomBeforeCheckout.number,
-          from: roomBeforeCheckout.status ?? 'occupied',
-          to: 'available',
-          reason: isWalkout ? 'early-checkout-walkout' : 'early-checkout',
-        })
-      }
-    } else {
+    if (!input.skipTurnover) {
       if (roomBeforeCheckout && roomBeforeCheckout.status !== 'cleaning') {
         void logRoomStatusChange({
           hotelId: profile.hotel_id,
@@ -1030,16 +1009,27 @@ async function executeStayCheckout(
           roomNumber: roomBeforeCheckout.number,
           from: roomBeforeCheckout.status ?? 'available',
           to: 'cleaning',
-          reason: isWalkout ? 'walkout' : 'check-out',
+          reason: isWalkout ? 'walkout' : earlyCheckout ? 'early-checkout' : 'check-out',
         })
       }
 
-      await createPostCheckoutCleanTask(admin, {
+      const taskCreated = await createPostCheckoutCleanTask(admin, {
         hotelId: reservation.hotel_id,
         roomId: reservation.room_id,
         guestName: reservation.guest_name,
         createdBy: userId,
       })
+      if (!taskCreated) {
+        void writeAuditLog({
+          hotelId: profile.hotel_id,
+          actorId: userId,
+          actorName: profile.name,
+          entityType: 'room',
+          entityId: reservation.room_id,
+          action: 'housekeeping_task_failed',
+          summary: `Checkout clean task was not created for ${reservation.guest_name}`,
+        })
+      }
     }
   }
 
@@ -1404,13 +1394,12 @@ export async function checkOutStay(input: {
         .eq('id', guest.room_id)
         .maybeSingle()
 
-      const nextRoomStatus = earlyCheckout ? 'available' : 'cleaning'
       await admin
         .from('rooms')
-        .update({ status: nextRoomStatus, updated_by: userId, updated_at: now })
+        .update({ status: 'cleaning', updated_by: userId, updated_at: now })
         .eq('id', guest.room_id)
 
-      if (roomBeforeCheckout && roomBeforeCheckout.status !== nextRoomStatus) {
+      if (roomBeforeCheckout && roomBeforeCheckout.status !== 'cleaning') {
         void logRoomStatusChange({
           hotelId: profile.hotel_id,
           actorId: userId,
@@ -1418,17 +1407,26 @@ export async function checkOutStay(input: {
           roomId: guest.room_id,
           roomNumber: roomBeforeCheckout.number,
           from: roomBeforeCheckout.status ?? 'available',
-          to: nextRoomStatus,
+          to: 'cleaning',
           reason: earlyCheckout ? 'early-checkout' : 'check-out',
         })
       }
 
-      if (!earlyCheckout) {
-        await createPostCheckoutCleanTask(admin, {
+      const taskCreated = await createPostCheckoutCleanTask(admin, {
+        hotelId: profile.hotel_id,
+        roomId: guest.room_id,
+        guestName: guest.name,
+        createdBy: userId,
+      })
+      if (!taskCreated) {
+        void writeAuditLog({
           hotelId: profile.hotel_id,
-          roomId: guest.room_id,
-          guestName: guest.name,
-          createdBy: userId,
+          actorId: userId,
+          actorName: profile.name,
+          entityType: 'room',
+          entityId: guest.room_id,
+          action: 'housekeeping_task_failed',
+          summary: `Checkout clean task was not created for ${guest.name}`,
         })
       }
     }
@@ -1585,6 +1583,7 @@ export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
     userId,
     paymentMethod,
     earlyCheckout: true,
+    skipTurnover: true,
     includeTax: parsed.data.includeTax === true,
     departureStatus: 'walkout',
   })
@@ -2594,6 +2593,25 @@ export async function moveStayRoom(
         from: oldRoom.status ?? 'available',
         to: 'cleaning',
         reason: 'guest moved',
+      })
+    }
+
+    const taskCreated = await createPostCheckoutCleanTask(admin, {
+      hotelId: profile.hotel_id,
+      roomId: oldRoomId,
+      guestName: reservation.guest_name,
+      createdBy: userId,
+      notes: `Guest moved out — ${reservation.guest_name}`,
+    })
+    if (!taskCreated) {
+      void writeAuditLog({
+        hotelId: profile.hotel_id,
+        actorId: userId,
+        actorName: profile.name,
+        entityType: 'room',
+        entityId: oldRoomId,
+        action: 'housekeeping_task_failed',
+        summary: `Move-out clean task was not created for ${reservation.guest_name}`,
       })
     }
   }

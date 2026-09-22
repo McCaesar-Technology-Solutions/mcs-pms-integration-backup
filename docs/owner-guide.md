@@ -179,7 +179,7 @@ Stay payment is taken **at check-in**. Checkout refreshes each stay/extension in
 2. **Begin checkout** — locks folio.
 3. Post any final charges → **Complete checkout**.
 4. Collect the **full remaining balance** if Outstanding is above zero (checkout cannot leave a partial balance — use **Walkout** if they left unpaid).
-5. **Early checkout** if leaving before booked date — full stay still charged (no unused-night refund/credit); room goes **available** immediately. Use **Shorten stay** when unused nights should come off the bill.
+5. **Early checkout** if leaving before booked date — full stay still charged (no unused-night refund/credit). The room goes to **Cleaning** with a Clean task and is not available until that task is done. Use **Shorten stay** when unused nights should come off the bill.
 6. **Emergency checkout** (owner/manager) — one-shot: release departing guest as walkout (balance left due, full stay still owed) and check in a temporary **gap guest** on the same room (nightly rate, payment deferred). Gap stay is a real reservation (`emergency_gap` channel), not a shadow occupant.
 6. Confirm → stay and extension invoices refreshed (no merged cumulative bill), room → **Cleaning**, clean task created, door access revoked (if enabled).
 
@@ -230,7 +230,7 @@ Rules:
 | Available | Ready to sell |
 | Occupied | Guest in house |
 | Cleaning | After checkout |
-| Needs inspection | Clean done; awaiting inspect |
+| Needs inspection | Held for a manual check before it can be sold |
 | Maintenance | Out of service |
 
 You can **add, edit, and delete** rooms; manage categories, photos, and floor/grid views. Set **nightly, weekly, and monthly** rates on categories and rooms. Managers cannot delete rooms.
@@ -267,10 +267,9 @@ Full agent setup: [access-control.md](access-control.md)
 
 1. Columns: **To do** → **In progress** → **Done**.
 2. Checkout creates an unassigned **Clean** task.
-3. Clean done → room **Needs inspection** → auto **Inspect** task.
-4. Inspect done → room **Available**.
-5. Assignees update their tasks; you can **Override**.
-6. Create tasks manually (clean / inspect / maintenance / restock).
+3. Marking the Clean task done sets the room **Available**. Until then it cannot be sold.
+4. Assignees update their tasks; you can **Override**.
+5. Create tasks manually (clean / inspect / maintenance / restock).
 
 Technicians can **claim** open tasks from their phone.
 

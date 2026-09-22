@@ -126,14 +126,14 @@ Tasks with your name — **Start**, then **Complete**.
 
 | Type | Done means |
 |------|------------|
-| **Clean** | Room cleaned → system sets **Needs inspection** |
-| **Inspect** | QA pass → room **Available** |
+| **Clean** | Room cleaned → system sets **Available** |
+| **Inspect** | Optional check → room **Available** |
 | Maintenance | Repair/clean as described |
 | Restock | Amenities restocked |
 
-### Clean → inspect rule
+### Clean rule
 
-Finishing **Clean** does **not** make the room Available. An **Inspect** task is created. You or a colleague must complete **Inspect**.
+Finishing **Clean** makes the room Available. Until that task is done, the room cannot be sold.
 
 Only you can update tasks assigned to you (or that you claimed). Managers can override if stuck.
 
