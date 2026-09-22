@@ -133,6 +133,8 @@ export interface GuestStayInput {
   created_at?: string | null
   channel?: ReservationChannel | null
   total_amount?: number | null
+  /** Kept on the reservation after checkout clears guests.room_id. */
+  room_id?: string | null
 }
 
 export interface GuestDirectoryDerived {
@@ -146,6 +148,8 @@ export interface GuestDirectoryDerived {
   checkOut: string | null
   lastStay: string | null
   reservationId: string | null
+  /** Room on the stay shown in the directory when the guest row has no current room. */
+  stayRoomId: string | null
   source: ReservationChannel | null
 }
 
@@ -238,6 +242,11 @@ export function buildGuestDirectoryFields(input: {
   const lastStay = isInHouse
     ? (active?.check_out ?? checkOut)
     : (latestCompleted?.check_out ?? input.guestCheckOut)
+  const upcoming = reservations.filter((r) => isUpcomingStatus(r.status))
+  const stayForRoom =
+    active ??
+    (occupancy === 'upcoming' ? pickLatestByCheckIn(upcoming) : null) ??
+    latestCompleted
 
   return {
     occupancy,
@@ -250,6 +259,7 @@ export function buildGuestDirectoryFields(input: {
     checkOut,
     lastStay,
     reservationId: active?.id ?? null,
+    stayRoomId: stayForRoom?.room_id ?? null,
     source: active?.channel ?? latestCompleted?.channel ?? latestAny?.channel ?? null,
   }
 }
@@ -293,6 +303,11 @@ function pickActiveStay(rows: GuestStayInput[]): GuestStayInput | null {
 function pickLatestByCheckOut(rows: GuestStayInput[]): GuestStayInput | null {
   if (rows.length === 0) return null
   return [...rows].sort((a, b) => (a.check_out ?? '').localeCompare(b.check_out ?? '')).at(-1) ?? null
+}
+
+function pickLatestByCheckIn(rows: GuestStayInput[]): GuestStayInput | null {
+  if (rows.length === 0) return null
+  return [...rows].sort((a, b) => (a.check_in ?? '').localeCompare(b.check_in ?? '')).at(-1) ?? null
 }
 
 function pickLatestByCreated(rows: GuestStayInput[]): GuestStayInput | null {

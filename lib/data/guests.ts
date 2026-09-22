@@ -72,15 +72,31 @@ async function mapGuestRows(
     byGuest.set(res.guest_id, list)
   }
 
+  const visibleGuests = guests.filter((guest) => !isRedactedGuestName(guest.name))
+  const derivedByGuest = visibleGuests.map((guest) => ({
+    guest,
+    derived: buildGuestDirectoryFields({
+      reservations: byGuest.get(guest.id) ?? [],
+      guestRoomId: guest.room_id,
+      guestCheckIn: guest.check_in,
+      guestCheckOut: guest.check_out,
+    }),
+  }))
+  const historicalRoomIds = [
+    ...new Set(
+      derivedByGuest
+        .filter(({ guest, derived }) => !guest.rooms?.number && derived.stayRoomId)
+        .map(({ derived }) => derived.stayRoomId as string),
+    ),
+  ]
+  const historicalRoomNumbers = await loadRoomNumbers(supabase, hotelId, historicalRoomIds)
+
   const rows = await Promise.all(
-    guests.filter((guest) => !isRedactedGuestName(guest.name)).map(async (guest) => {
-      const derived = buildGuestDirectoryFields({
-        reservations: byGuest.get(guest.id) ?? [],
-        guestRoomId: guest.room_id,
-        guestCheckIn: guest.check_in,
-        guestCheckOut: guest.check_out,
-      })
+    derivedByGuest.map(async ({ guest, derived }) => {
       const idDocument = guestIdDocumentFromRow(guest)
+      const roomNumber =
+        guest.rooms?.number ??
+        (derived.stayRoomId ? (historicalRoomNumbers.get(derived.stayRoomId) ?? null) : null)
 
       return {
         id: guest.id,
@@ -91,8 +107,8 @@ async function mapGuestRows(
         idDocumentNumber: idDocument.number,
         idDocumentCountry: idDocument.country,
         ghanaCardNumber: idDocument.type === 'ghana_card' ? idDocument.number : null,
-        roomNumber: guest.rooms?.number ?? null,
-        roomId: guest.room_id,
+        roomNumber,
+        roomId: guest.room_id ?? derived.stayRoomId,
         checkIn: derived.checkIn,
         checkOut: derived.checkOut,
         totalStays: derived.totalStays,
@@ -104,10 +120,10 @@ async function mapGuestRows(
         token: guest.token,
         tokenExpiresAt: guest.token_expires_at,
         portalPin: await revealStoredPortalPin(guest.portal_pin),
-    reservationId: derived.reservationId,
-    invoiceBillToName: null as string | null,
-    stayInvoices: [] as GuestRow['stayInvoices'],
-    isInHouse: derived.isInHouse,
+        reservationId: derived.reservationId,
+        invoiceBillToName: null as string | null,
+        stayInvoices: [] as GuestRow['stayInvoices'],
+        isInHouse: derived.isInHouse,
         canCheckOut: derived.canCheckOut,
         doNotDisturb: Boolean(guest.do_not_disturb),
       }
@@ -164,6 +180,22 @@ async function attachInvoiceBillTo(
       stayInvoices: visibleStayInvoices(summarized.items),
     }
   })
+}
+
+async function loadRoomNumbers(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  hotelId: string,
+  roomIds: string[],
+): Promise<Map<string, string>> {
+  if (!roomIds.length) return new Map()
+
+  const { data } = await supabase
+    .from('rooms')
+    .select('id, number')
+    .eq('hotel_id', hotelId)
+    .in('id', roomIds)
+
+  return new Map((data ?? []).map((room) => [room.id, room.number]))
 }
 
 async function loadReservationsForGuests(

@@ -203,6 +203,31 @@ describe('buildGuestDirectoryFields', () => {
     expect(dispute.isInHouse).toBe(true)
     expect(dispute.canCheckOut).toBe(false)
   })
+
+  it('keeps the last stay room after checkout clears the guest assignment', () => {
+    const fields = buildGuestDirectoryFields({
+      reservations: [
+        stay({
+          id: 'res-old',
+          status: 'checked_out',
+          room_id: 'room-old',
+          check_out: '2026-01-10',
+        }),
+        stay({
+          id: 'res-last',
+          status: 'post_stay',
+          room_id: 'room-12',
+          check_out: '2026-08-13',
+        }),
+      ],
+      guestRoomId: null,
+      guestCheckIn: '2026-08-01',
+      guestCheckOut: '2026-08-13',
+    })
+
+    expect(fields.occupancy).toBe('departed')
+    expect(fields.stayRoomId).toBe('room-12')
+  })
 })
 
 describe('deriveGuestLoyalty', () => {
