@@ -64,6 +64,7 @@ export async function getStaffData(): Promise<StaffData> {
 
   const compensationByProfileId: Record<string, EmployeeCompensationRow> = {}
   for (const row of compRes.data ?? []) {
+    if (!row.profile_id) continue
     compensationByProfileId[row.profile_id] = {
       id: row.id,
       hotelId: row.hotel_id,
@@ -79,6 +80,9 @@ export async function getStaffData(): Promise<StaffData> {
       hireDate: row.hire_date,
       payrollActive: row.payroll_active,
       notes: row.notes,
+      phone: row.phone,
+      jobTitle: row.job_title,
+      offSystem: false,
     }
   }
 

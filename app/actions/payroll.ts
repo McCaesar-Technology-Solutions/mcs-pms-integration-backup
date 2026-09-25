@@ -11,8 +11,10 @@ import {
   roundMoney,
   sumRunTotals,
 } from '@/lib/payroll/calculate'
+import { selectPayRunPeople } from '@/lib/payroll/roster'
 import { applyPayrollLine, payrollLabourExpense } from '@/lib/payroll/ssnit'
 import type { PayCycle, PayType } from '@/lib/payroll/types'
+import { phoneSchema, toE164 } from '@/lib/phone'
 
 export type PayrollActionResult<T = void> =
   | { success: true; data?: T }
@@ -135,6 +137,171 @@ export async function upsertEmployeeCompensation(
       baseAmount: parsed.data.baseAmount,
       payrollActive: parsed.data.payrollActive,
     },
+  })
+
+  revalidatePayroll()
+  return { success: true }
+}
+
+const payrollOnlySchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(1, 'Name is required').max(80),
+  role: z.string().trim().min(1, 'Role is required').max(60),
+  phone: phoneSchema,
+  payType: z.enum(['salary', 'daily', 'hourly']),
+  baseAmount: z.number().min(0),
+  momoNumber: z.string().max(40).optional().nullable(),
+  bankName: z.string().max(80).optional().nullable(),
+  bankAccount: z.string().max(40).optional().nullable(),
+  tin: z.string().max(40).optional().nullable(),
+  ssnitNumber: z.string().max(40).optional().nullable(),
+  hireDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional()
+    .nullable(),
+  payrollActive: z.boolean(),
+  notes: z.string().max(500).optional().nullable(),
+})
+
+export async function upsertPayrollOnlyEmployee(
+  input: z.infer<typeof payrollOnlySchema>,
+): Promise<PayrollActionResult> {
+  const parsed = payrollOnlySchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payroll staff.' }
+  }
+
+  const profile = await requirePayrollStaff(['owner'])
+  if (!profile?.hotel_id) return { success: false, error: 'Only owners can add payroll staff.' }
+
+  const phone = toE164(parsed.data.phone)
+  if (!phone || phone.replace(/\D/g, '').length < 9) {
+    return { success: false, error: 'Enter a valid phone number.' }
+  }
+
+  const admin = createAdminClient()
+  const hotelId = profile.hotel_id
+  let createdId: string | undefined
+  const payload = {
+    hotel_id: hotelId,
+    profile_id: null,
+    display_name: parsed.data.name.trim(),
+    job_title: parsed.data.role.trim(),
+    phone,
+    pay_type: parsed.data.payType as PayType,
+    base_amount: roundMoney(parsed.data.baseAmount),
+    momo_number: parsed.data.momoNumber?.trim() || null,
+    bank_name: parsed.data.bankName?.trim() || null,
+    bank_account: parsed.data.bankAccount?.trim() || null,
+    tin: parsed.data.tin?.trim() || null,
+    ssnit_number: parsed.data.ssnitNumber?.trim() || null,
+    hire_date: parsed.data.hireDate || null,
+    payroll_active: parsed.data.payrollActive,
+    notes: parsed.data.notes?.trim() || null,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (parsed.data.id) {
+    const { data: existing } = await admin
+      .from('employee_compensation')
+      .select('id, profile_id')
+      .eq('id', parsed.data.id)
+      .eq('hotel_id', hotelId)
+      .maybeSingle()
+
+    if (!existing) return { success: false, error: 'Payroll staff member not found.' }
+    if (existing.profile_id) {
+      return {
+        success: false,
+        error: 'This person has a software account. Edit their pay from Staff.',
+      }
+    }
+
+    const { error } = await admin
+      .from('employee_compensation')
+      .update(payload)
+      .eq('id', parsed.data.id)
+      .eq('hotel_id', hotelId)
+
+    if (error) {
+      if (error.code === '23505') {
+        return { success: false, error: 'A payroll staff member with this phone already exists.' }
+      }
+      return { success: false, error: error.message }
+    }
+  } else {
+    const { data: created, error } = await admin
+      .from('employee_compensation')
+      .insert(payload)
+      .select('id')
+      .single()
+    if (error || !created) {
+      if (error?.code === '23505') {
+        return { success: false, error: 'A payroll staff member with this phone already exists.' }
+      }
+      return { success: false, error: error?.message ?? 'Could not add payroll staff.' }
+    }
+    createdId = created.id
+  }
+
+  void writeAuditLog({
+    hotelId,
+    actorId: profile.id,
+    actorName: profile.name,
+    entityType: 'payroll',
+    entityId: parsed.data.id ?? createdId,
+    action: parsed.data.id ? 'payroll_only_updated' : 'payroll_only_created',
+    summary: `${parsed.data.id ? 'Updated' : 'Added'} payroll staff ${payload.display_name} (${payload.job_title})`,
+    details: {
+      phone,
+      payType: parsed.data.payType,
+      baseAmount: parsed.data.baseAmount,
+      payrollActive: parsed.data.payrollActive,
+    },
+  })
+
+  revalidatePayroll()
+  return { success: true }
+}
+
+export async function deletePayrollOnlyEmployee(id: string): Promise<PayrollActionResult> {
+  const parsedId = z.string().uuid().safeParse(id)
+  if (!parsedId.success) return { success: false, error: 'Invalid payroll staff.' }
+
+  const profile = await requirePayrollStaff(['owner'])
+  if (!profile?.hotel_id) return { success: false, error: 'Only owners can remove payroll staff.' }
+
+  const admin = createAdminClient()
+  const hotelId = profile.hotel_id
+  const { data: existing } = await admin
+    .from('employee_compensation')
+    .select('id, profile_id, display_name')
+    .eq('id', parsedId.data)
+    .eq('hotel_id', hotelId)
+    .maybeSingle()
+
+  if (!existing) return { success: false, error: 'Payroll staff member not found.' }
+  if (existing.profile_id) {
+    return { success: false, error: 'Software accounts are removed from Staff, not payroll.' }
+  }
+
+  const { error } = await admin
+    .from('employee_compensation')
+    .delete()
+    .eq('id', parsedId.data)
+    .eq('hotel_id', hotelId)
+
+  if (error) return { success: false, error: error.message }
+
+  void writeAuditLog({
+    hotelId,
+    actorId: profile.id,
+    actorName: profile.name,
+    entityType: 'payroll',
+    entityId: parsedId.data,
+    action: 'payroll_only_removed',
+    summary: `Removed payroll staff ${existing.display_name ?? 'staff'}`,
   })
 
   revalidatePayroll()
@@ -390,26 +557,36 @@ export async function createOrRegeneratePayRun(input?: {
     runId = createdRun.id
   }
 
-  // Load active compensation + profiles
+  // Active pay profiles, including people who are not software users.
   const { data: comps } = await admin
     .from('employee_compensation')
     .select('*')
     .eq('hotel_id', hotelId)
     .eq('payroll_active', true)
 
-  const profileIds = (comps ?? []).map((c) => c.profile_id)
-  const { data: staffProfiles } = profileIds.length
+  const linkedProfileIds = (comps ?? [])
+    .map((c) => c.profile_id)
+    .filter((id): id is string => Boolean(id))
+
+  const { data: staffProfiles } = linkedProfileIds.length
     ? await admin
         .from('profiles')
-        .select('id, is_active, name')
-        .in('id', profileIds)
+        .select('id, is_active, name, role, phone')
+        .in('id', linkedProfileIds)
         .eq('hotel_id', hotelId)
-    : { data: [] as Array<{ id: string; is_active: boolean | null; name: string }> }
+    : {
+        data: [] as Array<{
+          id: string
+          is_active: boolean | null
+          name: string
+          role: string
+          phone: string | null
+        }>,
+      }
 
   const activeIds = new Set(
     (staffProfiles ?? []).filter((p) => p.is_active !== false).map((p) => p.id),
   )
-  const activeComps = (comps ?? []).filter((c) => activeIds.has(c.profile_id))
 
   // Accrued commissions in period (after unlink so regenerate includes them)
   const { data: commissions } = await admin
@@ -428,25 +605,45 @@ export async function createOrRegeneratePayRun(input?: {
     )
   }
 
-  const allProfileIds = new Set([
-    ...activeComps.map((c) => c.profile_id),
-    ...commissionByProfile.keys(),
-  ])
+  const people = selectPayRunPeople({
+    compensation: (comps ?? []).map((c) => ({
+      id: c.id,
+      profileId: c.profile_id,
+      payrollActive: c.payroll_active,
+      baseAmount: Number(c.base_amount),
+    })),
+    activeProfileIds: activeIds,
+    commissionByProfile,
+  })
 
-  if (allProfileIds.size === 0) {
+  if (people.length === 0) {
     return {
       success: false,
-      error: 'No payroll-active staff or accrued commissions for this period. Set pay profiles first.',
+      error:
+        'No payroll-active staff or accrued commissions for this period. Add payroll staff or set pay profiles first.',
     }
   }
 
-  const compMap = new Map(activeComps.map((c) => [c.profile_id, c]))
-  const linePayloads = [...allProfileIds].map((pid) => {
-    const comp = compMap.get(pid)
-    // base_amount is the full period amount (salary monthly / agreed period total)
+  const profileById = new Map((staffProfiles ?? []).map((p) => [p.id, p]))
+  const missingNameIds = people
+    .map((person) => person.profileId)
+    .filter((id): id is string => Boolean(id && !profileById.has(id)))
+  if (missingNameIds.length) {
+    const { data: extraProfiles } = await admin
+      .from('profiles')
+      .select('id, is_active, name, role, phone')
+      .in('id', missingNameIds)
+      .eq('hotel_id', hotelId)
+    for (const extra of extraProfiles ?? []) profileById.set(extra.id, extra)
+  }
+
+  const compById = new Map((comps ?? []).map((c) => [c.id, c]))
+  const linePayloads = people.map((person) => {
+    const comp = person.compensationId ? compById.get(person.compensationId) : undefined
+    const staff = person.profileId ? profileById.get(person.profileId) : undefined
     const line = applyPayrollLine({
-      basePay: Number(comp?.base_amount ?? 0),
-      commission: commissionByProfile.get(pid) ?? 0,
+      basePay: person.baseAmount,
+      commission: person.commission,
       allowances: 0,
       otherDeductions: 0,
       cycle: payCycle,
@@ -454,7 +651,11 @@ export async function createOrRegeneratePayRun(input?: {
     return {
       hotel_id: hotelId,
       pay_run_id: runId!,
-      profile_id: pid,
+      profile_id: person.profileId,
+      compensation_id: person.compensationId,
+      worker_name: comp?.display_name || staff?.name || 'Staff',
+      worker_role: comp?.job_title || staff?.role || 'Staff',
+      worker_phone: comp?.phone || staff?.phone || null,
       base_pay: line.basePay,
       commission: line.commission,
       allowances: line.allowances,
@@ -474,7 +675,11 @@ export async function createOrRegeneratePayRun(input?: {
 
   if (lineError) return { success: false, error: lineError.message }
 
-  const lineByProfile = new Map((insertedLines ?? []).map((l) => [l.profile_id, l.id]))
+  const lineByProfile = new Map(
+    (insertedLines ?? [])
+      .filter((line) => line.profile_id)
+      .map((line) => [line.profile_id as string, line.id]),
+  )
 
   for (const entry of commissions ?? []) {
     const lineId = lineByProfile.get(entry.profile_id)

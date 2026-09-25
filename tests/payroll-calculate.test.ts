@@ -263,6 +263,7 @@ describe('payroll CSV', () => {
           hotelId: 'h1',
           payRunId: 'r1',
           profileId: 's1',
+          compensationId: null,
           basePay: 2000,
           commission: 0,
           allowances: 0,

@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useMemo, useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Banknote, Building2, Check, Copy, Download, Loader2, Mail, MessageCircle, Phone, Plus, Search, ShieldCheck, UserPlus, UserX, X } from 'lucide-react'
 import { assignManagerToProperty, inviteStaff, revokeInvite, setStaffActive, unassignManagerFromProperty, updateStaffPhone } from '@/app/actions/staff'
@@ -550,6 +551,15 @@ export function StaffManager({
               {filteredInactiveStaff.length > 0 ? ` · ${filteredInactiveStaff.length} disabled` : ''}
               {searchQuery.trim() ? ` · ${filteredStaff.length} shown` : ''}
             </p>
+            {currentProfile.role === 'owner' && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                To pay someone without a login, add them on{' '}
+                <Link href="/owner/payroll" className="font-semibold text-primary hover:underline">
+                  Payroll
+                </Link>
+                .
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {allStaff.length > 0 && (

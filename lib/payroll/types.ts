@@ -1,5 +1,3 @@
-import type { UserRole } from '@/types'
-
 export type PayType = 'salary' | 'daily' | 'hourly'
 export type PayCycle = 'monthly' | 'biweekly' | 'weekly'
 export type PayPeriodStatus = 'open' | 'closed'
@@ -12,7 +10,8 @@ export type CommissionEntryStatus = 'accrued' | 'included' | 'void'
 export interface EmployeeCompensationRow {
   id: string
   hotelId: string
-  profileId: string
+  /** Null when this person is paid without a software account. */
+  profileId: string | null
   payType: PayType
   baseAmount: number
   currency: string
@@ -24,9 +23,13 @@ export interface EmployeeCompensationRow {
   hireDate: string | null
   payrollActive: boolean
   notes: string | null
+  /** Payroll-only identity. Software accounts use the joined profile. */
+  phone: string | null
+  jobTitle: string | null
+  offSystem: boolean
   /** Joined from profiles when loaded with staff */
   staffName?: string
-  staffRole?: UserRole
+  staffRole?: string
   staffSpecialty?: string | null
   staffEmail?: string | null
   staffActive?: boolean
@@ -69,7 +72,8 @@ export interface PayRunLineRow {
   id: string
   hotelId: string
   payRunId: string
-  profileId: string
+  profileId: string | null
+  compensationId: string | null
   basePay: number
   commission: number
   allowances: number
@@ -82,7 +86,7 @@ export interface PayRunLineRow {
   overrideReason: string | null
   notes: string | null
   staffName: string
-  staffRole: UserRole
+  staffRole: string
   staffSpecialty: string | null
   profileImagePath: string | null
   momoNumber?: string | null

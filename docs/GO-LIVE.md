@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
 
 ## 1. Supabase migrations
 
-Apply all **88** migrations in `supabase/migrations/` (`001` → `088`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`.
+Apply all **89** migrations in `supabase/migrations/` (`001` → `089`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`.
 
 **Fresh project:**
 
@@ -110,6 +110,16 @@ FROM pg_constraint c
 JOIN pg_class t ON t.oid = c.conrelid
 WHERE t.relname = 'reservations' AND c.conname = 'reservations_channel_check';
 -- Must include 'emergency_gap'. If missing, apply 088_emergency_gap_channel.sql.
+
+-- Payroll-only staff (089)
+SELECT column_name, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name = 'employee_compensation'
+  AND column_name IN ('profile_id', 'display_name', 'job_title', 'phone')
+ORDER BY column_name;
+-- Expect display_name, job_title, phone, and profile_id nullable (YES).
+-- If missing, apply 089_payroll_off_system_staff.sql.
 
 -- Desk payment void status (083)
 SELECT pg_get_constraintdef(c.oid)

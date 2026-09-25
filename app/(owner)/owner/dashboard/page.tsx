@@ -15,7 +15,6 @@ import { GuestRequestsPanel } from '@/components/dashboard/guest-requests-panel'
 import { getHousekeepingTasks } from '@/lib/data/housekeeping'
 import { countOverdueTasks } from '@/lib/housekeeping/task-view'
 import { FrontDeskOpsSection } from '@/components/dashboard/front-desk-ops-section'
-import { RoleWayfindingPanel } from '@/components/dashboard/role-wayfinding-panel'
 import { parseOpsDate } from '@/lib/dates/ops-date'
 import { loadFrontDeskOpsContext } from '@/lib/data/load-front-desk-ops'
 import {
@@ -38,9 +37,7 @@ import { OpsCalendarPanel } from '@/components/dashboard/ops-calendar-panel'
 import { createClient } from '@/lib/supabase/server'
 import { loadOpsCalendarEvents, opsCalendarWeekRange } from '@/lib/data/ops-calendar'
 import { todayISO } from '@/lib/stays/helpers'
-import { getRecentDeadNotifications } from '@/lib/data/notification-outbox'
 import { getOwnerPaymentVoidAttention } from '@/lib/data/payment-void-alerts'
-import { DeliveryIssuesPanel } from '@/components/dashboard/delivery-issues-panel'
 
 const OWNER_HASH_TO_TAB: Record<string, string> = {
   'guest-feedback': 'guest-reviews',
@@ -76,11 +73,10 @@ export default async function DashboardPage({
     : []
 
   const supabase = await createClient()
-  const [guestFeedback, occupancyToday, lowStockCount, deadNotifications, guestRequests, paymentVoidAlerts] = await Promise.all([
+  const [guestFeedback, occupancyToday, lowStockCount, guestRequests, paymentVoidAlerts] = await Promise.all([
     hotelId ? loadHotelGuestFeedback(hotelId) : null,
     hotelId ? getOccupancyToday(supabase, hotelId) : undefined,
     hotelId ? countLowStockForHotel(hotelId) : 0,
-    hotelId ? getRecentDeadNotifications(hotelId) : [],
     hotelId ? loadHotelGuestRequests(hotelId) : [],
     getOwnerPaymentVoidAttention(),
   ])
@@ -123,7 +119,6 @@ export default async function DashboardPage({
       </DashboardHero>
 
       <div className="page-content-stack page-shell--after-hero">
-        <RoleWayfindingPanel role="owner" />
         <section className="dashboard-section dashboard-section--compact">
           <FrontDeskOpsSection
             routePrefix="/owner"
@@ -178,10 +173,9 @@ export default async function DashboardPage({
                 <section className="dashboard-section dashboard-section--compact space-y-4">
                   <SectionHeading
                     title="Housekeeping & schedule"
-                    description="Secondary to revenue — open tasks, failed guest messages when any, and this week’s ops calendar."
+                    description="Secondary to revenue — open tasks and this week’s ops calendar."
                   />
                   <OperationsSummary tasks={tasks} />
-                  <DeliveryIssuesPanel items={deadNotifications} />
                   <OpsCalendarPanel events={opsCalendarEvents} canManage />
                   <DashboardMoreLinks />
                 </section>

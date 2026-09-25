@@ -11,13 +11,15 @@ import type {
   PayRunLineRow,
   PayRunRow,
 } from '@/lib/payroll/types'
-import type { UserRole } from '@/types'
 
 function mapCompensation(
   row: {
     id: string
     hotel_id: string
-    profile_id: string
+    profile_id: string | null
+    display_name?: string | null
+    job_title?: string | null
+    phone?: string | null
     pay_type: string
     base_amount: number
     currency: string
@@ -32,13 +34,14 @@ function mapCompensation(
   },
   profile?: {
     name: string
-    role: UserRole
+    role: string
     specialty: string | null
     email: string
     is_active: boolean | null
     profile_image_path: string | null
   },
 ): EmployeeCompensationRow {
+  const offSystem = !row.profile_id
   return {
     id: row.id,
     hotelId: row.hotel_id,
@@ -54,11 +57,14 @@ function mapCompensation(
     hireDate: row.hire_date,
     payrollActive: row.payroll_active,
     notes: row.notes,
-    staffName: profile?.name,
-    staffRole: profile?.role,
+    phone: row.phone ?? null,
+    jobTitle: row.job_title ?? null,
+    offSystem,
+    staffName: profile?.name ?? row.display_name ?? undefined,
+    staffRole: profile?.role ?? row.job_title ?? undefined,
     staffSpecialty: profile?.specialty,
     staffEmail: profile?.email,
-    staffActive: profile?.is_active !== false,
+    staffActive: profile ? profile.is_active !== false : true,
     profileImagePath: profile?.profile_image_path ?? null,
   }
 }
@@ -203,10 +209,17 @@ export async function loadPayrollOverview(
 
   const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]))
   const compensation = (compensationRows ?? []).map((row) =>
-    mapCompensation(row, profileMap.get(row.profile_id) as Parameters<typeof mapCompensation>[1]),
+    mapCompensation(
+      row,
+      row.profile_id
+        ? (profileMap.get(row.profile_id) as Parameters<typeof mapCompensation>[1])
+        : undefined,
+    ),
   )
 
-  const activeStaffCount = (profiles ?? []).filter((p) => p.is_active !== false).length
+  const offSystemCount = compensation.filter((c) => c.offSystem).length
+  const activeStaffCount =
+    (profiles ?? []).filter((p) => p.is_active !== false).length + offSystemCount
   const payrollActiveCount = compensation.filter((c) => c.payrollActive && c.staffActive !== false)
     .length
 
@@ -273,7 +286,9 @@ export async function loadPayrollOverview(
         .eq('hotel_id', hotelId)
         .order('created_at', { ascending: true })
 
-      const lineProfileIds = (lineRows ?? []).map((l) => l.profile_id)
+      const lineProfileIds = (lineRows ?? [])
+        .map((l) => l.profile_id)
+        .filter((id): id is string => Boolean(id))
       const missingIds = lineProfileIds.filter((id) => !profileMap.has(id))
       if (missingIds.length) {
         const { data: extra } = await admin
@@ -283,16 +298,22 @@ export async function loadPayrollOverview(
         for (const p of extra ?? []) profileMap.set(p.id, p)
       }
 
-      const compByProfile = new Map(compensation.map((c) => [c.profileId, c]))
+      const compByProfile = new Map(
+        compensation.filter((c) => c.profileId).map((c) => [c.profileId as string, c]),
+      )
+      const compById = new Map(compensation.map((c) => [c.id, c]))
 
       lines = (lineRows ?? []).map((l) => {
-        const p = profileMap.get(l.profile_id)
-        const comp = compByProfile.get(l.profile_id)
+        const p = l.profile_id ? profileMap.get(l.profile_id) : undefined
+        const comp =
+          (l.compensation_id ? compById.get(l.compensation_id) : undefined) ??
+          (l.profile_id ? compByProfile.get(l.profile_id) : undefined)
         return {
           id: l.id,
           hotelId: l.hotel_id,
           payRunId: l.pay_run_id,
           profileId: l.profile_id,
+          compensationId: l.compensation_id ?? null,
           basePay: Number(l.base_pay),
           commission: Number(l.commission),
           allowances: Number(l.allowances),
@@ -304,8 +325,8 @@ export async function loadPayrollOverview(
           status: l.status as PayRunLineRow['status'],
           overrideReason: l.override_reason,
           notes: l.notes,
-          staffName: p?.name ?? 'Staff',
-          staffRole: (p?.role as UserRole) ?? 'technician',
+          staffName: l.worker_name || p?.name || comp?.staffName || 'Staff',
+          staffRole: l.worker_role || p?.role || comp?.jobTitle || 'Staff',
           staffSpecialty: p?.specialty ?? null,
           profileImagePath: p?.profile_image_path ?? null,
           // Disbursement details are owner-only in the client payload
@@ -491,7 +512,7 @@ export async function loadCompensationForProfile(
     profile
       ? {
           name: profile.name,
-          role: profile.role as UserRole,
+          role: profile.role,
           specialty: profile.specialty,
           email: profile.email,
           is_active: profile.is_active,

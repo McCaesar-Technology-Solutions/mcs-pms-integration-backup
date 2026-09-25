@@ -219,8 +219,8 @@ export function BillingOverview({
   const pendingAmount = rows
     .filter((inv) => inv.status === 'pending' || inv.status === 'overdue')
     .reduce((sum, inv) => sum + inv.amount, 0)
-
-  const collectionRate = totalRevenue > 0 ? (paidAmount / totalRevenue) * 100 : 0
+  const paidCount = rows.filter((inv) => inv.status === 'paid').length
+  const pendingCount = rows.filter((inv) => inv.status === 'pending' || inv.status === 'overdue').length
 
   const filteredInvoices = useMemo(() => {
     const q = textFilter.trim().toLowerCase()
@@ -441,34 +441,26 @@ export function BillingOverview({
         ]}
       />
       {showKpis && (
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <div className="surface-card stat-tile stat-tile-emerald p-6">
+      <div className="mb-8 grid grid-cols-1 items-stretch gap-4 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="surface-card stat-tile stat-tile-emerald flex flex-col justify-between p-7 md:p-8">
           <p className="text-sm font-medium text-muted-foreground">Total revenue</p>
-          <p className={`text-3xl font-bold text-foreground mt-3 ${MONEY_CLASS}`}>{formatGhsCompact(totalRevenue)}</p>
-          <div className="flex items-center gap-2 mt-4 text-amber-600 text-sm font-medium">
+          <p className={`mt-4 text-4xl font-bold tracking-tight text-foreground md:text-5xl ${MONEY_CLASS}`}>{formatGhsCompact(totalRevenue)}</p>
+          <div className="mt-6 flex items-center gap-2 text-sm font-medium text-amber-600">
             <TrendingUp className="h-4 w-4" />
             {new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
           </div>
         </div>
 
-        <div className="surface-card stat-tile stat-tile-blue p-6">
+        <div className="surface-card stat-tile stat-tile-blue p-5">
           <p className="text-sm font-medium text-muted-foreground">Paid invoices</p>
-          <p className={`text-3xl font-bold text-foreground mt-3 ${MONEY_CLASS}`}>{formatGhsCompact(paidAmount)}</p>
-          <p className="text-xs text-muted-foreground mt-2">{rows.filter((inv) => inv.status === 'paid').length} invoices</p>
+          <p className={`mt-2 text-2xl font-semibold text-foreground ${MONEY_CLASS}`}>{formatGhsCompact(paidAmount)}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{paidCount} invoices</p>
         </div>
 
-        <div className="surface-card stat-tile stat-tile-amber p-6">
+        <div className="surface-card stat-tile stat-tile-amber p-5">
           <p className="text-sm font-medium text-muted-foreground">Pending invoices</p>
-          <p className={`text-3xl font-bold text-foreground mt-3 ${MONEY_CLASS}`}>{formatGhsCompact(pendingAmount)}</p>
-          <p className="text-xs text-muted-foreground mt-2">{rows.filter((inv) => inv.status === 'pending' || inv.status === 'overdue').length} invoices</p>
-        </div>
-
-        <div className="surface-card stat-tile stat-tile-purple p-6">
-          <p className="text-sm font-medium text-muted-foreground">Collection rate</p>
-          <p className="text-3xl font-bold text-foreground mt-3">{Math.round(collectionRate)}%</p>
-          <div className="w-full bg-secondary rounded-full h-2 mt-4">
-            <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${collectionRate}%` }}></div>
-          </div>
+          <p className={`mt-2 text-2xl font-semibold text-foreground ${MONEY_CLASS}`}>{formatGhsCompact(pendingAmount)}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{pendingCount} invoices</p>
         </div>
       </div>
       )}

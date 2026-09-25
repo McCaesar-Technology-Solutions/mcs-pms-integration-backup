@@ -186,8 +186,9 @@ export const ownerHelpTopics: HelpTopic[] = [
     title: 'Run staff payroll',
     summary: 'Pay profiles, SSNIT, PAYE, commissions from cleans, and payouts.',
     steps: [
-      'Staff → Set pay on each team member (base pay, MoMo/bank, TIN/SSNIT).',
-      'Payroll → add a housekeeping commission rule if cleaners earn per job.',
+      'Staff → Set pay on each software user (base pay, MoMo/bank, TIN/SSNIT).',
+      'Payroll → Add payroll staff for people who should be paid without a login (name, role, phone). This does not invite them.',
+      'Payroll → add a housekeeping commission rule if cleaners earn per job. Commission stays on software accounts.',
       'Run payroll for the period, review lines, approve, then mark paid.',
       'SSNIT is 5.5% of basic (staff deduction) plus 13% employer (hotel cost). Remittance is 18.5%. Commission and allowances are not in the SSNIT base.',
       'PAYE is calculated after SSNIT: chargeable income is gross cash (basic + commission + allowances) minus the 5.5% staff SSNIT, then 2026 GRA monthly bands. Weekly/biweekly pay is converted to a monthly equivalent, taxed, then scaled back. Extra provident-fund relief (up to 16.5%) is not in this version.',
@@ -195,7 +196,7 @@ export const ownerHelpTopics: HelpTopic[] = [
     ],
     href: '/owner/payroll',
     hrefLabel: 'Open payroll',
-    keywords: ['payroll', 'salary', 'commission', 'payslip', 'wages', 'ssnit', 'paye', 'gra'],
+    keywords: ['payroll', 'salary', 'commission', 'payslip', 'wages', 'ssnit', 'paye', 'gra', 'no login'],
     pathPrefixes: ['/owner/payroll', '/owner/staff'],
   },
   {

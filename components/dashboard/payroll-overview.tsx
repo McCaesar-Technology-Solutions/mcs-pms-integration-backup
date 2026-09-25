@@ -19,6 +19,7 @@ import {
   approvePayRun,
   createOrRegeneratePayRun,
   deleteCommissionRule,
+  deletePayrollOnlyEmployee,
   getCommissionEntriesForLine,
   markPayRunPaid,
   submitPayRunForApproval,
@@ -26,6 +27,7 @@ import {
   upsertCommissionRule,
 } from '@/app/actions/payroll'
 import { PayrollHistoryChart } from '@/components/dashboard/payroll-history-chart'
+import { PayrollOnlyStaffDialog } from '@/components/dashboard/payroll-only-staff-dialog'
 import { DataEmptyState } from '@/components/dashboard/data-empty-state'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
 import { FormField, APP_FIELD_CLASS } from '@/components/ui/form-field'
@@ -44,6 +46,7 @@ import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/pays
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
 import type {
   CommissionRuleRow,
+  EmployeeCompensationRow,
   PayCycle,
   PayRunLineRow,
   PayrollOverviewData,
@@ -83,6 +86,12 @@ function TrendPill({ value }: { value: number | null }) {
   )
 }
 
+function roleChip(role: string) {
+  const known = ROLE_BADGE[role as UserRole]
+  if (known) return known
+  return { label: role || 'Staff', chip: 'bg-secondary text-foreground' }
+}
+
 function initials(name: string) {
   return name
     .split(' ')
@@ -107,6 +116,10 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
   >([])
   const [ruleOpen, setRuleOpen] = useState(false)
   const [editingRule, setEditingRule] = useState<CommissionRuleRow | null>(null)
+  const [payrollOnlyOpen, setPayrollOnlyOpen] = useState(false)
+  const [editingPayrollOnly, setEditingPayrollOnly] = useState<EmployeeCompensationRow | null>(null)
+
+  const offSystemStaff = data.compensation.filter((row) => row.offSystem)
 
   const canManageRates = role === 'owner'
   const canApprove = role === 'owner'
@@ -281,7 +294,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       commissions: commissionDetail.map((c) => ({
         id: c.id,
         hotelId: line.hotelId,
-        profileId: line.profileId,
+        profileId: line.profileId ?? '',
         ruleId: null,
         sourceType: 'manual' as const,
         sourceId: null,
@@ -591,6 +604,89 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
         </div>
       )}
 
+      {(canManageRates || offSystemStaff.length > 0) && (
+        <div className="surface-card">
+          <div className="surface-card-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Payroll staff without a login</h3>
+              <p className="text-xs text-muted-foreground">
+                Name, role, and phone only. They are paid here and are not invited into the software.
+              </p>
+            </div>
+            {canManageRates && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPayrollOnly(null)
+                  setPayrollOnlyOpen(true)
+                }}
+                className="app-btn app-btn-primary inline-flex items-center gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add payroll staff
+              </button>
+            )}
+          </div>
+          {offSystemStaff.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground">
+              No payroll-only staff yet. Use this for cooks, security, and anyone who should be paid
+              without a login.
+            </p>
+          ) : (
+            <ul className="soft-list px-4 pb-4">
+              {offSystemStaff.map((person) => (
+                <li
+                  key={person.id}
+                  className="soft-list-item flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-foreground">{person.staffName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {person.jobTitle || person.staffRole}
+                      {person.phone ? ` · ${person.phone}` : ''}
+                      {!person.payrollActive ? ' · not in runs' : ''}
+                    </p>
+                  </div>
+                  {canManageRates && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-primary hover:underline"
+                        onClick={() => {
+                          setEditingPayrollOnly(person)
+                          setPayrollOnlyOpen(true)
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-destructive hover:underline"
+                        onClick={() => {
+                          if (
+                            !window.confirm(
+                              `Remove ${person.staffName ?? 'this person'} from payroll? Past pay runs keep their name.`,
+                            )
+                          ) {
+                            return
+                          }
+                          runAction(
+                            () => deletePayrollOnlyEmployee(person.id),
+                            'Removed from payroll',
+                          )
+                        }}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
       {/* Employee table */}
       <div className="surface-card">
         <div className="surface-card-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -621,11 +717,23 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             </div>
             <Link
               href={staffInviteHref}
-              className="app-btn app-btn-primary inline-flex items-center gap-1.5 text-xs"
+              className="app-btn app-btn-secondary inline-flex items-center gap-1.5 text-xs"
             >
-              <Plus className="h-3.5 w-3.5" />
               Set pay profile
             </Link>
+            {canManageRates && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPayrollOnly(null)
+                  setPayrollOnlyOpen(true)
+                }}
+                className="app-btn app-btn-primary inline-flex items-center gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add payroll staff
+              </button>
+            )}
           </div>
         </div>
 
@@ -672,7 +780,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 </thead>
                 <tbody>
                   {filteredLines.map((line) => {
-                    const badge = ROLE_BADGE[line.staffRole]
+                    const badge = roleChip(line.staffRole)
                     const selectedRow = selected.has(line.id)
                     return (
                       <tr
@@ -767,7 +875,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                       <div>
                         <p className="font-semibold text-foreground">{line.staffName}</p>
                         <p className="text-xs text-muted-foreground">
-                          {line.staffSpecialty || ROLE_BADGE[line.staffRole].label}
+                          {line.staffSpecialty || roleChip(line.staffRole).label}
                         </p>
                       </div>
                     </div>
@@ -959,6 +1067,18 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             </button>
           </ModalFooter>
         </CenteredModal>
+      )}
+
+      {payrollOnlyOpen && (
+        <PayrollOnlyStaffDialog
+          key={editingPayrollOnly?.id ?? 'new'}
+          open
+          initial={editingPayrollOnly}
+          onClose={() => {
+            setPayrollOnlyOpen(false)
+            setEditingPayrollOnly(null)
+          }}
+        />
       )}
 
       {ruleOpen && (

@@ -2779,7 +2779,10 @@ export type Database = {
         Row: {
           id: string
           hotel_id: string
-          profile_id: string
+          profile_id: string | null
+          display_name: string | null
+          job_title: string | null
+          phone: string | null
           pay_type: 'salary' | 'daily' | 'hourly'
           base_amount: number
           currency: string
@@ -2797,7 +2800,10 @@ export type Database = {
         Insert: {
           id?: string
           hotel_id: string
-          profile_id: string
+          profile_id?: string | null
+          display_name?: string | null
+          job_title?: string | null
+          phone?: string | null
           pay_type?: 'salary' | 'daily' | 'hourly'
           base_amount?: number
           currency?: string
@@ -2815,7 +2821,10 @@ export type Database = {
         Update: {
           id?: string
           hotel_id?: string
-          profile_id?: string
+          profile_id?: string | null
+          display_name?: string | null
+          job_title?: string | null
+          phone?: string | null
           pay_type?: 'salary' | 'daily' | 'hourly'
           base_amount?: number
           currency?: string
@@ -2945,7 +2954,11 @@ export type Database = {
           id: string
           hotel_id: string
           pay_run_id: string
-          profile_id: string
+          profile_id: string | null
+          compensation_id: string | null
+          worker_name: string | null
+          worker_role: string | null
+          worker_phone: string | null
           base_pay: number
           commission: number
           allowances: number
@@ -2964,7 +2977,11 @@ export type Database = {
           id?: string
           hotel_id: string
           pay_run_id: string
-          profile_id: string
+          profile_id?: string | null
+          compensation_id?: string | null
+          worker_name?: string | null
+          worker_role?: string | null
+          worker_phone?: string | null
           base_pay?: number
           commission?: number
           allowances?: number
@@ -2983,7 +3000,11 @@ export type Database = {
           id?: string
           hotel_id?: string
           pay_run_id?: string
-          profile_id?: string
+          profile_id?: string | null
+          compensation_id?: string | null
+          worker_name?: string | null
+          worker_role?: string | null
+          worker_phone?: string | null
           base_pay?: number
           commission?: number
           allowances?: number

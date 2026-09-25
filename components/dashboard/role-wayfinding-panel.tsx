@@ -7,16 +7,6 @@ interface RoleWayfindingPanelProps {
 
 export function RoleWayfindingPanel({ role }: RoleWayfindingPanelProps) {
   switch (role) {
-    case 'owner':
-      return (
-        <WayfindingTip id="nav-basics" role={role} title="Find anything quickly">
-          Press <kbd className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold">⌘K</kbd> (or{' '}
-          <kbd className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold">Ctrl+K</kbd>) to search live
-          data — guests, rooms, bookings, complaints, and more. Guest requests from the portal are on the dashboard{' '}
-          <strong className="font-semibold text-foreground">Requests</strong> tab. Portal Wi‑Fi and rules stay in{' '}
-          <strong className="font-semibold text-foreground">Settings → Guest portal</strong>.
-        </WayfindingTip>
-      )
     case 'manager':
       return (
         <WayfindingTip id="nav-basics" role={role} title="Requests vs portal settings">

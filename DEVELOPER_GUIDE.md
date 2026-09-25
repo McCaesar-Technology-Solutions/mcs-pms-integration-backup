@@ -40,7 +40,7 @@ lib/
 └── help/topics/            in-app Help (keep in lockstep with docs/*-guide.md)
 
 types/index.ts              shared TypeScript types
-supabase/migrations/        numbered SQL (`001`–`088`)
+supabase/migrations/        numbered SQL (`001`–`089`)
 docs/adr/                   standing decisions
 docs/specs/                 full-loop feature specs
 ```
