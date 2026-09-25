@@ -4,7 +4,6 @@ import { DashboardHero } from '@/components/dashboard/dashboard-hero'
 import { DashboardToolbar } from '@/components/dashboard/dashboard-toolbar'
 import { SectionHeading } from '@/components/dashboard/section-heading'
 import { TasksList } from '@/components/dashboard/tasks-list'
-import { NotificationLogPanel } from '@/components/dashboard/notification-log-panel'
 import { AuditLogPanel } from '@/components/dashboard/audit-log-panel'
 import { GuestRulesPanel } from '@/components/dashboard/guest-rules-panel'
 import { GuestPortalSettingsPanel } from '@/components/dashboard/guest-portal-settings-panel'
@@ -22,7 +21,6 @@ import { getDashboardData } from '@/lib/data/dashboard'
 import { getHousekeepingTasks } from '@/lib/data/housekeeping'
 import { countOverdueTasks } from '@/lib/housekeeping/task-view'
 import { countLowStockForHotel } from '@/lib/data/inventory'
-import { getNotificationLog } from '@/lib/data/notification-log'
 import { getAuditLog } from '@/lib/data/audit-log'
 import { FrontDeskOpsSection } from '@/components/dashboard/front-desk-ops-section'
 import { RoleWayfindingPanel } from '@/components/dashboard/role-wayfinding-panel'
@@ -64,12 +62,11 @@ export default async function ManagerDashboardPage({
   const frontDesk = await loadFrontDeskOpsContext(opsDateParam)
   const opsDate = frontDesk?.opsDate ?? parseOpsDate(opsDateParam)
 
-  const [complaints, { metrics, reservations, hotelId }, tasks, notificationLog, auditLog, nightAudits, monthlyAudits, yearlyAudits, monthClosed, yearClosed] =
+  const [complaints, { metrics, reservations, hotelId }, tasks, auditLog, nightAudits, monthlyAudits, yearlyAudits, monthClosed, yearClosed] =
     await Promise.all([
       fetchHotelComplaints(),
       getDashboardData(),
       getHousekeepingTasks(),
-      getNotificationLog(50),
       getAuditLog(50),
       getRecentNightAudits(),
       getPeriodAudits('monthly'),
@@ -256,12 +253,7 @@ export default async function ManagerDashboardPage({
                 />
               </section>
             ),
-            activity: (
-              <div className="dashboard-split-grid">
-                <AuditLogPanel entries={auditLog} />
-                <NotificationLogPanel entries={notificationLog} />
-              </div>
-            ),
+            activity: <AuditLogPanel entries={auditLog} />,
         }}
       />
       </div>

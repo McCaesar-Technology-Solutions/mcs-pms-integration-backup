@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { Bell, Mail } from 'lucide-react'
 import {
   EMAIL_PREF_GROUPS,
@@ -83,14 +82,7 @@ export function ManagerNotificationSummary({
         </div>
       </div>
       <div className="surface-card-footer">
-        Contact the property owner to change alert preferences. View recent deliveries on the{' '}
-        <Link
-          href="/manager/dashboard#sms-log"
-          className="font-semibold text-[var(--comp-teal)] hover:underline"
-        >
-          Activity tab
-        </Link>
-        .
+        Contact the property owner to change alert preferences.
       </div>
     </div>
   )

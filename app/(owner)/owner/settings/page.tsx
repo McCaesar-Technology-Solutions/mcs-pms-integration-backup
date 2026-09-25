@@ -1,7 +1,6 @@
 import { SettingsPanel } from '@/components/dashboard/settings-panel'
 import { NotificationPreferencesPanel } from '@/components/dashboard/notification-preferences-panel'
 import { EmailNotificationPreferencesPanel } from '@/components/dashboard/email-notification-preferences-panel'
-import { NotificationLogPanel } from '@/components/dashboard/notification-log-panel'
 import { AuditLogPanel } from '@/components/dashboard/audit-log-panel'
 import { GuestRulesPanel } from '@/components/dashboard/guest-rules-panel'
 import { GuestPortalSettingsPanel } from '@/components/dashboard/guest-portal-settings-panel'
@@ -13,7 +12,6 @@ import { getActiveHotelSettings } from '@/lib/data/settings'
 import { getChannelIcalFeeds } from '@/lib/data/channel-ical'
 import { getWebsiteListingMaps } from '@/lib/data/website-listing-maps'
 import { WebsiteListingMapsPanel } from '@/components/dashboard/website-listing-maps-panel'
-import { getNotificationLog } from '@/lib/data/notification-log'
 import { getAuditLog } from '@/lib/data/audit-log'
 import { getProfile } from '@/lib/auth/get-profile'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -31,9 +29,8 @@ const SETTINGS_HASH_TO_TAB: Record<string, string> = {
 
 export default async function SettingsPage() {
   const hotelSettings = await getActiveHotelSettings()
-  const [profile, notificationLog, auditLog, channelFeeds, listingMaps, rooms] = await Promise.all([
+  const [profile, auditLog, channelFeeds, listingMaps, rooms] = await Promise.all([
     getProfile(),
-    getNotificationLog(50),
     getAuditLog(50),
     hotelSettings ? getChannelIcalFeeds(hotelSettings.id) : Promise.resolve([]),
     hotelSettings ? getWebsiteListingMaps(hotelSettings.id) : Promise.resolve([]),
@@ -129,12 +126,7 @@ export default async function SettingsPage() {
                 Add a property first to configure alerts.
               </p>
             ),
-          activity: (
-            <div className="grid gap-6 xl:grid-cols-2">
-              <AuditLogPanel entries={auditLog} />
-              <NotificationLogPanel entries={notificationLog} />
-            </div>
-          ),
+          activity: <AuditLogPanel entries={auditLog} />,
         }}
       />
     </div>

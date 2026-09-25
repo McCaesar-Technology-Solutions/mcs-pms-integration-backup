@@ -1,5 +1,10 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { withSentryConfig } from '@sentry/nextjs'
 import { getSecurityHeaders } from './lib/security/csp.mjs'
+
+/** This config file's directory. Do not infer the root from a parent lockfile. */
+const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 
 function supabaseImageRemotePattern() {
   const raw = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()
@@ -21,6 +26,11 @@ const supabaseRemote = supabaseImageRemotePattern()
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // An empty package-lock.json in the home directory otherwise becomes the
+  // Turbopack root, and the dev server watches the entire home folder.
+  turbopack: {
+    root: projectRoot,
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     ...(supabaseRemote ? { remotePatterns: [supabaseRemote] } : {}),

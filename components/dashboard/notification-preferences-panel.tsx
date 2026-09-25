@@ -63,9 +63,7 @@ export function NotificationPreferencesPanel({
             <h3 className="text-lg font-semibold text-foreground">SMS notifications</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
               Toggles are saved per property and enforced before every SMS. Staff invites and
-              security codes (2FA) always send. Disabled alerts appear as{' '}
-              <span className="font-semibold text-foreground">skipped</span> in the message log
-              below.
+              security codes (2FA) always send. Disabled alerts are not sent.
             </p>
           </div>
         </div>
