@@ -2,11 +2,18 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/types'
 import { createClient } from '@/lib/supabase/server'
 import { getProfile } from '@/lib/auth/get-profile'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoRoomCategories } from '@/lib/demo/page-data'
 import type { RoomCategory } from '@/types'
 
 type AdminClient = SupabaseClient<Database>
 
 export async function getRoomCategories(): Promise<RoomCategory[]> {
+  {
+    const demo = demoRead(() => getDemoRoomCategories())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
 

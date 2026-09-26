@@ -1,4 +1,6 @@
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoGuestFeedback } from '@/lib/demo/page-data'
 
 export interface GuestFeedbackRow {
   id: string
@@ -20,6 +22,10 @@ export async function loadHotelGuestFeedback(
   hotelId: string,
   limit = 15,
 ): Promise<GuestFeedbackSummary> {
+  {
+    const demo = demoRead(() => getDemoGuestFeedback(limit))
+    if (isDemoHit(demo)) return demo
+  }
   const empty: GuestFeedbackSummary = {
     averageRating: null,
     totalCount: 0,

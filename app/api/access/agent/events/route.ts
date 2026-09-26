@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { z } from 'zod'
 import { authenticateAccessAgent } from '@/lib/access/agent-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -19,6 +20,8 @@ const bodySchema = z.object({
 })
 
 export async function POST(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   const auth = await authenticateAccessAgent(request)
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status })

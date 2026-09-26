@@ -4,10 +4,11 @@ import { TechnicianMessagesClient } from '@/components/staff-messages/technician
 import { getProfile } from '@/lib/auth/get-profile'
 import { loadStaffConversations } from '@/lib/data/staff-conversations'
 import { getStaffData } from '@/lib/data/staff'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function TechnicianMessagesPage() {
   const profile = await getProfile()
-  if (!profile?.hotel_id) redirect('/login')
+  if (!profile?.hotel_id) redirect(loginPath())
 
   const [staffConversations, { staff }] = await Promise.all([
     loadStaffConversations(profile.hotel_id, profile.id, profile.role),

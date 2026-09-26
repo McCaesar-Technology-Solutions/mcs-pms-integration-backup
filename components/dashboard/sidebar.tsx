@@ -190,12 +190,17 @@ export default function Sidebar({
             aria-label={productName}
           >
             <SidebarLogo compact={isCollapsedRail} />
-            {(!isCollapsedRail || isDrawer) && (
+            {(!isCollapsedRail || isDrawer) &&
+              !productName.toLowerCase().includes('roomtral') && (
               <div className="min-w-0 flex-1">
                 <p className="sidebar-brand-title">
                   <span className="text-[var(--accent)]">{productName.toUpperCase()}</span>
                 </p>
               </div>
+            )}
+            {(!isCollapsedRail || isDrawer) &&
+              productName.toLowerCase().includes('roomtral') && (
+              <span className="sr-only">{productName}</span>
             )}
             {isDrawer && (
               <button

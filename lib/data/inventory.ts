@@ -6,6 +6,8 @@ import {
   loadInventoryMovements,
   type InventoryMovementRow,
 } from '@/lib/inventory/movements'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoInventoryPageData, getDemoLowStockCount, getDemoInventoryItems, getDemoInventoryMovements, getDemoMovementsThisWeek } from '@/lib/demo/page-data'
 
 export interface InventoryRow {
   id: string
@@ -23,6 +25,10 @@ export interface InventoryRow {
 export type InventorySort = 'name' | 'low_stock' | 'category'
 
 export async function loadInventoryItems(hotelId: string): Promise<InventoryRow[]> {
+  {
+    const demo = demoRead(() => getDemoInventoryItems())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return []
@@ -89,11 +95,19 @@ export function countLowStockItems(items: InventoryRow[]): number {
 }
 
 export async function countLowStockForHotel(hotelId: string): Promise<number> {
+  {
+    const demo = demoRead(() => getDemoLowStockCount())
+    if (isDemoHit(demo)) return demo
+  }
   const items = await loadInventoryItems(hotelId)
   return countLowStockItems(items)
 }
 
 export async function countInventoryMovementsThisWeek(hotelId: string): Promise<number> {
+  {
+    const demo = demoRead(() => getDemoMovementsThisWeek())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return 0
@@ -108,6 +122,10 @@ export async function loadRecentInventoryMovements(
   hotelId: string,
   itemId?: string,
 ): Promise<InventoryMovementRow[]> {
+  {
+    const demo = demoRead(() => getDemoInventoryMovements(itemId))
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return []
@@ -137,6 +155,10 @@ export async function loadInventoryPageData(hotelId: string): Promise<{
   movements: InventoryMovementRow[]
   movementsThisWeek: number
 }> {
+  {
+    const demo = demoRead(() => getDemoInventoryPageData())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const [items, movements, movementsThisWeek] = await Promise.all([
       loadInventoryItems(hotelId),

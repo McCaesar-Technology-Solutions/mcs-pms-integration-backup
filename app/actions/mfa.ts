@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ROLE_HOME } from '@/lib/auth/roles'
@@ -47,6 +49,8 @@ import {
 } from '@/lib/notifications/mfa-phone-channels'
 import { phoneSchema } from '@/lib/phone'
 import type { UserRole } from '@/types'
+import { isDemoSession, loadDemoStaffIdentity } from '@/lib/demo/identity'
+import { loginPath } from '@/lib/auth/paths'
 
 export type MfaActionResult<T = void> =
   | { success: true; data?: T }
@@ -79,6 +83,29 @@ function mfaActionError(err: unknown, fallback: string): string {
 
 async function requireStaffContext() {
   const supabase = await createClient()
+  if (isDemoSession()) {
+    const demo = await loadDemoStaffIdentity()
+    if (!demo) return { supabase, user: null, profile: null as StaffProfile | null }
+    const p = demo.profile
+    const method =
+      p.mfa_method === 'sms' || p.mfa_method === 'email' ? p.mfa_method : null
+    return {
+      supabase,
+      user: { id: demo.user.id },
+      profile: {
+        id: p.id,
+        role: p.role,
+        hotel_id: p.hotel_id,
+        phone: p.phone,
+        email: p.email,
+        mfa_enabled: p.mfa_enabled,
+        mfa_method: method,
+        mfa_totp_secret: p.mfa_totp_secret,
+        mfa_totp_pending_secret: p.mfa_totp_pending_secret,
+      } satisfies StaffProfile,
+    }
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -385,7 +412,7 @@ async function sendEmailMfaCode(
         'It expires in 5 minutes.',
         'Do not share this code with anyone.',
       ],
-      actionUrl: appUrl('/login'),
+      actionUrl: appUrl(loginPath()),
       actionLabel: 'Sign in',
     },
     { hotelId: profile.hotel_id ?? undefined, templateKey: 'mfa_otp' },
@@ -481,7 +508,8 @@ async function markSessionVerified(
 /** Post-login redirect — send staff through enroll/verify when required. */
 export async function getStaffMfaRedirect(intendedPath: string): Promise<string> {
   const { supabase, user, profile } = await requireStaffContext()
-  if (!user || !profile) return '/login'
+  if (!user || !profile) return loginPath()
+  if (isDemoSession()) return ROLE_HOME[profile.role]
   const status = await buildMfaStatus(supabase, user.id, profileForStatus(profile))
   return mfaRedirectPath(profile.role, status, ROLE_HOME[profile.role], intendedPath)
 }
@@ -586,6 +614,8 @@ export async function getMfaSmsStatus(): Promise<
 }
 
 export async function disableMfa(): Promise<MfaActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -616,11 +646,15 @@ export async function disableMfa(): Promise<MfaActionResult> {
 
 /** @deprecated Use disableMfa */
 export async function setMfaSmsEnabled(enabled: boolean): Promise<MfaActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!enabled) return disableMfa()
   return enableSmsMfa()
 }
 
 export async function enableSmsMfa(): Promise<MfaActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -641,6 +675,8 @@ export async function enableSmsMfa(): Promise<MfaActionResult> {
 }
 
 export async function enableEmailMfa(): Promise<MfaActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -690,6 +726,8 @@ export async function switchMfaMethod(
   next: MfaMethod,
   intendedPath?: string,
 ): Promise<MfaActionResult<{ redirectTo: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
   if (!isMfaMethod(next)) {
@@ -729,6 +767,8 @@ export async function switchMfaMethod(
 export async function resetMfaEnrollmentChoice(
   intendedPath?: string,
 ): Promise<MfaActionResult<{ redirectTo: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -764,6 +804,8 @@ export async function sendMfaSmsCode(
 ): Promise<
   MfaActionResult<{ maskedPhone: string; devCode?: string; deliveryChannel?: 'sms' | 'whatsapp' }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -782,6 +824,8 @@ export async function sendMfaSmsCode(
 export async function sendMfaEmailCode(): Promise<
   MfaActionResult<{ maskedEmail: string; devCode?: string }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { user, profile } = await requireStaffContext()
   if (!user || !profile) return { success: false, error: 'Not signed in.' }
 
@@ -801,6 +845,8 @@ export async function verifyMfaSmsCode(
   code: string,
   intendedPath?: string,
 ): Promise<MfaActionResult<{ redirectTo: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const trimmed = code.replace(/\D/g, '')
   if (trimmed.length !== 6) {
     return { success: false, error: 'Enter the 6-digit code from your message.' }
@@ -848,6 +894,8 @@ export async function verifyMfaEmailCode(
   code: string,
   intendedPath?: string,
 ): Promise<MfaActionResult<{ redirectTo: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const trimmed = code.replace(/\D/g, '')
   if (trimmed.length !== 6) {
     return { success: false, error: 'Enter the 6-digit code from your email.' }
@@ -887,6 +935,8 @@ export async function saveMfaPhoneAndSend(
 ): Promise<
   MfaActionResult<{ maskedPhone: string; devCode?: string; deliveryChannel?: 'sms' | 'whatsapp' }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = phoneSchema.safeParse(phone)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid phone number.' }

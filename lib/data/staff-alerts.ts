@@ -13,6 +13,8 @@ import {
   paymentVoidSinceISO,
   type PaymentVoidAuditRow,
 } from '@/lib/data/payment-void-alerts'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoStaffAlerts } from '@/lib/demo/page-data'
 import type { Complaint, UserRole } from '@/types'
 
 export type StaffAlertKind =
@@ -139,6 +141,11 @@ function messagesHref(
 
 export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
   try {
+    {
+      const demo = demoRead(() => getDemoStaffAlerts(limit))
+      if (isDemoHit(demo)) return demo
+    }
+
     const profile = await getProfile()
     if (!profile?.hotel_id || !STAFF_ALERT_ROLES.has(profile.role)) {
       return []

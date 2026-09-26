@@ -2,7 +2,7 @@
 
 System design for the property management application.
 
-Standing decisions (tenancy, guests, payments, actions, access): [docs/adr/README.md](docs/adr/README.md). Agent constitution: [AGENTS.md](AGENTS.md).
+Standing decisions (tenancy, guests, payments, actions, access, demo adapter): [docs/adr/README.md](docs/adr/README.md). Agent constitution: [AGENTS.md](AGENTS.md).
 
 ---
 
@@ -51,6 +51,7 @@ Standing decisions (tenancy, guests, payments, actions, access): [docs/adr/READM
 | Live UI | Supabase Realtime | `postgres_changes` → refresh or client refetch |
 | Notifications | Twilio / Hubtel | Optional; console fallback in dev |
 | Hosting | Vercel | Preview + production deploys |
+| Demo | Same App Router, fixture backend | `DEMO_MODE` — [ADR 0007](docs/adr/0007-demo-as-backend-adapter.md), [spec](docs/specs/2026-09-demo-adapter.md). Separate Vercel project. Not a second codebase. |
 
 ---
 

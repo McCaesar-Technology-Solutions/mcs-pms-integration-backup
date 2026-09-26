@@ -86,6 +86,60 @@
   --z-reconnect: 10000;
 }
 
+/* Roomtral Brand Identity Book v1.0 — DEMO_MODE only */
+html[data-brand='roomtral'] {
+  --brand-purple-ink: #202b2d;
+  --brand-purple-deep: #054548;
+  --brand-purple: #07575b;
+  --brand-purple-bright: #0a6a6f;
+  --brand-purple-soft: #e5f3ef;
+  --brand-purple-page: #f7f9f8;
+  --brand-gold: #e5f3ef;
+  --brand-gold-dark: #c5ddd6;
+  --brand-gold-light: #f2f9f6;
+  --brand-orange: #c4614a;
+  --brand-orange-light: #faece8;
+  --shadow-tint: 7, 87, 91;
+  --glow-purple: 7, 87, 91;
+  --glow-gold: 229, 243, 239;
+
+  --background: #f7f9f8;
+  --foreground: #202b2d;
+  --card: #ffffff;
+  --card-foreground: #202b2d;
+  --popover: #ffffff;
+  --popover-foreground: #202b2d;
+  --primary: #07575b;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #202b2d;
+  --muted: #e5f3ef;
+  --muted-foreground: #3d4a4c;
+  --accent: #e5f3ef;
+  --accent-foreground: #054548;
+  --border: #d5e0dd;
+  --input: #ffffff;
+  --ring: #07575b;
+  --chart-1: #07575b;
+  --chart-2: #2d8f85;
+  --chart-3: #b8956b;
+  --chart-4: #4a7dad;
+  --chart-5: #c4614a;
+  --sidebar: #054548;
+  --sidebar-foreground: #ffffff;
+  --sidebar-muted: rgba(255, 255, 255, 0.72);
+  --sidebar-subtle: rgba(255, 255, 255, 0.48);
+  --sidebar-primary: #07575b;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(229, 243, 239, 0.18);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.16);
+  --sidebar-ring: #e5f3ef;
+  --surface-glow: rgba(7, 87, 91, 0.12);
+  --font-display: var(--font-body-demo);
+  --font-sans: var(--font-body-demo);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

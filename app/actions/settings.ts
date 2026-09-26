@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -49,6 +51,8 @@ async function requireOwnerOrManagerSettings(hotelId: string) {
 }
 
 export async function updateHotelSettings(input: unknown): Promise<SettingsActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateHotelSettingsSchema.safeParse(input)
   if (!parsed.success) {
     const msg = parsed.error.issues[0]?.message
@@ -176,6 +180,8 @@ export async function updateReservationLifecycleSettings(input: {
   checkInPaymentMode: 'none' | 'percent' | 'fixed' | 'first_night'
   checkInPaymentValue: number
 }): Promise<SettingsActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateReservationLifecycleSettingsSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -222,6 +228,8 @@ export async function updateNotificationPreferences(input: {
   hotelId: string
   prefs: NotificationSmsPrefs
 }): Promise<SettingsActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateNotificationPrefsSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -254,6 +262,8 @@ export async function updateEmailNotificationPreferences(input: {
   prefs: NotificationEmailPrefs
   notificationFromEmail?: string
 }): Promise<SettingsActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateNotificationPrefsSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }

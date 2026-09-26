@@ -2,7 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { getProfile } from '@/lib/auth/get-profile'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
-import { isDemoMode } from '@/lib/demo/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { DEMO_HOTEL_ANNEX_ID, DEMO_HOTEL_MAIN_ID } from '@/lib/demo/constants'
 import { DEMO_PROFILES, DEMO_PROPERTIES } from '@/lib/demo/profiles'
 import type { Hotel, Property } from '@/types'
@@ -40,7 +40,10 @@ function hotelToProperty(hotel: Hotel, roomCount: number): Property {
 
 /** Hotels owned by the signed-in owner, with live room counts. */
 export async function getOwnerProperties(): Promise<Property[]> {
-  if (isDemoMode()) return DEMO_PROPERTIES
+  {
+    const demo = demoRead(() => DEMO_PROPERTIES)
+    if (isDemoHit(demo)) return demo
+  }
 
   try {
     const profile = await getProfile()
@@ -87,7 +90,10 @@ export async function getOwnerProperties(): Promise<Property[]> {
 
 /** Hotels a manager is assigned to, plus their current working hotel if missing. */
 export async function getManagerAssignedProperties(): Promise<Property[]> {
-  if (isDemoMode()) return DEMO_PROPERTIES
+  {
+    const demo = demoRead(() => DEMO_PROPERTIES)
+    if (isDemoHit(demo)) return demo
+  }
 
   try {
     const profile = await getProfile()
@@ -121,7 +127,10 @@ export async function getManagerAssignedProperties(): Promise<Property[]> {
 
 /** Single assigned hotel for managers/technicians. */
 export async function getAssignedProperty(): Promise<Property | null> {
-  if (isDemoMode()) return DEMO_PROPERTIES[0] ?? null
+  {
+    const demo = demoRead(() => DEMO_PROPERTIES[0] ?? null)
+    if (isDemoHit(demo)) return demo
+  }
 
   const profile = await getProfile()
   if (!profile?.hotel_id) return null
@@ -135,9 +144,12 @@ export async function getAssignedProperty(): Promise<Property | null> {
 }
 
 export async function ownerOwnsHotel(ownerId: string, hotelId: string): Promise<boolean> {
-  if (isDemoMode()) {
-    if (ownerId !== DEMO_PROFILES.owner.id) return false
-    return hotelId === DEMO_HOTEL_MAIN_ID || hotelId === DEMO_HOTEL_ANNEX_ID
+  {
+    const demo = demoRead(() => {
+      if (ownerId !== DEMO_PROFILES.owner.id) return false
+      return hotelId === DEMO_HOTEL_MAIN_ID || hotelId === DEMO_HOTEL_ANNEX_ID
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const admin = tryCreateAdminClient()

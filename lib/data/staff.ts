@@ -2,6 +2,8 @@ import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { loadAssignedManagerProfiles } from '@/lib/data/staff-assignments'
 import { mergeStaffForHotel } from '@/lib/staff-assignments/rules'
+import { demoRead, demoReadAsync, isDemoHit } from '@/lib/demo/read'
+import { getDemoOwnerStaffAssignmentUi, getDemoStaffData } from '@/lib/demo/page-data'
 import type { EmployeeCompensationRow } from '@/lib/payroll/types'
 import type { Profile, StaffInvite } from '@/types'
 
@@ -33,6 +35,14 @@ export interface OwnerStaffAssignmentUi {
 const ROLE_RANK: Record<string, number> = { owner: 0, manager: 1, technician: 2 }
 
 export async function getStaffData(): Promise<StaffData> {
+  {
+    const demo = await demoReadAsync(async () => {
+      const profile = await getVerifiedProfile()
+      return getDemoStaffData(profile)
+    })
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id) {
     return { profile, staff: [], invites: [], compensationByProfileId: {} }
@@ -99,6 +109,11 @@ export async function getOwnerStaffAssignmentUi(
   ownerId: string,
   activeHotelId: string,
 ): Promise<OwnerStaffAssignmentUi> {
+  {
+    const demo = demoRead(() => getDemoOwnerStaffAssignmentUi())
+    if (isDemoHit(demo)) return demo
+  }
+
   const empty: OwnerStaffAssignmentUi = {
     properties: [],
     assignmentsByProfileId: {},

@@ -5,6 +5,7 @@ import { MfaVerifyForm } from '@/components/auth/mfa-verify-form'
 import { getProfile } from '@/lib/auth/get-profile'
 import { ROLE_HOME, isStaffRole } from '@/lib/auth/roles'
 import { safeMfaNext } from '@/lib/auth/mfa'
+import { loginPath } from '@/lib/auth/paths'
 
 function VerifyMfaContent({ nextPath }: { nextPath: string }) {
   return <MfaVerifyForm nextPath={nextPath} />
@@ -17,7 +18,7 @@ export default async function VerifyMfaPage({
 }) {
   const profile = await getProfile()
   if (!profile || !isStaffRole(profile.role)) {
-    redirect('/login')
+    redirect(loginPath())
   }
 
   const { next } = await searchParams

@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -126,6 +128,8 @@ export async function createReservation(
   input: unknown,
   opts?: { quiet?: boolean },
 ): Promise<CreateReservationResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createReservationSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -340,6 +344,8 @@ export async function createReservation(
 }
 
 export async function bookAndCheckIn(input: unknown): Promise<BookAndCheckInResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = bookAndCheckInSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -395,6 +401,8 @@ export async function bookAndCheckIn(input: unknown): Promise<BookAndCheckInResu
 }
 
 export async function updateReservation(id: string, input: unknown): Promise<CreateReservationResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateReservationSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -637,6 +645,8 @@ async function setReservationStatus(
 }
 
 export async function beginCheckoutReservation(id: string): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { beginCheckoutStay } = await import('@/app/actions/stays')
   const result = await beginCheckoutStay(id)
   if (!result.success) return { success: false, error: result.error }
@@ -656,6 +666,8 @@ export async function completeCheckoutReservation(
     payFullBalance?: boolean
   },
 ): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!VALID_PAYMENT_METHODS.includes(paymentMethod)) {
     return { success: false, error: 'Invalid payment method.' }
   }
@@ -686,6 +698,8 @@ export async function checkOutReservation(
   markAsPaid = true,
   includeTax = false,
 ): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!VALID_PAYMENT_METHODS.includes(paymentMethod)) {
     return { success: false, error: 'Invalid payment method.' }
   }
@@ -713,6 +727,8 @@ export async function recordWalkoutReservation(
   includeTax = false,
   billTo?: { billToSameAsGuest?: boolean; billToName?: string },
 ): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!VALID_PAYMENT_METHODS.includes(paymentMethod)) {
     return { success: false, error: 'Invalid payment method.' }
   }
@@ -749,6 +765,8 @@ export async function emergencyCheckoutReservation(input: {
     releasedInvoiceId?: string | null
   }
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { emergencyCheckoutWithGapStay } = await import('@/app/actions/stays')
   const result = await emergencyCheckoutWithGapStay(input)
   if (!result.success) return { success: false, error: result.error }
@@ -767,6 +785,8 @@ export async function approveLateCheckoutReservation(
   approvedUntil?: string,
   note?: string,
 ): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { approveLateCheckout } = await import('@/app/actions/stays')
   const result = await approveLateCheckout(id, { approvedUntil, note })
   if (!result.success) return { success: false, error: result.error }
@@ -783,6 +803,8 @@ export async function cancelReservation(
     hotelInitiated?: boolean
   },
 ): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireManager()
   if (!profile || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -956,10 +978,14 @@ const stayPaymentSchema = z.object({
 
 /** @deprecated Use recordReservationPayment — kept for existing imports. */
 export async function recordReservationDeposit(input: unknown): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return recordReservationPayment(input)
 }
 
 export async function recordReservationPayment(input: unknown): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayPaymentSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payment.' }
@@ -1104,6 +1130,8 @@ const channelPrepaidSchema = z.object({
 })
 
 export async function markChannelPrepaid(input: unknown): Promise<ReservationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = channelPrepaidSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }

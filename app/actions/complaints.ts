@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { loadVerifiedStaffProfile, requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -135,6 +137,8 @@ export async function getComplaintFormOptions(): Promise<
 
 /** Lets an owner/manager/receptionist log a complaint on behalf of a guest or room. */
 export async function createStaffComplaint(input: unknown): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -265,6 +269,8 @@ export async function assignComplaint(
   technicianId: string,
   priority?: ComplaintPriority,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile || !profile.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -349,6 +355,8 @@ export async function approveComplaint(
   complaintId: string,
   roomStatus?: DbRoomStatus,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile || !profile.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -486,6 +494,8 @@ export async function approveComplaint(
 export async function scheduleTechnicianComplaintVisit(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -550,6 +560,8 @@ export async function rejectComplaint(
   complaintId: string,
   rejectionNote: string,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!rejectionNote.trim()) {
     return { success: false, error: 'Rejection note is required.' }
   }
@@ -605,6 +617,8 @@ export async function rejectComplaint(
 }
 
 export async function startTechnicianComplaint(complaintId: string): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -640,6 +654,8 @@ export async function startTechnicianComplaint(complaintId: string): Promise<Com
 }
 
 export async function markComplaintComplete(complaintId: string): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -697,6 +713,8 @@ export async function updateTechnicianComplaintStatus(
   complaintId: string,
   status: 'in_progress' | 'pending_approval',
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (status === 'in_progress') return startTechnicianComplaint(complaintId)
   return markComplaintComplete(complaintId)
 }
@@ -847,6 +865,8 @@ export async function getStaffComplaintMessages(
 export async function postStaffComplaintMessage(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -884,6 +904,8 @@ export async function postStaffComplaintMessage(
 export async function editStaffComplaintMessage(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 

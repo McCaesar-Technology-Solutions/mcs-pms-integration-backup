@@ -1,16 +1,11 @@
 'use client'
 
+import Image from 'next/image'
 import { useTransition } from 'react'
 import { enterDemoPersona } from '@/app/actions/demo'
 import { DEMO_PERSONAS, type DemoPersona } from '@/lib/demo/constants'
-
-const ROLE_ACCENT: Record<DemoPersona, string> = {
-  owner: 'from-amber-500/20 to-amber-600/5',
-  manager: 'from-sky-500/20 to-sky-600/5',
-  receptionist: 'from-emerald-500/20 to-emerald-600/5',
-  technician: 'from-violet-500/20 to-violet-600/5',
-  guest: 'from-rose-500/20 to-rose-600/5',
-}
+import { getDemoLogoSrc } from '@/lib/demo/enabled'
+import { ROOMTRAL_BRAND } from '@/lib/demo/brand'
 
 export function DemoRolePicker({
   productName,
@@ -31,24 +26,50 @@ export function DemoRolePicker({
   }
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1a1530] via-[#0f0d18] to-[#0a090e] text-white">
+    <div
+      className="relative min-h-dvh overflow-hidden"
+      style={{
+        background: `radial-gradient(ellipse 90% 70% at 50% -10%, ${ROOMTRAL_BRAND.brandMist} 0%, ${ROOMTRAL_BRAND.paper} 48%, ${ROOMTRAL_BRAND.chalk} 100%)`,
+        color: ROOMTRAL_BRAND.ink,
+      }}
+    >
       <div
         className="pointer-events-none absolute inset-0 opacity-40"
         style={{
-          backgroundImage:
-            'radial-gradient(circle at 20% 20%, rgba(212,175,55,0.15), transparent 40%), radial-gradient(circle at 80% 0%, rgba(120,90,255,0.12), transparent 35%)',
+          backgroundImage: `
+            linear-gradient(to right, color-mix(in srgb, ${ROOMTRAL_BRAND.brand} 14%, transparent) 1px, transparent 1px),
+            linear-gradient(to bottom, color-mix(in srgb, ${ROOMTRAL_BRAND.brand} 14%, transparent) 1px, transparent 1px)
+          `,
+          backgroundSize: '48px 48px',
+          maskImage: 'radial-gradient(ellipse 80% 70% at 50% 20%, black 20%, transparent 75%)',
         }}
       />
 
       <main className="relative mx-auto flex min-h-dvh max-w-3xl flex-col justify-center px-6 py-16">
-        <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-white/50">
-          Interactive demo
+        <Image
+          src={getDemoLogoSrc()}
+          alt={productName}
+          width={300}
+          height={81}
+          priority
+          className="mb-6 h-12 w-auto sm:h-14"
+        />
+        <p
+          className="mb-2 text-xs font-semibold uppercase tracking-[0.16em]"
+          style={{ color: ROOMTRAL_BRAND.brand }}
+        >
+          {ROOMTRAL_BRAND.descriptor}
         </p>
-        <h1 className="font-[family-name:var(--font-display,ui-serif)] text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-          {productName}
+        <p className="mb-3 text-base font-normal sm:text-lg" style={{ color: ROOMTRAL_BRAND.ink }}>
+          {tagline}
+        </p>
+        <h1
+          className="font-[family-name:var(--font-body-demo,system-ui)] text-4xl font-extrabold tracking-tight sm:text-5xl"
+          style={{ color: ROOMTRAL_BRAND.ink }}
+        >
+          Interactive demo
         </h1>
-        <p className="mt-3 max-w-xl text-base text-white/70 sm:text-lg">{tagline}</p>
-        <p className="mt-6 text-sm text-white/55">
+        <p className="mt-4 max-w-xl text-sm leading-relaxed sm:text-base" style={{ color: '#3d4a4c' }}>
           Pick a role. Screens use sample data — nothing is saved, and this is not connected to a live
           hotel.
         </p>
@@ -60,20 +81,35 @@ export function DemoRolePicker({
                 type="button"
                 disabled={pending}
                 onClick={() => pick(persona.role)}
-                className={`group w-full rounded-2xl bg-gradient-to-br ${ROLE_ACCENT[persona.role]} p-5 text-left shadow-[0_8px_32px_rgba(0,0,0,0.35)] transition hover:scale-[1.01] hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400/60 disabled:opacity-60`}
+                className="group w-full rounded-2xl bg-white p-5 text-left transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+                style={{
+                  boxShadow: '0 10px 28px rgba(7,87,91,0.12)',
+                  outlineColor: `${ROOMTRAL_BRAND.brand}99`,
+                }}
               >
-                <span className="block text-lg font-semibold text-white">{persona.title}</span>
-                <span className="mt-1 block text-sm leading-snug text-white/70">{persona.blurb}</span>
+                <span
+                  className="block text-lg font-semibold"
+                  style={{ color: ROOMTRAL_BRAND.ink }}
+                >
+                  {persona.title}
+                </span>
+                <span className="mt-1 block text-sm leading-snug" style={{ color: '#3d4a4c' }}>
+                  {persona.blurb}
+                </span>
               </button>
             </li>
           ))}
         </ul>
 
         {pending ? (
-          <p className="mt-6 text-center text-sm text-white/50" aria-live="polite">
+          <p className="mt-6 text-center text-sm" style={{ color: ROOMTRAL_BRAND.brand }} aria-live="polite">
             Opening demo…
           </p>
         ) : null}
+
+        <p className="mt-12 text-center text-xs" style={{ color: '#3d4a4c' }}>
+          {ROOMTRAL_BRAND.endorsement}
+        </p>
       </main>
     </div>
   )

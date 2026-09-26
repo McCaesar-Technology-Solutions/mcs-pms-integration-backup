@@ -32,6 +32,11 @@ import type {
   ReservationPaymentStatus,
 } from '@/types'
 import { guestIdDocumentFromRow } from '@/lib/guests/id-document'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import {
+  getDemoReservationsPage,
+  getDemoReservationWorkspace,
+} from '@/lib/demo/page-data'
 
 export interface ReservationsPageResult {
   reservations: Reservation[]
@@ -196,6 +201,11 @@ export async function getReservationWorkspaceData(): Promise<ReservationWorkspac
     occupancySpans: [],
     timelineRooms: [],
     timelineBars: [],
+  }
+
+  {
+    const demo = demoRead(() => getDemoReservationWorkspace())
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()
@@ -381,6 +391,11 @@ export async function getReservationsPage(
     page: 1,
     pageSize,
     totalPages: 1,
+  }
+
+  {
+    const demo = demoRead(() => getDemoReservationsPage(filters))
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()

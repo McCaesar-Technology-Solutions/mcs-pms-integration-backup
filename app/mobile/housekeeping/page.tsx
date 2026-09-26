@@ -7,17 +7,18 @@ import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { getDashboardData } from '@/lib/data/dashboard'
 import { getStaffData } from '@/lib/data/staff'
 import { getHousekeepingTasks } from '@/lib/data/housekeeping'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function MobileHousekeepingPage() {
   const profile = await getVerifiedProfile()
-  if (!profile) redirect('/login')
+  if (!profile) redirect(loginPath())
 
   if (profile.role === 'technician') {
     redirect('/technician/tasks')
   }
 
   if (!profile.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
-    redirect('/login')
+    redirect(loginPath())
   }
 
   const [{ roomOptions }, { staff }, tasks] = await Promise.all([

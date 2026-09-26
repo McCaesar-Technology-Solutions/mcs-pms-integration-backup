@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { authenticateAccessAgent } from '@/lib/access/agent-auth'
 import { claimAccessJobs, reclaimStaleAccessJobs } from '@/lib/access/jobs'
 import { decryptAccessSecret } from '@/lib/access/crypto'
@@ -14,6 +15,8 @@ async function decryptJobPayload(payload: AccessJobPayload): Promise<AccessJobPa
 }
 
 export async function POST(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   const auth = await authenticateAccessAgent(request)
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status })

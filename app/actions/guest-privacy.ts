@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { randomUUID } from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -345,6 +347,8 @@ export async function getGuestDeleteEligibility(
 }
 
 export async function exportGuestData(guestId: string): Promise<GuestPrivacyResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !canStaffExportGuestData(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -393,6 +397,8 @@ export async function exportGuestData(guestId: string): Promise<GuestPrivacyResu
 }
 
 export async function eraseGuestPersonalData(guestId: string): Promise<GuestPrivacyResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !canEraseGuestData(profile.role)) {
     return {
@@ -487,6 +493,8 @@ export async function eraseGuestPersonalData(guestId: string): Promise<GuestPriv
  * Prefer eraseGuestPersonalData when any ledger links exist.
  */
 export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !canEraseGuestData(profile.role)) {
     return {
@@ -564,6 +572,8 @@ export async function hardDeleteGuest(guestId: string): Promise<GuestPrivacyResu
 
 /** Single desk action: hard-delete orphans, otherwise erase PII and hide from the directory. */
 export async function deleteGuest(guestId: string): Promise<GuestPrivacyResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const eligibility = await getGuestDeleteEligibility(guestId)
   if (!eligibility.success) return { success: false, error: eligibility.error }
   if (eligibility.data.canHardDelete) return hardDeleteGuest(guestId)

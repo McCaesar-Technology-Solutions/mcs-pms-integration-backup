@@ -1,6 +1,8 @@
 import { formatGhs } from '@/lib/format/money'
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOwnerPaymentVoidAttention } from '@/lib/demo/page-data'
 
 export const PAYMENT_VOID_ALERT_DAYS = 7
 
@@ -71,6 +73,10 @@ export function paymentVoidAlertFromAudit(
 export async function getOwnerPaymentVoidAttention(): Promise<
   Array<{ id: string; message: string; href: string }>
 > {
+  {
+    const demo = demoRead(() => getDemoOwnerPaymentVoidAttention())
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await getProfile()
   if (!profile?.hotel_id || profile.role !== 'owner') return []
 

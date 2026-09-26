@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import { stayNights } from '@/lib/stays/helpers'
 import { stayInvoiceDisplayDates, summarizeStayInvoices } from '@/lib/billing/stay-periods'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoInvoicesData } from '@/lib/demo/page-data'
 import type { DbInvoice } from '@/types'
 
 export interface InvoiceWithRoom extends DbInvoice {
@@ -30,6 +32,11 @@ export async function getInvoicesData(
   limit?: number,
   options?: { includeId?: string },
 ): Promise<InvoiceWithRoom[]> {
+  {
+    const demo = demoRead(() => getDemoInvoicesData(limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
 

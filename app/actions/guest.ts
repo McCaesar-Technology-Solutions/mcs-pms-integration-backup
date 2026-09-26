@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { loadVerifiedStaffProfile, requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validateGuestAccessToken } from '@/lib/guest/access-token'
@@ -7,6 +9,7 @@ import { generatePortalPin } from '@/lib/guest/portal-pin'
 import { storeGuestPortalPin } from '@/lib/data/guest-room-access'
 import { getGuestSessionId } from '@/lib/guest-session'
 import { guestNeedsRulesAcceptance } from '@/lib/guest-rules/needs-acceptance'
+import { isDemoSession, loadDemoGuestPortal } from '@/lib/demo/identity'
 import { enrollGuestSchema, submitComplaintSchema } from '@/lib/validations'
 import { canGuestApproveCompletion } from '@/lib/complaints/workflow'
 import { checkOutStay } from '@/app/actions/stays'
@@ -16,9 +19,6 @@ import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import { todayISO } from '@/lib/stays/helpers'
 import type { Complaint, Guest } from '@/types'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
-import { isDemoMode } from '@/lib/demo/enabled'
-import { DEMO_GUEST } from '@/lib/demo/fixtures'
-import { getDemoPersona } from '@/lib/demo/session'
 
 export type GuestActionResult<T = void> =
   | { success: true; data?: T }
@@ -53,12 +53,12 @@ export async function validateGuestToken(token: string): Promise<
 export async function getGuestFromSession(): Promise<
   GuestActionResult<{ guest: Guest; roomNumber: string | null }>
 > {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    if (persona !== 'guest') {
+  if (isDemoSession()) {
+    const portal = await loadDemoGuestPortal()
+    if (!portal) {
       return { success: false, error: 'No active guest session.' }
     }
-    return { success: true, data: { guest: DEMO_GUEST, roomNumber: '101' } }
+    return { success: true, data: portal }
   }
 
   const guestId = await getGuestSessionId()
@@ -110,6 +110,8 @@ async function requireGuestSessionWithRules(): Promise<
 export async function submitGuestComplaint(
   input: unknown,
 ): Promise<GuestActionResult<{ reference: string; complaintId: string; hotelId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const session = await requireGuestSessionWithRules()
   if (!session.success) {
     return { success: false, error: session.error ?? 'Not authorized.' }
@@ -266,6 +268,8 @@ export async function getGuestComplaintActivity(
 export async function approveGuestComplaintCompletion(
   complaintId: string,
 ): Promise<GuestActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const session = await requireGuestSessionWithRules()
   if (!session.success) {
     return { success: false, error: session.error ?? 'Not authorized.' }
@@ -413,6 +417,8 @@ export async function enrollGuest(input: {
   billToSameAsGuest?: boolean
   billToName?: string
 }): Promise<EnrollGuestResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const staff = await requireVerifiedStaff({
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -523,6 +529,8 @@ export async function checkOutGuest(input: {
   billToSameAsGuest?: boolean
   billToName?: string
 }): Promise<GuestActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const result = await checkOutStay({
     guestId: input.guestId,
     paymentMethod: input.paymentMethod,
@@ -545,6 +553,8 @@ export async function updateGuest(input: {
   idDocumentNumber?: string
   idDocumentCountry?: string
 }): Promise<GuestActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { phoneSchema } = await import('@/lib/phone')
   const { parseGuestIdDocumentFields, guestIdDocumentColumns } = await import(
     '@/lib/guests/id-document'
@@ -588,6 +598,8 @@ export async function updateGuest(input: {
 }
 
 export async function updateGuestPhone(phone: string): Promise<GuestActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { phoneSchema } = await import('@/lib/phone')
   const phoneParsed = phoneSchema.safeParse(phone)
   if (!phoneParsed.success) {
@@ -632,6 +644,8 @@ function revalidateGuestViews(revalidatePath: (path: string) => void) {
  * session is cut off). Use when a stay ends early or access must be killed.
  */
 export async function revokeGuestAccess(guestId: string): Promise<GuestActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireHotelManager()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -656,6 +670,8 @@ export async function revokeGuestAccess(guestId: string): Promise<GuestActionRes
 export async function regenerateGuestAccess(
   guestId: string,
 ): Promise<GuestActionResult<{ token: string; tokenExpiresAt: string; portalPin: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireHotelManager()
   if (!profile) return { success: false, error: 'Not authorized.' }
 

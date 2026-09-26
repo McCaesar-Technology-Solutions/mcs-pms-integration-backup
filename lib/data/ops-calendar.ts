@@ -1,5 +1,7 @@
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { OPS_EVENT_LABELS } from '@/lib/ops-calendar/categories'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOpsCalendarEvents } from '@/lib/demo/page-data'
 
 export { OPS_EVENT_LABELS }
 
@@ -27,6 +29,10 @@ export async function loadOpsCalendarEvents(
   fromIso: string,
   toIso: string,
 ): Promise<OpsCalendarEventRow[]> {
+  {
+    const demo = demoRead(() => getDemoOpsCalendarEvents(hotelId, fromIso, toIso))
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return []

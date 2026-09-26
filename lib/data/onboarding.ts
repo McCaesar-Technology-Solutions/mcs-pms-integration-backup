@@ -2,6 +2,7 @@ import { getProfile } from '@/lib/auth/get-profile'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { OnboardingStep } from '@/lib/onboarding/state'
 import type { VatMode } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 
 export interface OnboardingPropertyDraft {
   name: string
@@ -24,6 +25,10 @@ export interface OnboardingPageData {
 }
 
 export async function getOnboardingPageData(): Promise<OnboardingPageData | null> {
+  {
+    const demo = demoRead(() => null)
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await getProfile()
   if (!profile || profile.role !== 'owner') return null
   if (profile.onboarding_completed_at) return null

@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -87,6 +89,8 @@ async function ensureExportFeed(
 
 /** Connect an Airbnb calendar export URL to a room (creates import + export feeds). */
 export async function upsertAirbnbImportFeed(input: unknown): Promise<ChannelIcalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = upsertImportSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -198,6 +202,8 @@ export async function setAirbnbFeedActive(input: {
   hotelId: string
   active: boolean
 }): Promise<ChannelIcalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, error: authError } = await requireOwner(input.hotelId)
   if (!profile) return { success: false, error: authError ?? 'Not authorized.' }
 
@@ -238,6 +244,8 @@ export async function deleteAirbnbFeed(input: {
   feedId: string
   hotelId: string
 }): Promise<ChannelIcalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, error: authError } = await requireOwner(input.hotelId)
   if (!profile) return { success: false, error: authError ?? 'Not authorized.' }
 
@@ -287,6 +295,8 @@ export async function syncAirbnbFeedNow(input: {
   feedId: string
   hotelId: string
 }): Promise<ChannelIcalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, error: authError } = await requireOwner(input.hotelId)
   if (!profile) return { success: false, error: authError ?? 'Not authorized.' }
 

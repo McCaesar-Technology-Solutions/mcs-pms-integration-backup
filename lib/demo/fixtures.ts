@@ -1,18 +1,20 @@
 import type { DashboardData } from '@/lib/data/dashboard'
-import type { OccupancySpan } from '@/lib/data/occupancy'
+import type { OccupancySpan, RoomRef } from '@/lib/data/occupancy'
+import type { OccupancyTimelineBar } from '@/lib/data/occupancy-timeline'
 import type { ExpenseRow } from '@/lib/expenses/summary'
 import {
   DEMO_GUEST_ID,
   DEMO_HOTEL_MAIN_ID,
   DEMO_TECH_ID,
 } from '@/lib/demo/constants'
+import { demoDate } from '@/lib/demo/dates'
 import type { DbInvoice, DbRoom, Guest, Reservation, Room } from '@/types'
 import type { HousekeepingTaskView } from '@/lib/housekeeping/task-view'
 
-const today = '2026-09-04'
-const tomorrow = '2026-09-05'
-const nextWeek = '2026-09-11'
-const yesterday = '2026-09-03'
+const today = demoDate(0)
+const tomorrow = demoDate(1)
+const nextWeek = demoDate(7)
+const yesterday = demoDate(-1)
 
 export const DEMO_DB_ROOMS = [
   {
@@ -211,40 +213,92 @@ export const DEMO_RESERVATIONS: Reservation[] = [
   }),
 ]
 
-export const DEMO_INVOICES = [
+export const DEMO_INVOICES: DbInvoice[] = [
   {
     id: 'demo-inv-001',
     hotel_id: DEMO_HOTEL_MAIN_ID,
     reservation_id: 'demo-res-001',
     guest_id: DEMO_GUEST_ID,
+    guest_name: 'Akosua Darko',
     invoice_number: 'HBR-2026-00041',
-    status: 'partial',
     subtotal: 2740,
-    tax_total: 410,
-    total: 3150,
+    vat_amount: 410,
+    nhil_amount: null,
+    getfund_amount: null,
+    covid_levy_amount: null,
+    elevy_amount: null,
+    total_amount: 3150,
+    payment_method: 'cash',
+    payment_status: 'partial',
     amount_paid: 1500,
-    currency: 'GHS',
     issued_at: yesterday,
     due_at: tomorrow,
-    created_at: yesterday,
+    paid_at: null,
   },
   {
     id: 'demo-inv-002',
     hotel_id: DEMO_HOTEL_MAIN_ID,
     reservation_id: 'demo-res-002',
     guest_id: 'demo-guest-002',
+    guest_name: 'James Okoro',
     invoice_number: 'HBR-2026-00042',
-    status: 'unpaid',
     subtotal: 565,
-    tax_total: 85,
-    total: 650,
+    vat_amount: 85,
+    nhil_amount: null,
+    getfund_amount: null,
+    covid_levy_amount: null,
+    elevy_amount: null,
+    total_amount: 650,
+    payment_method: null,
+    payment_status: 'pending',
     amount_paid: 0,
-    currency: 'GHS',
     issued_at: today,
     due_at: today,
-    created_at: today,
+    paid_at: null,
   },
-] as unknown as DbInvoice[]
+  {
+    id: 'demo-inv-003',
+    hotel_id: DEMO_HOTEL_MAIN_ID,
+    reservation_id: 'demo-res-003',
+    guest_id: 'demo-guest-003',
+    guest_name: 'Nadia Mensah',
+    invoice_number: 'HBR-2026-00040',
+    subtotal: 2348,
+    vat_amount: 352,
+    nhil_amount: null,
+    getfund_amount: null,
+    covid_levy_amount: null,
+    elevy_amount: null,
+    total_amount: 2700,
+    payment_method: 'mtn_momo',
+    payment_status: 'paid',
+    amount_paid: 2700,
+    issued_at: demoDate(-12),
+    due_at: demoDate(-12),
+    paid_at: demoDate(-10),
+  },
+  {
+    id: 'demo-inv-004',
+    hotel_id: DEMO_HOTEL_MAIN_ID,
+    reservation_id: null,
+    guest_id: 'demo-guest-004',
+    guest_name: 'Yaw Boateng',
+    invoice_number: 'HBR-2026-00028',
+    subtotal: 4000,
+    vat_amount: 600,
+    nhil_amount: null,
+    getfund_amount: null,
+    covid_levy_amount: null,
+    elevy_amount: null,
+    total_amount: 4600,
+    payment_method: 'bank_transfer',
+    payment_status: 'paid',
+    amount_paid: 4600,
+    issued_at: demoDate(-40),
+    due_at: demoDate(-40),
+    paid_at: demoDate(-38),
+  },
+]
 
 export function getDemoDashboardData(): DashboardData {
   const totalRooms = DEMO_DB_ROOMS.length
@@ -297,8 +351,34 @@ export function getDemoDashboardData(): DashboardData {
       number: r.number,
       floor: r.floor,
     })),
-    timelineBars: [],
+    timelineBars: getDemoOccupancyTimeline().bars,
   }
+}
+
+export function getDemoOccupancyTimeline(): { rooms: RoomRef[]; bars: OccupancyTimelineBar[] } {
+  const rooms: RoomRef[] = DEMO_DB_ROOMS.map((r) => ({
+    id: r.id,
+    number: r.number,
+    floor: r.floor,
+  }))
+  const bars: OccupancyTimelineBar[] = DEMO_RESERVATIONS.map((r) => ({
+    id: r.id,
+    roomId: r.roomId,
+    roomNumber: r.roomNumber,
+    guestName: r.guestName,
+    checkIn: r.checkInDate,
+    checkOut: r.checkOutDate,
+    source:
+      r.source === 'airbnb'
+        ? 'airbnb'
+        : r.source === 'website'
+          ? 'website'
+          : r.source === 'walk_in'
+            ? 'walk_in'
+            : 'other',
+    kind: 'reservation',
+  }))
+  return { rooms, bars }
 }
 
 export const DEMO_HOUSEKEEPING: HousekeepingTaskView[] = [

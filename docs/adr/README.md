@@ -10,5 +10,6 @@ Standing **why** for this PMS. New irreversible choices get the next number. Do 
 | [0004](0004-reservation-lifecycle-v2.md) | Lifecycle v2 + crons |
 | [0005](0005-server-actions-not-rest.md) | Server Actions for PMS CRUD |
 | [0006](0006-on-site-access-agent.md) | Hikvision via on-site agent |
+| [0007](0007-demo-as-backend-adapter.md) | Demo is a backend adapter (one PMS, two deploys; no shell fork) |
 
 Template: problem, decision, consequences. One decision per file.

@@ -56,3 +56,7 @@ export const DEMO_HOTEL_MAIN_ID = 'demo-hotel-main'
 export const DEMO_HOTEL_ANNEX_ID = 'demo-hotel-annex'
 export const DEMO_GUEST_ID = 'demo-guest-001'
 export const DEMO_TECH_ID = 'demo-user-technician'
+
+/** Command-port failure. Demo writes must return this — never throw or redirect to login. */
+export const DEMO_READONLY_CODE = 'demo_readonly'
+export const DEMO_READONLY_MESSAGE = 'Sample data only — nothing was saved.'

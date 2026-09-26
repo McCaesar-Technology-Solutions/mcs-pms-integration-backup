@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -88,6 +90,8 @@ async function requireAccessEditor(hotelId: string) {
 export async function startAccessSetup(hotelId: string): Promise<
   ActionResult<{ token: string; prefix: string; envFile: string; hotelId: string; appUrl: string }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireOwnerHotel(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -159,6 +163,8 @@ export async function setAccessControlEnabled(input: {
   hotelId: string
   enabled: boolean
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireOwnerHotel(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -206,6 +212,8 @@ export async function setAccessControlEnabled(input: {
 export async function rotateAccessAgentToken(
   hotelId: string,
 ): Promise<ActionResult<{ token: string; prefix: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireOwnerHotel(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -267,6 +275,8 @@ const pointSchema = z.object({
 export async function upsertAccessPoint(
   input: z.infer<typeof pointSchema>,
 ): Promise<ActionResult<{ id: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = pointSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid door mapping.' }
@@ -314,6 +324,8 @@ export async function upsertAccessPoint(
 }
 
 export async function deleteAccessPoint(hotelId: string, pointId: string): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -390,6 +402,8 @@ export async function cancelAccessJobAction(input: {
   hotelId: string
   jobId: string
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessOps(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -436,6 +450,8 @@ export async function cancelAccessJobAction(input: {
 }
 
 export async function cancelOpenAccessJobsAction(hotelId: string): Promise<ActionResult<{ count: number }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -446,6 +462,8 @@ export async function cancelOpenAccessJobsAction(hotelId: string): Promise<Actio
 }
 
 export async function clearAccessJobsAction(hotelId: string): Promise<ActionResult<{ count: number }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -460,6 +478,8 @@ export async function startEnrollmentCapture(input: {
   credentialId: string
   capture: 'card' | 'face' | 'fingerprint'
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessOps(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -552,6 +572,8 @@ export async function assignAccessCard(input: {
   credentialId: string
   cardNo: string
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessOps(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -636,6 +658,8 @@ export async function remoteUnlockDoor(input: {
   accessPointId: string
   reason?: string
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessOps(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -694,6 +718,8 @@ export async function retryAccessCredential(
   hotelId: string,
   credentialId: string,
 ): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessOps(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -771,6 +797,8 @@ export async function setDeviceCredentialMode(input: {
   hotelId: string
   mode: DeviceCredentialMode
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireOwnerHotel(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
   if (input.mode !== 'local' && input.mode !== 'cloud') {
@@ -830,6 +858,8 @@ const cloudDeviceSchema = z.object({
 export async function upsertCloudAccessDevice(
   input: z.infer<typeof cloudDeviceSchema>,
 ): Promise<ActionResult<{ id: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = cloudDeviceSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid device.' }
@@ -936,6 +966,8 @@ export async function deleteCloudAccessDevice(
   hotelId: string,
   deviceId: string,
 ): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireOwnerHotel(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -975,6 +1007,8 @@ const staffPersonSchema = z.object({
 export async function createOrUpdateStaffAccess(
   input: z.infer<typeof staffPersonSchema>,
 ): Promise<ActionResult<{ credentialId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = staffPersonSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid staff access.' }
@@ -1063,6 +1097,8 @@ export async function updateStaffAccessStatusAction(input: {
   credentialId: string
   staffStatus: AccessStaffStatus
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -1116,6 +1152,8 @@ export async function setAccessPolicyPoints(input: {
   policyId: string
   accessPointIds: string[]
 }): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(input.hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -1178,6 +1216,8 @@ export async function setAccessPolicyPoints(input: {
 }
 
 export async function ensureAccessPoliciesAction(hotelId: string): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
   await ensureDefaultAccessPolicies(hotelId)
@@ -1186,6 +1226,8 @@ export async function ensureAccessPoliciesAction(hotelId: string): Promise<Actio
 }
 
 export async function requestAttendancePull(hotelId: string): Promise<ActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireAccessEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 

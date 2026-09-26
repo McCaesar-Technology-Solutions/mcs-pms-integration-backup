@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -8,12 +10,16 @@ import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billin
 import { writeAuditLog } from '@/lib/audit/log'
 import { computeCloseMetrics } from '@/lib/audits/compute-close-metrics'
 import { todayISO } from '@/lib/stays/helpers'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoRecentNightAudits } from '@/lib/demo/page-data'
 
 export type NightAuditResult =
   | { success: true; data?: { id: string } }
   | { success: false; error: string }
 
 export async function runNightAudit(notes?: string): Promise<NightAuditResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -78,6 +84,10 @@ export async function runNightAudit(notes?: string): Promise<NightAuditResult> {
 }
 
 export async function getRecentNightAudits(limit = 30) {
+  {
+    const demo = demoRead(() => getDemoRecentNightAudits(limit))
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !['owner', 'manager'].includes(profile.role)) return []
 

@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { assertRateLimit, ipRateKey, requestClientIp } from '@/lib/rate-limit'
 import { authorizeWebsiteSync } from '@/lib/website/authorize'
 import { ingestWebsiteEnquiry } from '@/lib/website/ingest-enquiry'
 
 export async function POST(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   if (!authorizeWebsiteSync(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

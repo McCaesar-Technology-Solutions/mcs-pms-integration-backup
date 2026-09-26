@@ -4,8 +4,9 @@ import { mergeStaffForHotel } from '@/lib/staff-assignments/rules'
 import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
 import { resolveSheetHotel } from '@/lib/export/sheet-chrome'
 import type { ExportHotelInfo } from '@/lib/export/types'
-import { isDemoMode } from '@/lib/demo/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoPayrollOverview } from '@/lib/demo/payroll'
+import { getDemoOwnPayslips, getDemoCommissionEntriesForLine, getDemoCompensationForProfile } from '@/lib/demo/page-data'
 import { defaultPeriodBounds, formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
 import type {
   CommissionEntryRow,
@@ -216,8 +217,11 @@ export async function loadPayrollOverview(
   hotelId: string,
   options?: { periodId?: string | null },
 ): Promise<PayrollOverviewData | null> {
-  if (isDemoMode()) {
-    return getDemoPayrollOverview()
+  {
+    const demo = demoRead(() => {
+      return getDemoPayrollOverview()
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const access = await resolveHotelTenantAccess(hotelId, { roles: ['owner', 'manager'] })
@@ -554,6 +558,10 @@ export async function loadCommissionEntriesForLine(
   hotelId: string,
   lineId: string,
 ): Promise<CommissionEntryRow[]> {
+  {
+    const demo = demoRead(() => getDemoCommissionEntriesForLine(lineId))
+    if (isDemoHit(demo)) return demo
+  }
   const access = await resolveHotelTenantAccess(hotelId, { roles: ['owner', 'manager'] })
   if (!access) return []
 
@@ -585,6 +593,10 @@ export async function loadCompensationForProfile(
   hotelId: string,
   profileId: string,
 ): Promise<EmployeeCompensationRow | null> {
+  {
+    const demo = demoRead(() => getDemoCompensationForProfile(profileId))
+    if (isDemoHit(demo)) return demo
+  }
   const access = await resolveHotelTenantAccess(hotelId, { roles: ['owner', 'manager'] })
   if (!access) return null
 
@@ -627,6 +639,11 @@ export async function loadOwnPayslips(profileId: string, hotelId: string): Promi
     run: PayRunRow
   }>
 } | null> {
+  {
+    const demo = demoRead(() => getDemoOwnPayslips(profileId))
+    if (isDemoHit(demo)) return demo
+  }
+
   const admin = createAdminClient()
   const [{ data: hotel }, { data: lineRows }] = await Promise.all([
     admin.from('hotels').select('name').eq('id', hotelId).maybeSingle(),

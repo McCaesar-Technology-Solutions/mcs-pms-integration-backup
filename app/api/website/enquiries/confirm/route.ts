@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { z } from 'zod'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { API_RATE_LIMITS, assertRateLimit, ipRateKey, requestClientIp } from '@/lib/rate-limit'
@@ -8,6 +9,8 @@ import { confirmWebsiteEnquiry } from '@/lib/website/ingest-enquiry'
 const schema = z.object({ enquiryId: z.string().uuid() })
 
 export async function POST(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   if (!authorizeWebsiteSync(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

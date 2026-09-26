@@ -12,7 +12,7 @@ import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billin
 import { computeHotelOutstandingBalance } from '@/lib/billing/outstanding-balance'
 import { reservationBalanceDue } from '@/lib/billing/reservation-payment'
 import { folioSubtotalForStay, loadFolioSubtotalMap } from '@/lib/folio/batch-totals'
-import { isDemoMode } from '@/lib/demo/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoDashboardData } from '@/lib/demo/fixtures'
 import type {
   Availability,
@@ -291,8 +291,11 @@ export async function getDashboardData(): Promise<DashboardData> {
     timelineBars: [],
   }
 
-  if (isDemoMode()) {
-    return getDemoDashboardData()
+  {
+    const demo = demoRead(() => {
+      return getDemoDashboardData()
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()
@@ -393,6 +396,20 @@ export async function getStaffReservationsPageData(): Promise<StaffReservationsP
     occupancySpans: [],
     timelineRooms: [],
     timelineBars: [],
+  }
+
+  {
+    const demo = demoRead(() => {
+      const d = getDemoDashboardData()
+      return {
+        reservations: d.reservations,
+        roomOptions: d.roomOptions,
+        occupancySpans: d.occupancySpans,
+        timelineRooms: d.timelineRooms,
+        timelineBars: d.timelineBars,
+      }
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()

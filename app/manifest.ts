@@ -1,13 +1,18 @@
+import { getDemoProductName, isDemoMode } from '@/lib/demo/enabled'
+import { loginPath } from '@/lib/auth/paths'
 import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
+  const demo = isDemoMode()
+  const name = demo ? getDemoProductName() : 'MOJO Apartments'
   return {
     id: '/',
-    name: 'MOJO Apartments',
-    short_name: 'MOJO',
-    description:
-      'Property management for MOJO Apartments — owners, managers, and staff.',
-    start_url: '/login',
+    name,
+    short_name: demo ? getDemoProductName() : 'MOJO',
+    description: demo
+      ? `${name} interactive demo.`
+      : 'Property management for MOJO Apartments — owners, managers, and staff.',
+    start_url: loginPath(),
     scope: '/',
     display: 'standalone',
     orientation: 'any',

@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -13,6 +15,8 @@ const updateProfilePhoneSchema = z.object({
 export type ProfileActionResult = { success: true } | { success: false; error: string }
 
 export async function updateProfilePhone(phone: string): Promise<ProfileActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateProfilePhoneSchema.safeParse({ phone })
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid phone number.' }

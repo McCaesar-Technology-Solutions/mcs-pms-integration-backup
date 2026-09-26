@@ -8,3 +8,5 @@ Specs are the source of intent for the **full loop** (auth, money, schema, publi
 4. Mark the spec `Implemented` when the PR merges.
 
 Short-loop work (copy, layout, help) does not need a spec file.
+
+Demo isolation, persona cookies, and the fixture adapter are full-loop: [2026-09-demo-adapter.md](2026-09-demo-adapter.md) (ADR 0007, **Implemented**).

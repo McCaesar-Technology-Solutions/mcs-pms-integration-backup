@@ -2,11 +2,12 @@ import { redirect } from 'next/navigation'
 import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { loadOwnPayslips } from '@/lib/data/payroll'
 import { MyPayslipsPanel } from '@/components/dashboard/my-payslips-panel'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function TechnicianPayslipsPage() {
   const profile = await getVerifiedProfile()
   if (!profile || profile.role !== 'technician' || !profile.hotel_id) {
-    redirect('/login')
+    redirect(loginPath())
   }
 
   const data = await loadOwnPayslips(profile.id, profile.hotel_id)

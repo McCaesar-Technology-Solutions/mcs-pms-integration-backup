@@ -3,6 +3,7 @@
  */
 
 import { isResendSandboxFrom, resolveEmailFromEnv } from '@/lib/notifications/email-provider'
+import { validateDemoEnv } from '@/lib/demo/enabled'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -95,16 +96,8 @@ export function validateProductionEnv(): { ok: true } | { ok: false; errors: str
     errors.push('PAYSTACK_SECRET_KEY is required when PAYMENTS_ENABLED=true')
   }
 
-  if (process.env.DEMO_MODE?.trim().toLowerCase() === 'true') {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().toLowerCase() ?? ''
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().toLowerCase() ?? ''
-    if (appUrl.includes('mojo')) {
-      errors.push('DEMO_MODE cannot use a Mojo NEXT_PUBLIC_APP_URL')
-    }
-    if (supabaseUrl.includes('mojo')) {
-      errors.push('DEMO_MODE cannot use a Mojo Supabase project URL')
-    }
-  }
+  const demo = validateDemoEnv()
+  if (!demo.ok) errors.push(...demo.errors)
 
   if (errors.length) return { ok: false, errors }
   return { ok: true }

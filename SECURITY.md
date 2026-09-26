@@ -23,6 +23,7 @@ Use this table before relying on a control in production.
 | Notification fail-closed (prod) | **Live** | SMS/email when providers unset. Ready check requires Termii if WhatsApp is requested. |
 | Sentry | **Required in production** | `SENTRY_DSN` + `NEXT_PUBLIC_SENTRY_DSN`; tunnel `/monitoring` |
 | Online Paystack | **Off unless flagged** | `PAYMENTS_ENABLED=true` + `PAYSTACK_SECRET_KEY` |
+| Roomtral demo isolation | **Live (demo project)** | Separate Vercel app, `DEMO_MODE=true`, no Mojo DB, **no Supabase keys**. Persona cookie `demo_role` is **ignored on Mojo**. Ready check 503 if URLs contain `mojo` or if any Supabase key is set. Sentry tag `runtime: demo`. See [ADR 0007](docs/adr/0007-demo-as-backend-adapter.md). |
 
 CSP is generated in `lib/security/csp.mjs` (Supabase host, Sentry, nonce). Do not copy the old `script-src 'unsafe-inline' cdn.vercel.com` snippet — it is not what production sends.
 

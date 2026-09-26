@@ -1,9 +1,10 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
-import { isDemoMode } from '@/lib/demo/enabled'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 export type ExpenseActionResult<T = void> =
@@ -35,9 +36,8 @@ function revalidateExpenses() {
 }
 
 export async function createExpense(input: z.infer<typeof expenseSchema>): Promise<ExpenseActionResult> {
-  if (isDemoMode()) {
-    return { success: false, error: 'Demo mode — sample data only.' }
-  }
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
 
   const parsed = expenseSchema.safeParse(input)
   if (!parsed.success) {
@@ -67,9 +67,8 @@ export async function createExpense(input: z.infer<typeof expenseSchema>): Promi
 }
 
 export async function deleteExpense(id: string): Promise<ExpenseActionResult> {
-  if (isDemoMode()) {
-    return { success: false, error: 'Demo mode — sample data only.' }
-  }
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
 
   const parsed = deleteExpenseSchema.safeParse({ id })
   if (!parsed.success) {

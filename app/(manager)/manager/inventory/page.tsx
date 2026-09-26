@@ -4,6 +4,7 @@ import { InventoryManager } from '@/components/dashboard/inventory-manager'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { getProfile } from '@/lib/auth/get-profile'
 import { loadInventoryPageData } from '@/lib/data/inventory'
+import { loginPath } from '@/lib/auth/paths'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,10 +22,10 @@ export default async function ManagerInventoryPage() {
     profile = await getProfile()
   } catch (err) {
     console.error('[manager/inventory] getProfile failed:', err)
-    redirect('/login')
+    redirect(loginPath())
   }
 
-  if (!profile?.hotel_id) redirect('/login')
+  if (!profile?.hotel_id) redirect(loginPath())
 
   const { items, movements, movementsThisWeek } = await loadInventoryPageData(profile.hotel_id)
 

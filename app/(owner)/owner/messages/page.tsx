@@ -5,10 +5,11 @@ import { getProfile } from '@/lib/auth/get-profile'
 import { loadGuestConversations } from '@/lib/data/guest-conversations'
 import { loadStaffConversations } from '@/lib/data/staff-conversations'
 import { getStaffData } from '@/lib/data/staff'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function OwnerMessagesPage() {
   const profile = await getProfile()
-  if (!profile?.hotel_id) redirect('/login')
+  if (!profile?.hotel_id) redirect(loginPath())
 
   const [conversations, staffConversations, { staff }] = await Promise.all([
     loadGuestConversations(profile.hotel_id),

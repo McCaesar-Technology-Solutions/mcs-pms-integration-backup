@@ -23,6 +23,7 @@ import {
   getStaffAccessCredentials,
 } from '@/lib/data/access-control'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { loginPath } from '@/lib/auth/paths'
 
 function openJobBadge(jobs: { status: string }[]) {
   return jobs.filter(
@@ -36,7 +37,7 @@ function openJobBadge(jobs: { status: string }[]) {
 
 export default async function OwnerAccessPage() {
   const profile = await getProfile()
-  if (!profile || profile.role !== 'owner') redirect('/login')
+  if (!profile || profile.role !== 'owner') redirect(loginPath())
 
   const hotelSettings = await getActiveHotelSettings()
   if (!hotelSettings) {

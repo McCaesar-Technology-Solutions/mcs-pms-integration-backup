@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { authenticateAccessAgent } from '@/lib/access/agent-auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { decryptAccessSecret } from '@/lib/access/crypto'
@@ -9,6 +10,8 @@ import { decryptAccessSecret } from '@/lib/access/crypto'
  * Never used by the browser.
  */
 export async function GET(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   const auth = await authenticateAccessAgent(request)
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status })

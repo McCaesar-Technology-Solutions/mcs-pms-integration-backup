@@ -3,6 +3,17 @@ import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
 import { isAgentOnline } from '@/lib/access/agent-auth'
 import { ensureDefaultAccessPolicies } from '@/lib/access/policies'
 import { isReceptionVisibleJob } from '@/lib/access/reception-scope'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import {
+  getDemoAccessCredentials,
+  getDemoAccessDevices,
+  getDemoAccessJobs,
+  getDemoAccessPoints,
+  getDemoAccessPolicies,
+  getDemoAccessSummary,
+  getDemoAttendance,
+} from '@/lib/demo/page-data'
+import { DEMO_PROFILES } from '@/lib/demo/profiles'
 import type {
   AccessCredentialRow,
   AccessDeviceRow,
@@ -20,6 +31,11 @@ import type {
 export async function getAccessIntegrationSummary(
   hotelId: string,
 ): Promise<AccessIntegrationSummary | null> {
+  {
+    const demo = demoRead(() => getDemoAccessSummary(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -50,6 +66,11 @@ export async function getAccessIntegrationSummary(
 }
 
 export async function getAccessPoints(hotelId: string): Promise<AccessPointRow[]> {
+  {
+    const demo = demoRead(() => getDemoAccessPoints())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -122,6 +143,11 @@ export async function getAccessCredentials(
   hotelId: string,
   limit = 50,
 ): Promise<AccessCredentialRow[]> {
+  {
+    const demo = demoRead(() => getDemoAccessCredentials().slice(0, limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -148,6 +174,15 @@ export async function getStaffAccessCredentials(
   hotelId: string,
   limit = 100,
 ): Promise<AccessCredentialRow[]> {
+  {
+    const demo = demoRead(() => {
+      return getDemoAccessCredentials()
+        .filter((c) => c.person_type !== 'tenant')
+        .slice(0, limit)
+    })
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager'],
   })
@@ -166,6 +201,11 @@ export async function getStaffAccessCredentials(
 }
 
 export async function getAccessPoliciesForHotel(hotelId: string): Promise<AccessPolicyRow[]> {
+  {
+    const demo = demoRead(() => getDemoAccessPolicies().filter((p) => p.audience === 'staff'))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager'],
   })
@@ -217,6 +257,11 @@ export async function getAccessPoliciesForHotel(hotelId: string): Promise<Access
 }
 
 export async function getRecentAccessJobs(hotelId: string, limit = 30): Promise<AccessJobRow[]> {
+  {
+    const demo = demoRead(() => getDemoAccessJobs().slice(0, limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -262,6 +307,11 @@ export async function getRecentAccessJobs(hotelId: string, limit = 30): Promise<
 }
 
 export async function getAccessDevices(hotelId: string): Promise<AccessDeviceRow[]> {
+  {
+    const demo = demoRead(() => getDemoAccessDevices())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager', 'receptionist'],
   })
@@ -322,6 +372,11 @@ export async function getAttendanceRecords(
   hotelId: string,
   limit = 200,
 ): Promise<AttendanceRecordRow[]> {
+  {
+    const demo = demoRead(() => getDemoAttendance().slice(0, limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager'],
   })
@@ -359,6 +414,17 @@ export type AccessLinkableProfile = {
 export async function getAccessLinkableProfiles(
   hotelId: string,
 ): Promise<AccessLinkableProfile[]> {
+  {
+    const demo = demoRead(() => {
+      return Object.values(DEMO_PROFILES).map((p) => ({
+        id: p.id,
+        name: p.name,
+        role: p.role,
+      }))
+    })
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await resolveHotelTenantAccess(hotelId, {
     roles: ['owner', 'manager'],
   })

@@ -8,6 +8,7 @@ import { PasswordInput } from '@/components/auth/password-input'
 import { AuthBrand } from '@/components/brand/auth-brand'
 import { signUpOwner } from '@/app/actions/auth'
 import { PASSWORD_MIN_LENGTH } from '@/lib/auth/password-policy'
+import { loginPath } from '@/lib/auth/paths'
 
 export function SignUpForm() {
   const [name, setName] = useState('')
@@ -40,7 +41,7 @@ export function SignUpForm() {
 
   return (
     <div className="auth-form-card">
-      <AuthBrand asLink href="/login" subtitle="Create your owner account" />
+      <AuthBrand asLink href={loginPath()} subtitle="Create your owner account" />
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
@@ -127,7 +128,7 @@ export function SignUpForm() {
 
       <p className="mt-6 text-center text-sm text-white/75">
         Already have an account?{' '}
-        <Link href="/login" className="font-semibold text-[var(--brand-gold)] hover:underline">
+        <Link href={loginPath()} className="font-semibold text-[var(--brand-gold)] hover:underline">
           Sign in
         </Link>
       </p>

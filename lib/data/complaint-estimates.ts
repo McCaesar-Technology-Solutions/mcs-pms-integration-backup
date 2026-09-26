@@ -1,6 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { ComplaintEstimate, ComplaintEstimateItem } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoComplaintEstimate, getDemoEstimatesForComplaints } from '@/lib/demo/page-data'
 
 type EstimateRow = ComplaintEstimate & {
   complaint_estimate_items: ComplaintEstimateItem[] | null
@@ -39,6 +41,10 @@ const estimateSelect = `
 export async function getComplaintEstimate(
   complaintId: string,
 ): Promise<ComplaintEstimate | null> {
+  {
+    const demo = demoRead(() => getDemoComplaintEstimate(complaintId))
+    if (isDemoHit(demo)) return demo
+  }
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('complaint_estimates')
@@ -55,6 +61,10 @@ export async function getEstimatesForComplaints(
   complaintIds: string[],
 ): Promise<Map<string, ComplaintEstimate>> {
   if (complaintIds.length === 0) return new Map()
+  {
+    const demo = demoRead(() => getDemoEstimatesForComplaints(complaintIds))
+    if (isDemoHit(demo)) return demo
+  }
 
   const supabase = await createClient()
   const { data } = await supabase
@@ -73,6 +83,10 @@ export async function getEstimatesForComplaints(
 export async function getComplaintEstimateAdmin(
   complaintId: string,
 ): Promise<ComplaintEstimate | null> {
+  {
+    const demo = demoRead(() => getDemoComplaintEstimate(complaintId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('complaint_estimates')

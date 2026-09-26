@@ -19,6 +19,7 @@ import { isPublicSignupAllowed } from '@/lib/env'
 import { DEMO_ROLE_COOKIE, type DemoPersona } from '@/lib/demo/constants'
 import { isDemoMode } from '@/lib/demo/enabled'
 import { isDemoPersona } from '@/lib/demo/constants'
+import { demoPickerMustReset } from '@/lib/demo/session'
 import type { Database } from '@/lib/supabase/types'
 import type { UserRole } from '@/types'
 
@@ -76,12 +77,32 @@ function readDemoPersona(request: NextRequest): DemoPersona | null {
 /** Fixture demo: cookie persona only — no Supabase session. */
 function updateDemoSession(request: NextRequest) {
   const { pathname } = request.nextUrl
+
+  // Entry/picker must never inherit a leftover persona. Clear demo_role on every `/`
+  // visit (marketing CTA, Switch role, or a direct open). `?fresh=1` is still accepted
+  // and stripped from the URL for clean bookmarks.
+  if (pathname === '/' || pathname === '') {
+    if (
+      demoPickerMustReset(pathname, request.nextUrl.searchParams, Boolean(readDemoPersona(request)))
+    ) {
+      const url = request.nextUrl.clone()
+      url.search = ''
+      const cleared = NextResponse.redirect(url)
+      cleared.cookies.set(DEMO_ROLE_COOKIE, '', {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: 0,
+      })
+      return cleared
+    }
+
+    return NextResponse.next({ request })
+  }
+
   const response = NextResponse.next({ request })
   const persona = readDemoPersona(request)
-
-  if (pathname === '/' || pathname === '') {
-    return response
-  }
 
   if (pathname.startsWith('/api/')) {
     return response

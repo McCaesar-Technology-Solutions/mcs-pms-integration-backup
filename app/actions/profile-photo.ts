@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -44,6 +46,8 @@ async function requireAuthenticatedProfile() {
 export async function uploadMyProfilePhoto(
   formData: FormData,
 ): Promise<ProfilePhotoActionResult<{ imageUrl: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireAuthenticatedProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -100,6 +104,8 @@ export async function uploadMyProfilePhoto(
 }
 
 export async function clearMyProfilePhoto(): Promise<ProfilePhotoActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireAuthenticatedProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -122,6 +128,8 @@ export async function clearMyProfilePhoto(): Promise<ProfilePhotoActionResult> {
 export async function uploadGuestProfilePhoto(
   formData: FormData,
 ): Promise<ProfilePhotoActionResult<{ imageUrl: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const session = await getGuestFromSession()
   if (!session.success || !session.data) {
     return {
@@ -184,6 +192,8 @@ export async function uploadGuestProfilePhoto(
 }
 
 export async function clearGuestProfilePhoto(): Promise<ProfilePhotoActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const session = await getGuestFromSession()
   if (!session.success || !session.data) {
     return {

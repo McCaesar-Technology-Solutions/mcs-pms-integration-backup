@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -36,6 +38,8 @@ async function requireOwner(hotelId: string) {
 }
 
 export async function upsertWebsiteListingMap(input: unknown): Promise<WebsiteListingMapActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = upsertSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid listing map.' }
@@ -109,6 +113,8 @@ export async function upsertWebsiteListingMap(input: unknown): Promise<WebsiteLi
 }
 
 export async function deleteWebsiteListingMap(input: unknown): Promise<WebsiteListingMapActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = idSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid listing map.' }
@@ -147,6 +153,8 @@ export async function deleteWebsiteListingMap(input: unknown): Promise<WebsiteLi
 }
 
 export async function syncWebsiteOccupancyNow(input: unknown): Promise<WebsiteListingMapActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = z.object({ hotelId: z.string().uuid() }).safeParse(input)
   if (!parsed.success) {
     return { success: false, error: 'Invalid hotel.' }

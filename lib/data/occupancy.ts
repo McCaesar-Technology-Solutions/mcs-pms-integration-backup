@@ -8,6 +8,9 @@ import { roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '@/lib/supabase/types'
 import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOccupancySpans, getDemoOccupancyToday } from '@/lib/demo/page-data'
+import { DEMO_DB_ROOMS, DEMO_RESERVATIONS } from '@/lib/demo/fixtures'
 
 /**
  * Unified room-occupancy layer. A room is unavailable for a date window when
@@ -147,6 +150,11 @@ export interface OccupancyToday {
  * reservation or guest stay (a span covering today). Powers the sidebar meter.
  */
 export async function getOccupancyToday(client: Client, hotelId: string): Promise<OccupancyToday> {
+  {
+    const demo = demoRead(() => getDemoOccupancyToday())
+    if (isDemoHit(demo)) return demo
+  }
+
   const today = todayISO()
   const [{ count }, spans] = await Promise.all([
     client.from('rooms').select('id', { count: 'exact', head: true }).eq('hotel_id', hotelId),
@@ -169,6 +177,11 @@ export async function getOccupancyToday(client: Client, hotelId: string): Promis
  * longer affect availability. Used to drive live client-side availability.
  */
 export async function getOccupancySpans(client: Client, hotelId: string): Promise<OccupancySpan[]> {
+  {
+    const demo = demoRead(() => getDemoOccupancySpans())
+    if (isDemoHit(demo)) return demo
+  }
+
   const today = todayISO()
   const tomorrow = tomorrowISO()
   const [reservationsRes, guestsRes, indefiniteRes, staleInHouseRes, noShowHoldRes] = await Promise.all([
@@ -243,6 +256,19 @@ export async function roomHasClash(
   checkOut: string,
   opts: ClashOptions = {},
 ): Promise<boolean> {
+  {
+    const demo = demoRead(() => {
+      const room = DEMO_DB_ROOMS.find((r) => r.id === roomId)
+      if (room && roomStatusBlocksAssignment(room.status)) return true
+      for (const r of DEMO_RESERVATIONS) {
+        if (r.roomId !== roomId) continue
+        if (opts.excludeReservationId && r.id === opts.excludeReservationId) continue
+        if (datesOverlap(r.checkInDate, r.checkOutDate, checkIn, checkOut)) return true
+      }
+      return false
+    })
+    if (isDemoHit(demo)) return demo
+  }
   let reservationQuery = client
     .from('reservations')
     .select('id')
@@ -301,6 +327,19 @@ export async function findAvailableRooms(
   checkOut: string,
   opts: ClashOptions = {},
 ): Promise<RoomRef[]> {
+  {
+    const demo = demoRead(() => {
+      const taken = new Set<string>()
+      for (const r of DEMO_RESERVATIONS) {
+        if (opts.excludeReservationId && r.id === opts.excludeReservationId) continue
+        if (datesOverlap(r.checkInDate, r.checkOutDate, checkIn, checkOut)) taken.add(r.roomId)
+      }
+      return DEMO_DB_ROOMS.filter(
+        (r) => !taken.has(r.id) && !roomStatusBlocksAssignment(r.status),
+      ).map((r) => ({ id: r.id, number: r.number, floor: r.floor }))
+    })
+    if (isDemoHit(demo)) return demo
+  }
   const takenRoomIds = await (async () => {
     let reservationQuery = client
       .from('reservations')

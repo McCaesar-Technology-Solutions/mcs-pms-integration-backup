@@ -4,6 +4,8 @@ How to extend the live PMS without inventing a second architecture. Constitution
 
 There is **no** `lib/mock-data.ts`. Production reads go through `lib/data/*` and writes through `app/actions/*`.
 
+The Roomtral demo is the same trees with a fixture backend (`lib/demo/*`). Do not add a parallel dashboard. `isDemoMode()` belongs in factories, session/middleware, and chrome — see [ADR 0007](docs/adr/0007-demo-as-backend-adapter.md) and [docs/specs/2026-09-demo-adapter.md](docs/specs/2026-09-demo-adapter.md). Operator: [docs/DEMO.md](docs/DEMO.md).
+
 ---
 
 ## Project structure
@@ -43,6 +45,7 @@ types/index.ts              shared TypeScript types
 supabase/migrations/        numbered SQL (`001`–`089`)
 docs/adr/                   standing decisions
 docs/specs/                 full-loop feature specs
+lib/demo/                   demo adapter (fixtures, stub client, persona cookie)
 ```
 
 Satellite packages (own `package.json`): `desktop/` (Tauri), `services/access-agent-app/`.

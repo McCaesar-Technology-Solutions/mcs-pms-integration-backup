@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { writeAuditLog } from '@/lib/audit/log'
@@ -133,6 +135,8 @@ const lineOverrideSchema = z.object({
 export async function upsertEmployeeCompensation(
   input: z.infer<typeof compensationSchema>,
 ): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = compensationSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid compensation.' }
@@ -230,6 +234,8 @@ const payrollOnlySchema = z.object({
 export async function upsertPayrollOnlyEmployee(
   input: z.infer<typeof payrollOnlySchema>,
 ): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = payrollOnlySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payroll staff.' }
@@ -331,6 +337,8 @@ export async function upsertPayrollOnlyEmployee(
 }
 
 export async function deletePayrollOnlyEmployee(id: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = z.string().uuid().safeParse(id)
   if (!parsedId.success) return { success: false, error: 'Invalid payroll staff.' }
 
@@ -376,6 +384,8 @@ export async function deletePayrollOnlyEmployee(id: string): Promise<PayrollActi
 export async function upsertCommissionRule(
   input: z.infer<typeof commissionRuleSchema>,
 ): Promise<PayrollActionResult<{ id: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = commissionRuleSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid rule.' }
@@ -441,6 +451,8 @@ export async function upsertCommissionRule(
 }
 
 export async function deleteCommissionRule(ruleId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(ruleId)
   if (!parsedId.success) return { success: false, error: 'Invalid commission rule.' }
 
@@ -472,6 +484,8 @@ export async function deleteCommissionRule(ruleId: string): Promise<PayrollActio
 export async function updatePayrollSettings(
   input: z.infer<typeof payrollSettingsSchema>,
 ): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = payrollSettingsSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid settings.' }
@@ -509,6 +523,8 @@ export async function createOrRegeneratePayRun(input?: {
   cycle?: PayCycle
   periodId?: string
 }): Promise<PayrollActionResult<{ runId: string; periodId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requirePayrollStaff(['owner', 'manager'])
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -985,6 +1001,8 @@ export async function createOrRegeneratePayRun(input?: {
 export async function updatePayRunLine(
   input: z.infer<typeof lineOverrideSchema>,
 ): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = lineOverrideSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid line.' }
@@ -1144,6 +1162,8 @@ async function refreshRunTotals(
 }
 
 export async function submitPayRunForApproval(runId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(runId)
   if (!parsedId.success) return { success: false, error: 'Invalid pay run.' }
 
@@ -1216,6 +1236,8 @@ export async function submitPayRunForApproval(runId: string): Promise<PayrollAct
 }
 
 export async function approvePayRun(runId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(runId)
   if (!parsedId.success) return { success: false, error: 'Invalid pay run.' }
 
@@ -1281,6 +1303,8 @@ export async function approvePayRun(runId: string): Promise<PayrollActionResult>
 }
 
 export async function markPayRunPaid(runId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(runId)
   if (!parsedId.success) return { success: false, error: 'Invalid pay run.' }
 
@@ -1451,6 +1475,8 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
 }
 
 export async function unapprovePayRun(runId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = z.string().uuid().safeParse(runId)
   if (!parsed.success) return { success: false, error: 'Invalid pay run.' }
 
@@ -1495,6 +1521,8 @@ export async function unapprovePayRun(runId: string): Promise<PayrollActionResul
 }
 
 export async function voidPayRun(runId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = z.string().uuid().safeParse(runId)
   if (!parsed.success) return { success: false, error: 'Invalid pay run.' }
 
@@ -1580,6 +1608,8 @@ export async function setPayRunLineExcluded(
   lineId: string,
   excluded: boolean,
 ): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = z
     .object({ lineId: z.string().uuid(), excluded: z.boolean() })
     .safeParse({ lineId, excluded })
@@ -1813,6 +1843,8 @@ export async function addManualCommission(input: {
   description: string
   accruedOn?: string
 }): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const schema = z.object({
     profileId: z.string().uuid(),
     amount: z.number().positive(),
@@ -1880,6 +1912,8 @@ export async function addPayrollAdvance(input: {
   description: string
   issuedOn?: string
 }): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const schema = z
     .object({
       profileId: z.string().uuid().optional().nullable(),
@@ -1933,6 +1967,8 @@ export async function addPayrollAdvance(input: {
 }
 
 export async function voidPayrollAdvance(advanceId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(advanceId)
   if (!parsedId.success) return { success: false, error: 'Invalid advance.' }
 
@@ -1957,6 +1993,8 @@ export async function voidPayrollAdvance(advanceId: string): Promise<PayrollActi
 }
 
 export async function reopenPayPeriod(periodId: string): Promise<PayrollActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsedId = runIdSchema.safeParse(periodId)
   if (!parsedId.success) return { success: false, error: 'Invalid pay period.' }
 

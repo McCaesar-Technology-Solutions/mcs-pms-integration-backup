@@ -1,18 +1,11 @@
 import { redirect } from 'next/navigation'
 import { DemoRolePicker } from '@/components/demo/demo-role-picker'
-import { getDemoProductName, getDemoProductTagline, isDemoMode } from '@/lib/demo/enabled'
-import { getDemoPersona } from '@/lib/demo/session'
-import { ROLE_HOME, isStaffRole } from '@/lib/auth/roles'
+import { getDemoProductName, getDemoProductTagline } from '@/lib/demo/enabled'
+import { isDemoSession } from '@/lib/demo/identity'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function Home() {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    if (persona === 'guest') {
-      redirect('/guest')
-    }
-    if (persona && isStaffRole(persona)) {
-      redirect(ROLE_HOME[persona])
-    }
+  if (isDemoSession()) {
     return (
       <DemoRolePicker
         productName={getDemoProductName()}
@@ -21,5 +14,5 @@ export default async function Home() {
     )
   }
 
-  redirect('/login')
+  redirect(loginPath())
 }

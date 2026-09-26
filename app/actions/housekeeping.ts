@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -46,6 +48,8 @@ export async function createHousekeepingTask(input: {
   dueDate?: string
   notes?: string
 }): Promise<HousekeepingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createHousekeepingTaskSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid task.' }
@@ -98,6 +102,8 @@ export async function assignHousekeepingTask(
   taskId: string,
   assigneeId: string | null,
 ): Promise<HousekeepingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireManager()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -125,6 +131,8 @@ export async function assignHousekeepingTask(
 
 /** Technician self-assigns an unassigned open task. */
 export async function claimHousekeepingTask(taskId: string): Promise<HousekeepingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaff()
   if (!profile?.hotel_id || profile.role !== 'technician') {
     return { success: false, error: 'Not authorized.' }
@@ -167,6 +175,8 @@ export async function setHousekeepingTaskStatus(
     inventoryLines?: { itemId: string; quantity: number }[]
   },
 ): Promise<HousekeepingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaff()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
   const hotelId = profile.hotel_id
@@ -337,6 +347,8 @@ export async function setHousekeepingTaskStatus(
 export async function deleteHousekeepingTask(
   taskId: string,
 ): Promise<HousekeepingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireManager()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 

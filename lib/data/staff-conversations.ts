@@ -2,6 +2,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
 import { profilePhotoPublicUrl } from '@/lib/profile-photos/storage'
 import { canEditOwnMessage } from '@/lib/messaging/can-edit-message'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoStaffConversations } from '@/lib/demo/page-data'
 import type { Profile, UserRole } from '@/types'
 
 export interface StaffConversationListItem {
@@ -67,6 +69,10 @@ export async function loadStaffConversations(
   currentUserId: string,
   viewerRole?: UserRole,
 ): Promise<StaffConversationListItem[]> {
+  {
+    const demo = demoRead(() => getDemoStaffConversations())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const access = await resolveHotelTenantAccess(hotelId, {
       roles: ['owner', 'manager', 'receptionist', 'technician'],

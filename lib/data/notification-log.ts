@@ -1,5 +1,6 @@
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 
 export interface NotificationLogEntry {
   id: string
@@ -15,6 +16,10 @@ export interface NotificationLogEntry {
 }
 
 export async function getNotificationLog(limit = 50): Promise<NotificationLogEntry[]> {
+  {
+    const demo = demoRead((): NotificationLogEntry[] => [])
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
   if (!['owner', 'manager'].includes(profile.role)) return []

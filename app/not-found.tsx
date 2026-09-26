@@ -1,7 +1,13 @@
 import Link from 'next/link'
 import { MapPinOff } from 'lucide-react'
+import { isDemoSession } from '@/lib/demo/identity'
+import { loginPathFresh, loginLabel, unauthenticatedHomePath } from '@/lib/auth/paths'
 
 export default function NotFound() {
+  const demo = isDemoSession()
+  const homeHref = loginPathFresh()
+  const homeLabel = loginLabel()
+
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-[var(--brand-purple-ink)] px-6 text-center text-white">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -15,17 +21,19 @@ export default function NotFound() {
         <p className="font-display text-4xl font-semibold tracking-tight text-[var(--brand-gold)]">404</p>
         <h1 className="mt-2 text-xl font-semibold">Page not found</h1>
         <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-white/70">
-          This route does not exist or you may not have access. Head back to sign in or your dashboard.
+          {demo
+            ? 'This route does not exist in the demo. Pick a role to continue.'
+            : 'This route does not exist or you may not have access. Head back to sign in or your dashboard.'}
         </p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/login"
+            href={homeHref}
             className="guest-btn guest-btn-primary inline-flex px-6 py-3 text-sm"
           >
-            Sign in
+            {homeLabel}
           </Link>
           <Link
-            href="/"
+            href={unauthenticatedHomePath()}
             className="guest-btn guest-btn-ghost inline-flex px-6 py-3 text-sm ring-1 ring-white/15"
           >
             Home

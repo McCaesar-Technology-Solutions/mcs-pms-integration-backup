@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
@@ -36,6 +38,8 @@ export type FolioActionResult =
   | { success: false; error: string }
 
 export async function postGuestCharge(input: unknown): Promise<FolioActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = postChargeSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid charge.' }

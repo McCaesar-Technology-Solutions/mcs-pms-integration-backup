@@ -17,9 +17,9 @@ This repo was largely AI-authored. New work follows a **spec-driven** loop so th
 2. **Specify** — full-loop work gets a file in [docs/specs/](docs/specs/). Standing decisions live in [docs/adr/](docs/adr/).
 3. **Plan** — Cursor Plan mode (or an equivalent written plan) before auth, money, or schema.
 4. **Implement** — small PR; match existing `lib/data` + `app/actions` patterns.
-5. **Validate** — `npm run lint`, `npm run typecheck`, `npm test`; human merge via CODEOWNERS.
+5. **Validate** — `npm run lint`, `npm run typecheck`, `npm run check:demo-mode-sites`, `npm test`; human merge via CODEOWNERS.
 
-**Full loop:** migrations, RLS, payments, payroll/tax, auth/MFA, public APIs, guest sessions.  
+**Full loop:** migrations, RLS, payments, payroll/tax, auth/MFA, public APIs, guest sessions, **demo adapter / persona cookies** ([ADR 0007](docs/adr/0007-demo-as-backend-adapter.md)).  
 **Short loop:** copy, layout, help, non-security bugfixes.
 
 Never paste secrets into a prompt. Never commit `.env`. GitHub **secret scanning** and **push protection** should stay on for the org repo.
@@ -150,7 +150,7 @@ git push origin feature/p1-api-guests
 
 - **One PR per issue** — avoid “kitchen sink” PRs.
 - **Target size:** aim for &lt; 400 lines changed when possible.
-- **Must pass:** `npm run lint`, `npm run typecheck`, `npm test` (CI also builds and runs e2e).
+- **Must pass:** `npm run lint`, `npm run typecheck`, `npm run check:migrations`, `npm run check:demo-mode-sites`, `npm test` (CI also live-builds, demo-builds without Supabase keys, and runs e2e).
 - **Must include:** description, test plan, phase label.
 - **Must not include:** secrets (`.env`, API keys), unrelated refactors.
 - **Reviews:** at least **1 approval** before merge to `main`.

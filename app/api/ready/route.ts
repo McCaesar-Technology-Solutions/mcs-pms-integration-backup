@@ -13,6 +13,7 @@ export async function GET() {
     return NextResponse.json({
       status: 'ready',
       mode: 'demo',
+      supabaseKeys: 'unset',
       timestamp: new Date().toISOString(),
     })
   }

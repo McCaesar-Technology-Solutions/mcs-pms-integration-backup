@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
@@ -478,6 +480,8 @@ export async function recordInvoicePayment(
   invoiceId: string,
   paymentMethod?: PaymentMethod,
 ): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requirePaymentStaff()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -511,6 +515,8 @@ export async function recordInvoicePayment(
 export async function recordPartialInvoicePayment(
   input: unknown,
 ): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = partialPaymentSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payment.' }
@@ -532,6 +538,8 @@ export async function recordPartialInvoicePayment(
 }
 
 export async function refundInvoicePayment(input: unknown): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = refundSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid refund.' }
@@ -643,6 +651,8 @@ export async function refundInvoicePayment(input: unknown): Promise<InvoiceActio
 }
 
 export async function voidMistakenInvoicePayment(input: unknown): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = voidMistakenPaymentSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid void request.' }
@@ -704,6 +714,8 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
 }
 
 export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoiceResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = issueStayInvoiceSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -1076,6 +1088,8 @@ export async function getStayHistorySplitPreview(
 export async function splitStayInvoicesFromStayHistory(
   reservationId: string,
 ): Promise<StayHistorySplitResult> {
+  const demoBlocked = demoWriteBlocked()
+  if (demoBlocked) return demoBlocked
   const result = await requireVerifiedStaff({ roles: ['owner', 'manager', 'receptionist'] })
   const hotelId = result.ok ? result.profile.hotel_id : null
   if (!result.ok || !hotelId || !canIssueStayInvoice(result.profile.role)) {
@@ -1192,6 +1206,8 @@ export async function getStayPaymentHistoryForStay(
 }
 
 export async function collectStayPayment(input: unknown): Promise<CollectStayPaymentResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = collectStayPaymentSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payment.' }
@@ -1454,6 +1470,8 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
 export async function createManualInvoice(
   input: z.infer<typeof createManualInvoiceSchema>,
 ): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createManualInvoiceSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }

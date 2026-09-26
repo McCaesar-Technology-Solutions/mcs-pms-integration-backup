@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
@@ -35,6 +37,8 @@ import { validateFileSignature } from '@/lib/security/file-signature'
 import { notifyGuestRequestCreated } from '@/lib/notifications/guest-requests'
 import { guestFacingAuthorName } from '@/lib/contacts/display'
 import { loadGuestPortalContext } from '@/lib/data/guest-portal'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { DEMO_HOTELS } from '@/lib/demo/profiles'
 import { profilePhotoPublicUrl } from '@/lib/profile-photos/storage'
 import { canEditOwnMessage } from '@/lib/messaging/can-edit-message'
 import { getClientIp } from '@/lib/auth/client-ip'
@@ -52,6 +56,13 @@ export type GuestPortalActionResult<T = void> =
 
 export async function getPropertyJoinPage(slug: string): Promise<{ hotelName: string } | null> {
   if (!isValidGuestPortalSlug(slug)) return null
+  {
+    const demo = demoRead(() => {
+      const hotel = DEMO_HOTELS.find((h) => h.guest_portal_slug === slug)
+      return hotel ? { hotelName: hotel.name } : null
+    })
+    if (isDemoHit(demo)) return demo
+  }
 
   const admin = createAdminClient()
   const { data } = await admin
@@ -65,6 +76,8 @@ export async function getPropertyJoinPage(slug: string): Promise<{ hotelName: st
 }
 
 export async function enterGuestPortalByRoom(input: unknown): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = guestRoomEntrySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid entry.' }
@@ -235,6 +248,8 @@ export async function fetchGuestPortalBundle() {
 }
 
 export async function submitGuestRequest(input: unknown): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -273,6 +288,8 @@ export async function submitGuestRequest(input: unknown): Promise<GuestPortalAct
 }
 
 export async function setGuestDoNotDisturb(enabled: boolean): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -288,6 +305,8 @@ export async function setGuestDoNotDisturb(enabled: boolean): Promise<GuestPorta
 }
 
 export async function submitGuestFeedback(input: unknown): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -421,6 +440,8 @@ export async function getComplaintMessages(
 }
 
 export async function postGuestComplaintMessage(input: unknown): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -471,6 +492,8 @@ const editComplaintMessageSchema = z.object({
 export async function editGuestComplaintMessage(
   input: unknown,
 ): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -519,6 +542,8 @@ export async function editGuestComplaintMessage(
 export async function submitGuestComplaintWithPhoto(
   formData: FormData,
 ): Promise<GuestPortalActionResult<{ reference: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = submitComplaintSchema.safeParse({
     category: formData.get('category'),
     description: formData.get('description'),
@@ -716,6 +741,8 @@ export async function getGuestInvoiceReceiptExport(
 export async function emailGuestInvoiceReceiptAction(
   invoiceId: string,
 ): Promise<GuestPortalActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 

@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -63,6 +65,8 @@ export async function addGuestRule(
   hotelId: string,
   ruleText: string,
 ): Promise<GuestRulesActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const trimmed = ruleText.trim()
   if (trimmed.length < 5) {
     return { success: false, error: 'Enter a rule of at least 5 characters.' }
@@ -110,6 +114,8 @@ export async function removeGuestRule(
   hotelId: string,
   ruleId: string,
 ): Promise<GuestRulesActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireRulesEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -155,6 +161,8 @@ export async function removeGuestRule(
 
 /** QR join flow — guest agrees before entering a room number. */
 export async function acceptPropertyRulesBySlug(slug: string): Promise<GuestRulesActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const normalized = slug.trim().toLowerCase()
   if (!isValidGuestPortalSlug(normalized)) {
     return { success: false, error: 'Invalid property link.' }
@@ -169,6 +177,8 @@ export async function acceptPropertyRulesBySlug(slug: string): Promise<GuestRule
 
 /** Portal gate — record acceptance on the guest stay. */
 export async function acceptGuestRulesForSession(): Promise<GuestRulesActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { getGuestSessionId } = await import('@/lib/guest-session')
   const guestId = await getGuestSessionId()
   if (!guestId) return { success: false, error: 'No active guest session.' }

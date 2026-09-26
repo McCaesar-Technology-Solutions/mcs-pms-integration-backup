@@ -1,4 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoWebsiteListingMaps } from '@/lib/demo/page-data'
 
 export interface WebsiteListingMapView {
   id: string
@@ -11,6 +13,10 @@ export interface WebsiteListingMapView {
 }
 
 export async function getWebsiteListingMaps(hotelId: string): Promise<WebsiteListingMapView[]> {
+  {
+    const demo = demoRead(() => getDemoWebsiteListingMaps(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data, error } = await admin
     .from('website_listing_maps')

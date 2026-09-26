@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -42,6 +44,8 @@ function revalidateCalendar() {
 export async function createOpsCalendarEvent(
   input: z.infer<typeof eventSchema>,
 ): Promise<OpsCalendarActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = eventSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid event.' }
@@ -97,6 +101,8 @@ export async function createOpsCalendarEvent(
 }
 
 export async function deleteOpsCalendarEvent(id: string): Promise<OpsCalendarActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireOpsStaff()
   if (!profile) return { success: false, error: 'Not authorized.' }
 

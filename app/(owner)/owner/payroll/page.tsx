@@ -5,6 +5,7 @@ import { PayrollOverview } from '@/components/dashboard/payroll-overview'
 import { getProfile } from '@/lib/auth/get-profile'
 import { canAccessPayroll } from '@/lib/auth/tenant-access'
 import { loadPayrollOverview } from '@/lib/data/payroll'
+import { loginPath } from '@/lib/auth/paths'
 
 export default async function OwnerPayrollPage({
   searchParams,
@@ -12,7 +13,7 @@ export default async function OwnerPayrollPage({
   searchParams: Promise<{ periodId?: string }>
 }) {
   const profile = await getProfile()
-  if (!profile?.hotel_id) redirect('/login')
+  if (!profile?.hotel_id) redirect(loginPath())
   if (!canAccessPayroll(profile.role)) redirect('/owner/dashboard')
 
   const params = await searchParams

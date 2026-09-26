@@ -2,6 +2,8 @@ import { getProfile } from '@/lib/auth/get-profile'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { ownerOwnsHotel } from '@/lib/data/properties'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoHotelExportInfo, getDemoHotelSettings, getDemoCheckInPaymentPolicy, getDemoHotelVatMode, getDemoHotelTaxRates, getDemoHotelTaxConfig } from '@/lib/demo/page-data'
 import type { Hotel, NoShowChargePolicy, VatMode } from '@/types'
 import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
 import type { ExportHotelInfo } from '@/lib/export/types'
@@ -62,6 +64,10 @@ export interface HotelSettings {
 }
 
 export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<CheckInPaymentPolicy> {
+  {
+    const demo = demoRead(() => getDemoCheckInPaymentPolicy())
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')
@@ -74,6 +80,11 @@ export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<Che
 }
 
 export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
+  {
+    const demo = demoRead(() => getDemoHotelSettings())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id || profile.role !== 'owner') return null
   if (!(await ownerOwnsHotel(profile.id, profile.hotel_id))) return null
@@ -167,6 +178,11 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
 }
 
 export async function getHotelExportInfo(): Promise<ExportHotelInfo | null> {
+  {
+    const demo = demoRead(() => getDemoHotelExportInfo())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return null
 
@@ -194,12 +210,20 @@ export async function getHotelExportInfo(): Promise<ExportHotelInfo | null> {
 }
 
 export async function getHotelVatMode(hotelId: string): Promise<VatMode> {
+  {
+    const demo = demoRead(() => getDemoHotelVatMode(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin.from('hotels').select('vat_mode').eq('id', hotelId).maybeSingle()
   return (data?.vat_mode ?? 'exclusive') as VatMode
 }
 
 export async function getHotelTaxRates(hotelId: string): Promise<HotelTaxRates> {
+  {
+    const demo = demoRead(() => getDemoHotelTaxRates(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')
@@ -214,6 +238,10 @@ export async function getHotelTaxRates(hotelId: string): Promise<HotelTaxRates> 
 export async function getHotelTaxConfig(
   hotelId: string,
 ): Promise<{ vatMode: VatMode; rates: HotelTaxRates }> {
+  {
+    const demo = demoRead(() => getDemoHotelTaxConfig(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')

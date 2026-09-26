@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
@@ -125,6 +127,8 @@ export async function postStaffTeamMessage(input: {
   conversationId: string
   body: string
 }): Promise<StaffConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = messageSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid message.' }
@@ -161,6 +165,8 @@ export async function editStaffTeamMessage(input: {
   messageId: string
   body: string
 }): Promise<StaffConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = editMessageSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid message.' }
@@ -218,6 +224,8 @@ export async function editStaffTeamMessage(input: {
 export async function startStaffDm(
   otherProfileId: string,
 ): Promise<StaffConversationActionResult<{ conversationId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffMessenger()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -276,6 +284,8 @@ export async function createStaffGroupChat(input: {
   name: string
   memberIds: string[]
 }): Promise<StaffConversationActionResult<{ conversationId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = groupSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid group.' }
@@ -330,6 +340,8 @@ export async function addStaffToGroupChat(input: {
   conversationId: string
   memberIds: string[]
 }): Promise<StaffConversationActionResult<{ addedCount: number }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = addMembersSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid request.' }

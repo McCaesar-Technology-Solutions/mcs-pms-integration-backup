@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createClient } from '@/lib/supabase/server'
@@ -241,6 +243,8 @@ export async function submitComplaintEstimate(input: {
   labourCost: number
   materials: { materialName: string; quantity: number; unitCost: number; inventoryItemId?: string }[]
 }): Promise<EstimateActionResult<ComplaintEstimate>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = submitComplaintEstimateSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid estimate.' }
@@ -285,6 +289,8 @@ export async function submitComplaintEstimate(input: {
 export async function submitComplaintEstimateWithFile(
   formData: FormData,
 ): Promise<EstimateActionResult<ComplaintEstimate>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const complaintId = String(formData.get('complaintId') ?? '')
   const note = String(formData.get('note') ?? '')
   const labourCost = Number(formData.get('labourCost') ?? 0)

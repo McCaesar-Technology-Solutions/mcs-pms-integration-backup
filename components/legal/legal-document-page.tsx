@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { BrandMark } from '@/components/brand/brand-mark'
+import { loginPath, loginLabel } from '@/lib/auth/paths'
 
 interface LegalSection {
   title: string
@@ -19,10 +20,10 @@ export function LegalDocumentPage({ title, intro, sections, lastUpdated }: Legal
       <header className="border-b border-white/10 px-6 py-8">
         <div className="mx-auto max-w-3xl">
           <Link
-            href="/login"
+            href={loginPath()}
             className="text-sm font-semibold text-[#D4A62E] hover:underline"
           >
-            ← Back to sign in
+            ← {loginLabel()}
           </Link>
           <p
             className="mt-6 inline-flex items-center gap-2.5 text-3xl font-semibold text-[#D4A62E]"
@@ -55,8 +56,8 @@ export function LegalDocumentPage({ title, intro, sections, lastUpdated }: Legal
           <Link href="/terms" className="hover:text-[#D4A62E] hover:underline">
             Terms of Service
           </Link>
-          <Link href="/login" className="hover:text-[#D4A62E] hover:underline">
-            Sign in
+          <Link href={loginPath()} className="hover:text-[#D4A62E] hover:underline">
+            {loginLabel()}
           </Link>
         </footer>
       </main>

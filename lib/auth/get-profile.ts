@@ -1,17 +1,12 @@
 import { createClient } from '@/lib/supabase/server'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
-import { isDemoMode } from '@/lib/demo/enabled'
-import { demoProfileForPersona } from '@/lib/demo/profiles'
-import { getDemoPersona } from '@/lib/demo/session'
+import { isDemoSession, loadDemoStaffIdentity } from '@/lib/demo/identity'
 import type { Profile } from '@/types'
 
 export async function getSessionUser() {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    if (!persona || persona === 'guest') return null
-    const profile = demoProfileForPersona(persona)
-    if (!profile) return null
-    return { id: profile.id }
+  if (isDemoSession()) {
+    const demo = await loadDemoStaffIdentity()
+    return demo?.user ?? null
   }
 
   const supabase = await createClient()
@@ -22,10 +17,9 @@ export async function getSessionUser() {
 }
 
 export async function getProfile(): Promise<Profile | null> {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    if (!persona || persona === 'guest') return null
-    return demoProfileForPersona(persona)
+  if (isDemoSession()) {
+    const demo = await loadDemoStaffIdentity()
+    return demo?.profile ?? null
   }
 
   const supabase = await createClient()

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, type ReactNode } from 'react'
+import { shouldUseStubBrowserClient } from '@/lib/demo/enabled'
 import { createClient } from '@/lib/supabase/client'
 import { RealtimeReconnectBanner } from '@/components/realtime/reconnect-banner'
 import {
@@ -122,6 +123,10 @@ function TechnicianRealtimeChannel({ userId, children }: TechnicianRealtimeProps
 }
 
 export function TechnicianRealtime({ userId, children }: TechnicianRealtimeProps) {
+  if (shouldUseStubBrowserClient()) {
+    return <RealtimeRefreshProvider>{children}</RealtimeRefreshProvider>
+  }
+
   return (
     <RealtimeRefreshProvider>
       <TechnicianRealtimeChannel userId={userId}>{children}</TechnicianRealtimeChannel>
