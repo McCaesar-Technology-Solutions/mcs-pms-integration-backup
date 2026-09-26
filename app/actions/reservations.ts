@@ -231,6 +231,18 @@ export async function createReservation(
   }
 
   const { data: room } = await admin.from('rooms').select('number').eq('id', data.roomId).maybeSingle()
+
+  void import('@/lib/payroll/commissions').then(({ accrueReservationCommissions }) =>
+    accrueReservationCommissions(admin, {
+      hotelId: profile.hotel_id!,
+      reservationId: row.id,
+      earnerProfileId: profile.id,
+      earnerRole: profile.role as 'owner' | 'manager' | 'receptionist' | 'technician',
+      stayTotal: Math.max(0, total - discountAmount),
+      roomLabel: room?.number ?? null,
+    }).catch((err) => console.error('[payroll] reservation commission failed', err)),
+  )
+
   let guestPhone: string | undefined
   if (data.guestId) {
     const { data: guest } = await admin

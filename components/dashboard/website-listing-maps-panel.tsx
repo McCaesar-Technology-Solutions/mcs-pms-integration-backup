@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { Globe, Trash2 } from 'lucide-react'
 import {
   deleteWebsiteListingMap,
+  syncWebsiteOccupancyNow,
   upsertWebsiteListingMap,
 } from '@/app/actions/website-listing-maps'
 import type { WebsiteListingMapView } from '@/lib/data/website-listing-maps'
@@ -50,13 +51,29 @@ export function WebsiteListingMapsPanel({ hotelId, rooms, maps }: WebsiteListing
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Globe className="h-5 w-5" />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-base font-semibold text-foreground">Website listings</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Map a public Request-to-Book listing (property UUID from the website admin) to this
-            hotel. Leave room blank to assign any free room when the guest requests.
+            hotel. Occupancy from walk-ins and channels is pushed to that listing&apos;s calendar.
+            Leave room blank to assign any free room when the guest requests.
           </p>
         </div>
+        {maps.length > 0 ? (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              run(
+                () => syncWebsiteOccupancyNow({ hotelId }),
+                'Website calendars updated from PMS occupancy.',
+              )
+            }
+            className="shrink-0 rounded-xl bg-muted px-3 py-2 text-sm font-medium text-foreground disabled:opacity-50"
+          >
+            Sync occupancy
+          </button>
+        ) : null}
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">

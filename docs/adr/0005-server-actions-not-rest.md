@@ -10,7 +10,7 @@ A public REST surface for guests, invoices, and reservations would need a second
 
 ## Decision
 
-Core create/update/delete is Next.js Server Actions in `app/actions/`. `/api/*` is reserved for health, crons, webhooks, the access agent, iCal, and website ingest.
+Core create/update/delete is Next.js Server Actions in `app/actions/`. `/api/*` is reserved for health, crons, webhooks, the access agent, iCal, and website ingest / occupancy push.
 
 ## Consequences
 

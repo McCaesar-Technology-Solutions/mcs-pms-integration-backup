@@ -7,11 +7,13 @@ import { Sparkles } from 'lucide-react'
 interface TechnicianHousekeepingProps {
   assignedTasks: HousekeepingTaskView[]
   unassignedTasks?: HousekeepingTaskView[]
+  highlightTaskId?: string
 }
 
 export function TechnicianHousekeeping({
   assignedTasks,
   unassignedTasks = [],
+  highlightTaskId,
 }: TechnicianHousekeepingProps) {
   const hasWork =
     assignedTasks.some((t) => t.status !== 'done') ||
@@ -35,7 +37,11 @@ export function TechnicianHousekeeping({
 
   return (
     <section className="technician-section">
-      <TechnicianTaskCards assignedTasks={assignedTasks} unassignedTasks={unassignedTasks} />
+      <TechnicianTaskCards
+        assignedTasks={assignedTasks}
+        unassignedTasks={unassignedTasks}
+        highlightTaskId={highlightTaskId}
+      />
     </section>
   )
 }

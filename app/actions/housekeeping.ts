@@ -246,7 +246,8 @@ export async function setHousekeepingTaskStatus(
       actorId: profile.id,
     })
 
-    // Accrue payroll commissions: assignee when set (piece-rate), else completer
+    // Accrue payroll commissions: assignee when set (piece-rate), else completer.
+    // Owners / inactive earners are skipped. Hard accrual failures surface to the UI.
     try {
       const { accrueHousekeepingCommissions } = await import('@/lib/payroll/commissions')
       const earnerId = task.assigned_to ?? profile.id
@@ -275,9 +276,15 @@ export async function setHousekeepingTaskStatus(
         earnerProfileId: earnerId,
         earnerRole,
         roomLabel,
+        roomId: task.room_id,
       })
     } catch (err) {
       console.error('[payroll] housekeeping commission accrual error', err)
+      const message =
+        err instanceof Error && err.name === 'CommissionAccrualError'
+          ? err.message
+          : 'Task was marked done but the commission could not be recorded. Try again or contact the owner.'
+      return { success: false, error: message }
     }
 
     if (

@@ -95,3 +95,77 @@ export function buildMoMoPaymentChecklist(input: {
       ]),
   ]
 }
+
+/** Accountant CSV: PAYE withheld per staff for a paid run. */
+export function buildPayeWithholdingCsv(input: {
+  hotelName: string
+  run: PayRunRow
+  lines: PayRunLineRow[]
+}): string[][] {
+  const period =
+    input.run.periodStart && input.run.periodEnd
+      ? formatPeriodLabel(input.run.periodStart, input.run.periodEnd)
+      : input.run.payPeriodId
+
+  return [
+    ['Hotel', input.hotelName],
+    ['Period', period],
+    ['Report', 'PAYE withholding'],
+    ['Total PAYE', String(input.run.totalPaye)],
+    [],
+    ['Staff', 'TIN', 'Gross cash', 'SSNIT staff', 'PAYE', 'Net pay'],
+    ...input.lines
+      .filter((l) => l.status !== 'excluded')
+      .map((l) => [
+        l.staffName,
+        l.tin ?? '',
+        String(roundMoney(l.basePay + l.commission + l.allowances)),
+        String(l.ssnitEmployee),
+        String(l.paye),
+        String(l.netPay),
+      ]),
+  ]
+}
+
+/** Accountant CSV: SSNIT remittance (staff + employer) for a paid run. */
+export function buildSsnitRemittanceCsv(input: {
+  hotelName: string
+  run: PayRunRow
+  lines: PayRunLineRow[]
+}): string[][] {
+  const period =
+    input.run.periodStart && input.run.periodEnd
+      ? formatPeriodLabel(input.run.periodStart, input.run.periodEnd)
+      : input.run.payPeriodId
+
+  return [
+    ['Hotel', input.hotelName],
+    ['Period', period],
+    ['Report', 'SSNIT remittance'],
+    ['Staff SSNIT', String(input.run.totalSsnitEmployee)],
+    ['Employer SSNIT', String(input.run.totalSsnitEmployer)],
+    [
+      'Total remittance',
+      String(roundMoney(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer)),
+    ],
+    [],
+    [
+      'Staff',
+      'SSNIT number',
+      'Basic pay',
+      'Staff contribution',
+      'Employer contribution',
+      'Remittance',
+    ],
+    ...input.lines
+      .filter((l) => l.status !== 'excluded')
+      .map((l) => [
+        l.staffName,
+        l.ssnitNumber ?? '',
+        String(l.basePay),
+        String(l.ssnitEmployee),
+        String(l.ssnitEmployer),
+        String(roundMoney(l.ssnitEmployee + l.ssnitEmployer)),
+      ]),
+  ]
+}

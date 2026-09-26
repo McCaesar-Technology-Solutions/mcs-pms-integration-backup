@@ -19,7 +19,6 @@ export default async function ManagerPayrollPage({
   const data = await loadPayrollOverview(profile.hotel_id, {
     periodId: params.periodId ?? null,
   })
-  if (!data) redirect('/manager/dashboard')
 
   return (
     <div className="page-shell page-content-stack">
@@ -28,9 +27,15 @@ export default async function ManagerPayrollPage({
         title="Payroll Overview"
         description="Prepare draft pay runs for your property. Owners approve and mark paid."
       />
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading payroll…</p>}>
-        <PayrollOverview data={data} role="manager" staffInviteHref="/manager/staff" />
-      </Suspense>
+      {!data ? (
+        <p className="rounded-xl bg-muted/40 px-4 py-6 text-sm text-muted-foreground">
+          Unable to load payroll for this property. Check that you still have access, then try again.
+        </p>
+      ) : (
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading payroll…</p>}>
+          <PayrollOverview data={data} role="manager" staffInviteHref="/manager/staff" />
+        </Suspense>
+      )}
     </div>
   )
 }

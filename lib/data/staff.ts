@@ -80,6 +80,7 @@ export async function getStaffData(): Promise<StaffData> {
       hireDate: row.hire_date,
       payrollActive: row.payroll_active,
       notes: row.notes,
+      providentRate: Number(row.provident_rate ?? 0),
       phone: row.phone,
       jobTitle: row.job_title,
       offSystem: false,

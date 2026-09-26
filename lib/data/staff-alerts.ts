@@ -1,5 +1,5 @@
 import { getProfile } from '@/lib/auth/get-profile'
-import { guestRequestsHref } from '@/lib/data/front-desk-ops'
+import { parseGuestRequestIdFromNotes } from '@/lib/housekeeping/guest-task'
 import { canAccessInventory } from '@/lib/auth/tenant-access'
 import { countLowStockForHotel } from '@/lib/data/inventory'
 import { isPendingCompletion, needsGuestCompletionApproval } from '@/lib/complaints/workflow'
@@ -7,7 +7,7 @@ import { loadGuestConversations } from '@/lib/data/guest-conversations'
 import { loadStaffConversations } from '@/lib/data/staff-conversations'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { createClient } from '@/lib/supabase/server'
-import { ARRIVING_STATUSES, DEPARTING_STATUSES } from '@/lib/reservations/lifecycle'
+import { ARRIVING_STATUSES, DEPARTING_STATUSES, OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
   paymentVoidAlertFromAudit,
   paymentVoidSinceISO,
@@ -63,6 +63,54 @@ function basePath(role: UserRole): string {
   return '/manager'
 }
 
+function complaintHref(role: UserRole, complaintId: string): string {
+  if (role === 'technician') {
+    return `/technician/tasks?open=${encodeURIComponent(complaintId)}`
+  }
+  return `${basePath(role)}/complaints?complaint=${encodeURIComponent(complaintId)}`
+}
+
+function housekeepingAlertHref(role: UserRole, taskId: string): string {
+  if (role === 'technician') {
+    return `/technician/tasks?tab=housekeeping&task=${encodeURIComponent(taskId)}`
+  }
+  return `${basePath(role)}/housekeeping?task=${encodeURIComponent(taskId)}`
+}
+
+function guestRequestAlertHref(
+  role: UserRole,
+  request: {
+    id: string
+    requestType: string
+    reservationId?: string | null
+    requestedDate?: string | null
+    housekeepingTaskId?: string | null
+  },
+): string {
+  const prefix = basePath(role)
+  if (request.requestType === 'extension' && request.reservationId && request.requestedDate) {
+    const params = new URLSearchParams({
+      open: request.reservationId,
+      extend: '1',
+      extendDate: request.requestedDate,
+      guestRequest: request.id,
+    })
+    return `${prefix}/reservations?${params.toString()}`
+  }
+  if (
+    request.requestType === 'housekeeping' &&
+    request.housekeepingTaskId &&
+    role !== 'receptionist'
+  ) {
+    const params = new URLSearchParams({
+      task: request.housekeepingTaskId,
+      guestRequest: request.id,
+    })
+    return `${prefix}/housekeeping?${params.toString()}`
+  }
+  return `${prefix}/dashboard?tab=requests`
+}
+
 function messagesNavHref(role: UserRole): string {
   if (role === 'technician') return '/technician/messages'
   return `${basePath(role)}/messages`
@@ -103,6 +151,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     const today = todayISO()
     const items: StaffAlert[] = []
 
+    const includeFrontDesk = role !== 'technician'
     const includeBilling = role === 'owner' || role === 'manager' || role === 'receptionist'
     const includeGuestPortal = role === 'owner' || role === 'manager' || role === 'receptionist'
     const includeGuestMessages = includeGuestPortal
@@ -127,18 +176,22 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
           .order('due_at')
           .limit(12)
       : Promise.resolve({ data: [] }),
-    supabase
-      .from('reservations')
-      .select('id, guest_name, check_out, status, rooms(number)')
-      .eq('hotel_id', hotelId)
-      .in('status', [...DEPARTING_STATUSES])
-      .eq('check_out', today),
-    supabase
-      .from('reservations')
-      .select('id, guest_name, check_in, status, rooms(number)')
-      .eq('hotel_id', hotelId)
-      .in('status', [...ARRIVING_STATUSES])
-      .eq('check_in', today),
+    includeFrontDesk
+      ? supabase
+          .from('reservations')
+          .select('id, guest_name, check_out, status, rooms(number)')
+          .eq('hotel_id', hotelId)
+          .in('status', [...DEPARTING_STATUSES])
+          .eq('check_out', today)
+      : Promise.resolve({ data: [] }),
+    includeFrontDesk
+      ? supabase
+          .from('reservations')
+          .select('id, guest_name, check_in, status, rooms(number)')
+          .eq('hotel_id', hotelId)
+          .in('status', [...ARRIVING_STATUSES])
+          .eq('check_in', today)
+      : Promise.resolve({ data: [] }),
     supabase
       .from('complaints')
       .select(
@@ -151,7 +204,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     includeGuestPortal
       ? supabase
           .from('guest_requests')
-          .select('id, request_type, created_at, guests(name), rooms(number)')
+          .select('id, guest_id, request_type, requested_date, created_at, guests(name), rooms(number)')
           .eq('hotel_id', hotelId)
           .eq('status', 'pending')
           .order('created_at', { ascending: false })
@@ -160,7 +213,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     role !== 'receptionist'
       ? supabase
           .from('housekeeping_tasks')
-          .select('id, task_type, status, priority, due_date, rooms(number)')
+          .select('id, task_type, status, priority, due_date, assigned_to, rooms(number)')
           .eq('hotel_id', hotelId)
           .neq('status', 'done')
           .order('created_at', { ascending: false })
@@ -213,7 +266,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       kind: overdue ? 'overdue_invoice' : 'pending_invoice',
       title: overdue ? 'Overdue invoice' : 'Pending payment',
       subtitle: `${formatInvoiceNumber(inv)} · ${inv.guest_name} · GHS ${(inv.total_amount ?? 0).toLocaleString()}`,
-      href: `${billingBase}?q=${encodeURIComponent(formatInvoiceNumber(inv))}`,
+      href: `${billingBase}?open=${encodeURIComponent(inv.id)}`,
       badgeHref: billingBase,
       urgent: overdue,
       sort: overdue ? 0 : 4,
@@ -263,9 +316,12 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     rooms: { number?: string } | null
   }
 
+  const complaintsBadge = role === 'technician' ? '/technician/tasks' : `${prefix}/complaints`
+
   for (const c of (complaintsRes.data ?? []) as ComplaintRow[]) {
+    if (role === 'technician' && c.assigned_to !== profile.id) continue
     const room = c.rooms?.number
-    const complaintsHref = `${prefix}/complaints${c.id ? `?complaint=${c.id}` : ''}`
+    const complaintsHref = complaintHref(role, c.id)
 
     if (c.status === 'pending_approval') {
       const pendingCompletion = isPendingCompletion(c)
@@ -282,7 +338,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
               : 'Job awaiting sign-off',
         subtitle: `${c.category}${room ? ` · Room ${room}` : ''}`,
         href: complaintsHref,
-        badgeHref: `${prefix}/complaints`,
+        badgeHref: complaintsBadge,
         urgent: true,
         sort: 0,
       })
@@ -296,7 +352,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
         title: `Assign technician — ${c.category}`,
         subtitle: room ? `Room ${room} · New complaint` : 'New complaint',
         href: complaintsHref,
-        badgeHref: `${prefix}/complaints`,
+        badgeHref: complaintsBadge,
         urgent: true,
         sort: 1,
       })
@@ -310,14 +366,50 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
         title: c.priority === 'urgent' ? 'Urgent complaint' : 'Open complaint',
         subtitle: `${c.category}${room ? ` · Room ${room}` : ''}`,
         href: complaintsHref,
-        badgeHref: `${prefix}/complaints`,
+        badgeHref: complaintsBadge,
         urgent: c.priority === 'urgent',
         sort: c.priority === 'urgent' ? 2 : 5,
       })
     }
   }
 
-  for (const r of requestsRes.data ?? []) {
+  const requestRows = requestsRes.data ?? []
+  const reservationByGuest = new Map<string, string>()
+  const housekeepingByRequest = new Map<string, string>()
+  if (requestRows.length > 0) {
+    const guestIds = Array.from(new Set(requestRows.map((row) => row.guest_id).filter(Boolean)))
+    const needsHousekeepingLink =
+      role !== 'receptionist' && requestRows.some((row) => row.request_type === 'housekeeping')
+    const [activeReservations, linkedTasks] = await Promise.all([
+      guestIds.length > 0
+        ? supabase
+            .from('reservations')
+            .select('id, guest_id')
+            .eq('hotel_id', hotelId)
+            .in('guest_id', guestIds)
+            .in('status', [...OCCUPYING_STATUSES])
+        : Promise.resolve({ data: [] as { id: string; guest_id: string | null }[] }),
+      needsHousekeepingLink
+        ? supabase
+            .from('housekeeping_tasks')
+            .select('id, notes')
+            .eq('hotel_id', hotelId)
+            .ilike('notes', '%[guest-request:%')
+            .order('created_at', { ascending: false })
+        : Promise.resolve({ data: [] as { id: string; notes: string | null }[] }),
+    ])
+    for (const reservation of activeReservations.data ?? []) {
+      if (!reservation.guest_id || reservationByGuest.has(reservation.guest_id)) continue
+      reservationByGuest.set(reservation.guest_id, reservation.id)
+    }
+    for (const task of linkedTasks.data ?? []) {
+      const requestId = parseGuestRequestIdFromNotes(task.notes)
+      if (!requestId || housekeepingByRequest.has(requestId)) continue
+      housekeepingByRequest.set(requestId, task.id)
+    }
+  }
+
+  for (const r of requestRows) {
     const guest = r.guests as { name?: string } | null
     const room = r.rooms as { number?: string } | null
     items.push({
@@ -325,7 +417,13 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       kind: 'guest_request',
       title: REQUEST_LABELS[r.request_type] ?? 'Guest request',
       subtitle: `${guest?.name ?? 'Guest'}${room?.number ? ` · Room ${room.number}` : ''}`,
-      href: guestRequestsHref(prefix),
+      href: guestRequestAlertHref(role, {
+        id: r.id,
+        requestType: r.request_type,
+        reservationId: reservationByGuest.get(r.guest_id),
+        requestedDate: r.requested_date,
+        housekeepingTaskId: housekeepingByRequest.get(r.id),
+      }),
       badgeHref:
         role === 'manager'
           ? '/manager/dashboard'
@@ -342,6 +440,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     const isInspect = task.task_type === 'inspect'
     const isOverdue = Boolean(task.due_date && task.due_date < today)
     if (!isInspect && !isOverdue) continue
+    if (role === 'technician' && task.assigned_to && task.assigned_to !== profile.id) continue
 
     items.push({
       id: `hk-${task.id}`,
@@ -352,8 +451,8 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       subtitle: isInspect
         ? 'Clean complete — approve before available'
         : `${task.task_type} · ${task.priority} priority`,
-      href: `${prefix}/housekeeping`,
-      badgeHref: `${prefix}/housekeeping`,
+      href: housekeepingAlertHref(role, task.id),
+      badgeHref: role === 'technician' ? '/technician/tasks' : `${prefix}/housekeeping`,
       urgent: isInspect || isOverdue,
       sort: isInspect ? 1 : 2,
     })
@@ -416,7 +515,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
           title: 'Guest message on complaint',
           subtitle: `${complaint?.rooms?.number ? `Room ${complaint.rooms.number} · ` : ''}${m.body.slice(0, 60)}`,
           href: `${prefix}/complaints?complaint=${m.complaint_id}`,
-          badgeHref: `${prefix}/complaints`,
+          badgeHref: complaintsBadge,
           urgent: true,
           sort: 2,
         })

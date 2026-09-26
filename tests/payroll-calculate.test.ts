@@ -106,7 +106,12 @@ describe('SSNIT on basic pay', () => {
   })
 
   it('is zero when basic pay is zero', () => {
-    expect(computeSsnit(0)).toEqual({ employee: 0, employer: 0, remittance: 0 })
+    expect(computeSsnit(0)).toEqual({
+      employee: 0,
+      employer: 0,
+      remittance: 0,
+      insurableBasic: 0,
+    })
   })
 
   it('keeps other deductions on top of staff SSNIT', () => {

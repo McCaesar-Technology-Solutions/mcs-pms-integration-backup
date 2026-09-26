@@ -100,6 +100,10 @@ export async function upsertWebsiteListingMap(input: unknown): Promise<WebsiteLi
     summary: `Mapped website listing ${parsed.data.websitePropertyId}`,
   })
 
+  void import('@/lib/website/push-occupancy').then(({ scheduleWebsiteOccupancyPush }) => {
+    scheduleWebsiteOccupancyPush(parsed.data.hotelId)
+  })
+
   revalidate()
   return { success: true }
 }
@@ -114,6 +118,13 @@ export async function deleteWebsiteListingMap(input: unknown): Promise<WebsiteLi
   if (!profile) return { success: false, error: error }
 
   const admin = createAdminClient()
+  const { data: mapRow } = await admin
+    .from('website_listing_maps')
+    .select('website_property_id')
+    .eq('id', parsed.data.mapId)
+    .eq('hotel_id', parsed.data.hotelId)
+    .maybeSingle()
+
   const { error: deleteError } = await admin
     .from('website_listing_maps')
     .delete()
@@ -122,6 +133,33 @@ export async function deleteWebsiteListingMap(input: unknown): Promise<WebsiteLi
 
   if (deleteError) return { success: false, error: deleteError.message }
 
+  if (mapRow?.website_property_id) {
+    void import('@/lib/website/push-occupancy').then(
+      async ({ clearWebsiteOccupancyForProperty, pushWebsiteOccupancyForHotel }) => {
+        await clearWebsiteOccupancyForProperty(mapRow.website_property_id)
+        await pushWebsiteOccupancyForHotel(parsed.data.hotelId)
+      },
+    )
+  }
+
   revalidate()
+  return { success: true }
+}
+
+export async function syncWebsiteOccupancyNow(input: unknown): Promise<WebsiteListingMapActionResult> {
+  const parsed = z.object({ hotelId: z.string().uuid() }).safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: 'Invalid hotel.' }
+  }
+
+  const { profile, error } = await requireOwner(parsed.data.hotelId)
+  if (!profile) return { success: false, error: error }
+
+  const { pushWebsiteOccupancyForHotel } = await import('@/lib/website/push-occupancy')
+  const result = await pushWebsiteOccupancyForHotel(parsed.data.hotelId)
+  if (!result.ok) {
+    return { success: false, error: result.error }
+  }
+
   return { success: true }
 }

@@ -14,6 +14,7 @@ export const EMAIL_STAFF_TEMPLATE_KEYS = [
   'staff_invite',
   'room_created',
   'ops_calendar_event',
+  'payroll_submitted',
 ] as const
 
 export type EmailStaffTemplateKey = (typeof EMAIL_STAFF_TEMPLATE_KEYS)[number]
@@ -62,6 +63,11 @@ export const EMAIL_PREF_GROUPS: {
     description: 'When managers schedule team events.',
     keys: ['ops_calendar_event'],
   },
+  {
+    title: 'Payroll',
+    description: 'When a manager submits a draft for your approval.',
+    keys: ['payroll_submitted'],
+  },
 ]
 
 export const EMAIL_PREF_LABELS: Record<EmailStaffTemplateKey, string> = {
@@ -79,6 +85,7 @@ export const EMAIL_PREF_LABELS: Record<EmailStaffTemplateKey, string> = {
   staff_invite: 'Staff invite email (manager / receptionist)',
   room_created: 'New room added by manager',
   ops_calendar_event: 'Ops calendar event scheduled (team email)',
+  payroll_submitted: 'Payroll draft awaiting approval',
 }
 
 /** Staff invite emails always send — onboarding must not be blocked by prefs. */

@@ -442,6 +442,37 @@ export async function approveComplaint(
         return { success: false, error: deduct.error }
       }
     }
+
+    if (complaint.assigned_to && complaint.hotel_id) {
+      const admin = createAdminClient()
+      const [{ data: estimate }, { data: roomRow }] = await Promise.all([
+        admin
+          .from('complaint_estimates')
+          .select('labour_cost')
+          .eq('complaint_id', complaintId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        complaint.room_id
+          ? admin.from('rooms').select('number').eq('id', complaint.room_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ])
+      const { data: tech } = await admin
+        .from('profiles')
+        .select('role')
+        .eq('id', complaint.assigned_to)
+        .maybeSingle()
+      void import('@/lib/payroll/commissions').then(({ accrueComplaintCommissions }) =>
+        accrueComplaintCommissions(admin, {
+          hotelId: complaint.hotel_id!,
+          complaintId,
+          earnerProfileId: complaint.assigned_to,
+          earnerRole: (tech?.role as 'technician' | 'manager' | 'receptionist') ?? 'technician',
+          labourCost: Number(estimate?.labour_cost ?? 0) || null,
+          roomLabel: roomRow?.number ?? null,
+        }).catch((err) => console.error('[payroll] complaint commission failed', err)),
+      )
+    }
   }
 
   revalidatePath('/manager/complaints')

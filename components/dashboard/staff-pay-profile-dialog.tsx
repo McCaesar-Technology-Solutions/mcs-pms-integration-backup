@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { upsertEmployeeCompensation } from '@/app/actions/payroll'
@@ -12,12 +12,12 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import type { EmployeeCompensationRow, PayType } from '@/lib/payroll/types'
-import type { Profile } from '@/types'
-
+import { PAY_TYPE_AMOUNT_HINT, PAY_TYPE_LABELS } from '@/lib/payroll/types'
+import { roundMoney } from '@/lib/payroll/calculate'
 interface StaffPayProfileDialogProps {
   open: boolean
   onClose: () => void
-  member: Profile
+  member: { id: string; name: string }
   initial?: EmployeeCompensationRow | null
 }
 
@@ -39,6 +39,24 @@ export function StaffPayProfileDialog({
   const [hireDate, setHireDate] = useState(initial?.hireDate ?? '')
   const [payrollActive, setPayrollActive] = useState(initial?.payrollActive ?? true)
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [providentPct, setProvidentPct] = useState(
+    String(roundMoney((initial?.providentRate ?? 0) * 100)),
+  )
+
+  useEffect(() => {
+    if (!open) return
+    setPayType(initial?.payType ?? 'salary')
+    setBaseAmount(String(initial?.baseAmount ?? 0))
+    setMomoNumber(initial?.momoNumber ?? '')
+    setBankName(initial?.bankName ?? '')
+    setBankAccount(initial?.bankAccount ?? '')
+    setTin(initial?.tin ?? '')
+    setSsnitNumber(initial?.ssnitNumber ?? '')
+    setHireDate(initial?.hireDate ?? '')
+    setPayrollActive(initial?.payrollActive ?? true)
+    setNotes(initial?.notes ?? '')
+    setProvidentPct(String(roundMoney((initial?.providentRate ?? 0) * 100)))
+  }, [open, member.id, initial])
 
   function handleSave() {
     const amount = Number(baseAmount)
@@ -60,6 +78,7 @@ export function StaffPayProfileDialog({
         hireDate: hireDate || null,
         payrollActive,
         notes: notes || null,
+        providentRate: Math.min(0.165, Math.max(0, (Number(providentPct) || 0) / 100)),
       })
       if (!result.success) {
         toast.error(result.error)
@@ -84,15 +103,12 @@ export function StaffPayProfileDialog({
               value={payType}
               onChange={(e) => setPayType(e.target.value as PayType)}
             >
-              <option value="salary">Salary (monthly)</option>
-              <option value="daily">Daily rate</option>
-              <option value="hourly">Hourly rate</option>
+              <option value="salary">{PAY_TYPE_LABELS.salary}</option>
+              <option value="daily">{PAY_TYPE_LABELS.daily}</option>
+              <option value="hourly">{PAY_TYPE_LABELS.hourly}</option>
             </select>
           </FormField>
-          <FormField
-            label="Base amount (GHS)"
-            hint="Full amount for the pay period (e.g. monthly salary), not an hourly rate × hours."
-          >
+          <FormField label="Base amount (GHS)" hint={PAY_TYPE_AMOUNT_HINT}>
             <input
               type="number"
               min={0}
@@ -137,12 +153,23 @@ export function StaffPayProfileDialog({
           </FormField>
           <FormField
             label="SSNIT number"
-            hint="Staff ID only. Payroll deducts 5.5% of basic (SSNIT) then PAYE on remaining gross cash using 2026 GRA monthly bands. Employer SSNIT is 13% of basic. Commission and allowances are in PAYE, not in SSNIT."
+            hint="Staff ID only. SSNIT uses hotel rates on capped basic (2026 max ₵69,000). Provident (below) reduces PAYE chargeable income up to 16.5% of basic."
           >
             <input
               className={APP_FIELD_CLASS}
               value={ssnitNumber}
               onChange={(e) => setSsnitNumber(e.target.value)}
+            />
+          </FormField>
+          <FormField label="Provident / PAYE relief (%)" hint="0–16.5% of basic. Deducted from take-home and chargeable income.">
+            <input
+              type="number"
+              min={0}
+              max={16.5}
+              step="0.1"
+              className={APP_FIELD_CLASS}
+              value={providentPct}
+              onChange={(e) => setProvidentPct(e.target.value)}
             />
           </FormField>
         </div>

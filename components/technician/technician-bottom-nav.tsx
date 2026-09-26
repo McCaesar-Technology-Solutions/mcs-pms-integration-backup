@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ClipboardList, MessageCircle } from 'lucide-react'
+import { ClipboardList, FileText, MessageCircle } from 'lucide-react'
 import { useMessagesNavBadge } from '@/components/staff-messages/use-messages-nav-badge'
 
 function NavBadge({ count }: { count: number }) {
@@ -24,6 +24,13 @@ export function TechnicianBottomNav() {
       >
         <ClipboardList className="h-5 w-5" aria-hidden />
         Tasks
+      </Link>
+      <Link
+        href="/technician/payslips"
+        className={`technician-bottom-nav__item ${pathname.startsWith('/technician/payslips') ? 'technician-bottom-nav__item--active' : ''}`}
+      >
+        <FileText className="h-5 w-5" aria-hidden />
+        Payslips
       </Link>
       <Link
         href="/technician/messages"

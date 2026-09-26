@@ -144,8 +144,21 @@ export function getCronSecret(): string {
   return process.env.CRON_SECRET?.trim() ?? 'dev-cron-secret'
 }
 
-/** Shared secret for the public website → PMS booking ingest. Empty = ingest disabled. */
+/** Shared secret for the public website ↔ PMS booking / occupancy sync. Empty = sync disabled. */
 export function getWebsiteSyncSecret(): string | null {
   const value = process.env.WEBSITE_SYNC_SECRET?.trim()
   return value && value.length >= 16 ? value : null
+}
+
+/** Public website origin for PMS → site occupancy push (no trailing slash). */
+export function getWebsiteAppUrl(): string | null {
+  const raw = process.env.WEBSITE_APP_URL?.trim()
+  if (!raw) return null
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+  try {
+    const url = new URL(withProtocol)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return withProtocol.replace(/\/$/, '') || null
+  }
 }

@@ -9,7 +9,7 @@ export function isDemoMode(): boolean {
 
 /** Display name for the demo product (not Mojo). */
 export function getDemoProductName(): string {
-  return process.env.DEMO_PRODUCT_NAME?.trim() || 'Harbor'
+  return process.env.DEMO_PRODUCT_NAME?.trim() || 'Roomstral'
 }
 
 export function getDemoProductTagline(): string {

@@ -84,10 +84,12 @@ export const receptionistNavigation: NavItem[] = [
   { name: 'Rooms', href: '/receptionist/rooms', icon: 'bed-double' },
   { name: 'Access', href: '/receptionist/access', icon: 'key-round' },
   { name: 'Billing', href: '/receptionist/billing', icon: 'banknote' },
+  { name: 'Payslips', href: '/receptionist/payslips', icon: 'file-text' },
   { name: 'Complaints', href: '/receptionist/complaints', icon: 'wrench' },
 ]
 
 export const technicianNavigation: NavItem[] = [
   { name: 'Tasks', href: '/technician/tasks', icon: 'wrench' },
+  { name: 'Payslips', href: '/technician/payslips', icon: 'file-text' },
   { name: 'Messages', href: '/technician/messages', icon: 'message-circle' },
 ]

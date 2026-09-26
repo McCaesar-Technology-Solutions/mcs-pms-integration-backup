@@ -2754,6 +2754,13 @@ export type Database = {
           hotel_id: string
           default_cycle: 'monthly' | 'biweekly' | 'weekly'
           post_expense_on_paid: boolean
+          ssnit_employee_rate: number
+          ssnit_employer_rate: number
+          ssnit_mode: 'always' | 'when_number' | 'never'
+          paye_mode: 'always' | 'when_tin' | 'never'
+          ssnit_max_insurable: number
+          ssnit_min_insurable: number
+          require_submit_before_approve: boolean
           created_at: string
           updated_at: string
         }
@@ -2762,6 +2769,13 @@ export type Database = {
           hotel_id: string
           default_cycle?: 'monthly' | 'biweekly' | 'weekly'
           post_expense_on_paid?: boolean
+          ssnit_employee_rate?: number
+          ssnit_employer_rate?: number
+          ssnit_mode?: 'always' | 'when_number' | 'never'
+          paye_mode?: 'always' | 'when_tin' | 'never'
+          ssnit_max_insurable?: number
+          ssnit_min_insurable?: number
+          require_submit_before_approve?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -2770,6 +2784,13 @@ export type Database = {
           hotel_id?: string
           default_cycle?: 'monthly' | 'biweekly' | 'weekly'
           post_expense_on_paid?: boolean
+          ssnit_employee_rate?: number
+          ssnit_employer_rate?: number
+          ssnit_mode?: 'always' | 'when_number' | 'never'
+          paye_mode?: 'always' | 'when_tin' | 'never'
+          ssnit_max_insurable?: number
+          ssnit_min_insurable?: number
+          require_submit_before_approve?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -2794,6 +2815,7 @@ export type Database = {
           hire_date: string | null
           payroll_active: boolean
           notes: string | null
+          provident_rate: number
           created_at: string
           updated_at: string
         }
@@ -2815,6 +2837,7 @@ export type Database = {
           hire_date?: string | null
           payroll_active?: boolean
           notes?: string | null
+          provident_rate?: number
           created_at?: string
           updated_at?: string
         }
@@ -2836,6 +2859,7 @@ export type Database = {
           hire_date?: string | null
           payroll_active?: boolean
           notes?: string | null
+          provident_rate?: number
           created_at?: string
           updated_at?: string
         }
@@ -3026,10 +3050,11 @@ export type Database = {
           id: string
           hotel_id: string
           name: string
-          trigger: 'housekeeping_complete' | 'manual'
+          trigger: 'housekeeping_complete' | 'manual' | 'reservation_created' | 'complaint_resolved'
           rate_type: 'flat' | 'percent'
           rate_value: number
           percent_base_amount: number
+          percent_source: 'fixed' | 'room_nightly'
           task_type: 'clean' | 'inspect' | 'maintenance' | 'restock' | null
           role_filter: 'manager' | 'technician' | 'receptionist' | null
           active: boolean
@@ -3040,10 +3065,11 @@ export type Database = {
           id?: string
           hotel_id: string
           name?: string
-          trigger?: 'housekeeping_complete' | 'manual'
+          trigger?: 'housekeeping_complete' | 'manual' | 'reservation_created' | 'complaint_resolved'
           rate_type?: 'flat' | 'percent'
           rate_value?: number
           percent_base_amount?: number
+          percent_source?: 'fixed' | 'room_nightly'
           task_type?: 'clean' | 'inspect' | 'maintenance' | 'restock' | null
           role_filter?: 'manager' | 'technician' | 'receptionist' | null
           active?: boolean
@@ -3054,10 +3080,11 @@ export type Database = {
           id?: string
           hotel_id?: string
           name?: string
-          trigger?: 'housekeeping_complete' | 'manual'
+          trigger?: 'housekeeping_complete' | 'manual' | 'reservation_created' | 'complaint_resolved'
           rate_type?: 'flat' | 'percent'
           rate_value?: number
           percent_base_amount?: number
+          percent_source?: 'fixed' | 'room_nightly'
           task_type?: 'clean' | 'inspect' | 'maintenance' | 'restock' | null
           role_filter?: 'manager' | 'technician' | 'receptionist' | null
           active?: boolean
@@ -3072,7 +3099,7 @@ export type Database = {
           hotel_id: string
           profile_id: string
           rule_id: string | null
-          source_type: 'housekeeping_task' | 'manual'
+          source_type: 'housekeeping_task' | 'manual' | 'reservation' | 'complaint'
           source_id: string | null
           description: string
           amount: number
@@ -3088,7 +3115,7 @@ export type Database = {
           hotel_id: string
           profile_id: string
           rule_id?: string | null
-          source_type?: 'housekeeping_task' | 'manual'
+          source_type?: 'housekeeping_task' | 'manual' | 'reservation' | 'complaint'
           source_id?: string | null
           description: string
           amount: number
@@ -3104,7 +3131,7 @@ export type Database = {
           hotel_id?: string
           profile_id?: string
           rule_id?: string | null
-          source_type?: 'housekeeping_task' | 'manual'
+          source_type?: 'housekeeping_task' | 'manual' | 'reservation' | 'complaint'
           source_id?: string | null
           description?: string
           amount?: number
@@ -3112,6 +3139,51 @@ export type Database = {
           pay_period_id?: string | null
           pay_run_line_id?: string | null
           status?: 'accrued' | 'included' | 'void'
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payroll_advances: {
+        Row: {
+          id: string
+          hotel_id: string
+          profile_id: string | null
+          compensation_id: string | null
+          amount: number
+          description: string
+          issued_on: string
+          status: 'open' | 'recovered' | 'void'
+          recovered_pay_run_line_id: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          hotel_id: string
+          profile_id?: string | null
+          compensation_id?: string | null
+          amount: number
+          description: string
+          issued_on?: string
+          status?: 'open' | 'recovered' | 'void'
+          recovered_pay_run_line_id?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          hotel_id?: string
+          profile_id?: string | null
+          compensation_id?: string | null
+          amount?: number
+          description?: string
+          issued_on?: string
+          status?: 'open' | 'recovered' | 'void'
+          recovered_pay_run_line_id?: string | null
+          created_by?: string | null
           created_at?: string
           updated_at?: string
         }

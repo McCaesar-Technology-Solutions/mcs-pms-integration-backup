@@ -1,5 +1,11 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { loadAssignedManagerProfiles } from '@/lib/data/staff-assignments'
+import { mergeStaffForHotel } from '@/lib/staff-assignments/rules'
 import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
+import { resolveSheetHotel } from '@/lib/export/sheet-chrome'
+import type { ExportHotelInfo } from '@/lib/export/types'
+import { isDemoMode } from '@/lib/demo/enabled'
+import { getDemoPayrollOverview } from '@/lib/demo/payroll'
 import { defaultPeriodBounds, formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
 import type {
   CommissionEntryRow,
@@ -31,6 +37,7 @@ function mapCompensation(
     hire_date: string | null
     payroll_active: boolean
     notes: string | null
+    provident_rate?: number | null
   },
   profile?: {
     name: string
@@ -57,6 +64,7 @@ function mapCompensation(
     hireDate: row.hire_date,
     payrollActive: row.payroll_active,
     notes: row.notes,
+    providentRate: Number(row.provident_rate ?? 0),
     phone: row.phone ?? null,
     jobTitle: row.job_title ?? null,
     offSystem,
@@ -139,23 +147,22 @@ async function ensurePayrollSettings(
 ): Promise<PayrollSettingsRow> {
   const { data: existing } = await admin
     .from('payroll_settings')
-    .select('id, hotel_id, default_cycle, post_expense_on_paid')
+    .select(
+      'id, hotel_id, default_cycle, post_expense_on_paid, ssnit_employee_rate, ssnit_employer_rate, ssnit_mode, paye_mode, ssnit_max_insurable, ssnit_min_insurable, require_submit_before_approve',
+    )
     .eq('hotel_id', hotelId)
     .maybeSingle()
 
   if (existing) {
-    return {
-      id: existing.id,
-      hotelId: existing.hotel_id,
-      defaultCycle: existing.default_cycle,
-      postExpenseOnPaid: existing.post_expense_on_paid,
-    }
+    return mapPayrollSettings(existing)
   }
 
   const { data: inserted } = await admin
     .from('payroll_settings')
     .insert({ hotel_id: hotelId })
-    .select('id, hotel_id, default_cycle, post_expense_on_paid')
+    .select(
+      'id, hotel_id, default_cycle, post_expense_on_paid, ssnit_employee_rate, ssnit_employer_rate, ssnit_mode, paye_mode, ssnit_max_insurable, ssnit_min_insurable, require_submit_before_approve',
+    )
     .single()
 
   if (!inserted) {
@@ -164,14 +171,44 @@ async function ensurePayrollSettings(
       hotelId,
       defaultCycle: 'monthly',
       postExpenseOnPaid: true,
+      ssnitEmployeeRate: 0.055,
+      ssnitEmployerRate: 0.13,
+      ssnitMode: 'when_number',
+      payeMode: 'when_tin',
+      ssnitMaxInsurable: 69000,
+      ssnitMinInsurable: 587.8,
+      requireSubmitBeforeApprove: false,
     }
   }
 
+  return mapPayrollSettings(inserted)
+}
+
+function mapPayrollSettings(row: {
+  id: string
+  hotel_id: string
+  default_cycle: string
+  post_expense_on_paid: boolean
+  ssnit_employee_rate?: number | null
+  ssnit_employer_rate?: number | null
+  ssnit_mode?: string | null
+  paye_mode?: string | null
+  ssnit_max_insurable?: number | null
+  ssnit_min_insurable?: number | null
+  require_submit_before_approve?: boolean | null
+}): PayrollSettingsRow {
   return {
-    id: inserted.id,
-    hotelId: inserted.hotel_id,
-    defaultCycle: inserted.default_cycle,
-    postExpenseOnPaid: inserted.post_expense_on_paid,
+    id: row.id,
+    hotelId: row.hotel_id,
+    defaultCycle: row.default_cycle as PayrollSettingsRow['defaultCycle'],
+    postExpenseOnPaid: row.post_expense_on_paid,
+    ssnitEmployeeRate: Number(row.ssnit_employee_rate ?? 0.055),
+    ssnitEmployerRate: Number(row.ssnit_employer_rate ?? 0.13),
+    ssnitMode: (row.ssnit_mode as PayrollSettingsRow['ssnitMode']) ?? 'when_number',
+    payeMode: (row.paye_mode as PayrollSettingsRow['payeMode']) ?? 'when_tin',
+    ssnitMaxInsurable: Number(row.ssnit_max_insurable ?? 69000),
+    ssnitMinInsurable: Number(row.ssnit_min_insurable ?? 587.8),
+    requireSubmitBeforeApprove: Boolean(row.require_submit_before_approve),
   }
 }
 
@@ -179,15 +216,25 @@ export async function loadPayrollOverview(
   hotelId: string,
   options?: { periodId?: string | null },
 ): Promise<PayrollOverviewData | null> {
+  if (isDemoMode()) {
+    return getDemoPayrollOverview()
+  }
+
   const access = await resolveHotelTenantAccess(hotelId, { roles: ['owner', 'manager'] })
   if (!access) return null
 
   const admin = createAdminClient()
   const settings = await ensurePayrollSettings(admin, hotelId)
 
-  const [{ data: hotel }, { data: profiles }, { data: compensationRows }, { data: periods }, { data: rules }] =
+  const [{ data: hotel }, { data: homeProfiles }, { data: compensationRows }, { data: periods }, { data: rules }, { data: advanceRows }, assignedManagers] =
     await Promise.all([
-      admin.from('hotels').select('name').eq('id', hotelId).maybeSingle(),
+      admin
+        .from('hotels')
+        .select(
+          'name, address, city, region, vat_registration_number, vat_mode, notification_from_email, guest_portal_emergency_phone',
+        )
+        .eq('id', hotelId)
+        .maybeSingle(),
       admin
         .from('profiles')
         .select('id, name, role, specialty, email, is_active, profile_image_path')
@@ -205,9 +252,28 @@ export async function loadPayrollOverview(
         .select('*')
         .eq('hotel_id', hotelId)
         .order('created_at', { ascending: true }),
+      admin
+        .from('payroll_advances')
+        .select('*')
+        .eq('hotel_id', hotelId)
+        .eq('status', 'open')
+        .order('issued_on', { ascending: false }),
+      loadAssignedManagerProfiles(hotelId),
     ])
 
-  const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]))
+  const profiles = mergeStaffForHotel(
+    homeProfiles ?? [],
+    assignedManagers.map((p) => ({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      specialty: p.specialty,
+      email: p.email,
+      is_active: p.is_active,
+      profile_image_path: p.profile_image_path ?? null,
+    })),
+  ).filter((p) => p.role !== 'owner')
+  const profileMap = new Map(profiles.map((p) => [p.id, p]))
   const compensation = (compensationRows ?? []).map((row) =>
     mapCompensation(
       row,
@@ -412,10 +478,28 @@ export async function loadPayrollOverview(
     rateType: r.rate_type,
     rateValue: Number(r.rate_value),
     percentBaseAmount: Number(r.percent_base_amount),
+    percentSource: (r.percent_source as CommissionRuleRow['percentSource']) ?? 'fixed',
     taskType: r.task_type,
     roleFilter: r.role_filter,
     active: r.active,
   }))
+
+  const openAdvances = (advanceRows ?? []).map((a) => {
+    const worker =
+      (a.profile_id ? compensation.find((c) => c.profileId === a.profile_id) : undefined) ??
+      (a.compensation_id ? compensation.find((c) => c.id === a.compensation_id) : undefined)
+    return {
+      id: a.id,
+      hotelId: a.hotel_id,
+      profileId: a.profile_id,
+      compensationId: a.compensation_id,
+      amount: Number(a.amount),
+      description: a.description,
+      issuedOn: a.issued_on,
+      status: a.status as 'open',
+      workerName: worker?.staffName ?? worker?.jobTitle ?? 'Staff',
+    }
+  })
 
   // Managers see pay amounts on the run, not TIN/SSNIT/bank master data
   const compensationForClient = isOwner
@@ -430,8 +514,20 @@ export async function loadPayrollOverview(
         notes: null,
       }))
 
+  const hotelExport: ExportHotelInfo = resolveSheetHotel({
+    name: hotel?.name ?? 'Property',
+    address: hotel?.address ?? null,
+    city: hotel?.city ?? null,
+    region: hotel?.region ?? null,
+    phone: hotel?.guest_portal_emergency_phone ?? null,
+    email: hotel?.notification_from_email ?? null,
+    vatRegistrationNumber: hotel?.vat_registration_number ?? null,
+    vatMode: (hotel?.vat_mode ?? 'exclusive') as ExportHotelInfo['vatMode'],
+  })
+
   return {
-    hotelName: hotel?.name ?? 'Property',
+    hotelName: hotelExport.name,
+    hotel: hotelExport,
     settings,
     compensation: compensationForClient,
     activeStaffCount,
@@ -442,6 +538,7 @@ export async function loadPayrollOverview(
     lines,
     history: historyPoints,
     commissionRules: isOwner ? commissionRules : commissionRules.filter((r) => r.active),
+    openAdvances: isOwner ? openAdvances : [],
     previousRun,
     unpaidNet,
     exceptionsCount: staffWithoutPay,
@@ -520,4 +617,92 @@ export async function loadCompensationForProfile(
         }
       : undefined,
   )
+}
+
+/** Paid pay lines for the signed-in staff member (self-service). */
+export async function loadOwnPayslips(profileId: string, hotelId: string): Promise<{
+  hotelName: string
+  slips: Array<{
+    line: PayRunLineRow
+    run: PayRunRow
+  }>
+} | null> {
+  const admin = createAdminClient()
+  const [{ data: hotel }, { data: lineRows }] = await Promise.all([
+    admin.from('hotels').select('name').eq('id', hotelId).maybeSingle(),
+    admin
+      .from('pay_run_lines')
+      .select('*')
+      .eq('hotel_id', hotelId)
+      .eq('profile_id', profileId)
+      .eq('status', 'paid')
+      .order('created_at', { ascending: false })
+      .limit(24),
+  ])
+
+  if (!lineRows?.length) {
+    return { hotelName: hotel?.name ?? 'Property', slips: [] }
+  }
+
+  const runIds = [...new Set(lineRows.map((l) => l.pay_run_id))]
+  const { data: runs } = await admin
+    .from('pay_runs')
+    .select('*')
+    .eq('hotel_id', hotelId)
+    .in('id', runIds)
+    .eq('status', 'paid')
+
+  const periodIds = [...new Set((runs ?? []).map((r) => r.pay_period_id))]
+  const { data: periods } = periodIds.length
+    ? await admin.from('pay_periods').select('*').in('id', periodIds)
+    : { data: [] }
+
+  const periodById = new Map((periods ?? []).map((p) => [p.id, p]))
+  const runById = new Map(
+    (runs ?? []).map((r) => {
+      const p = periodById.get(r.pay_period_id)
+      return [
+        r.id,
+        mapRun(r, p ? { period_start: p.period_start, period_end: p.period_end, cycle: p.cycle } : undefined),
+      ] as const
+    }),
+  )
+
+  const { data: profile } = await admin
+    .from('profiles')
+    .select('name, role, specialty, profile_image_path')
+    .eq('id', profileId)
+    .maybeSingle()
+
+  const slips = lineRows
+    .map((l) => {
+      const run = runById.get(l.pay_run_id)
+      if (!run) return null
+      const line: PayRunLineRow = {
+        id: l.id,
+        hotelId: l.hotel_id,
+        payRunId: l.pay_run_id,
+        profileId: l.profile_id,
+        compensationId: l.compensation_id,
+        basePay: Number(l.base_pay),
+        commission: Number(l.commission),
+        allowances: Number(l.allowances),
+        deductions: Number(l.deductions),
+        ssnitEmployee: Number(l.ssnit_employee ?? 0),
+        ssnitEmployer: Number(l.ssnit_employer ?? 0),
+        paye: Number(l.paye ?? 0),
+        netPay: Number(l.net_pay),
+        status: l.status as PayRunLineRow['status'],
+        overrideReason: l.override_reason,
+        notes: l.notes,
+        staffName: profile?.name ?? l.worker_name ?? 'Staff',
+        staffRole: profile?.role ?? l.worker_role ?? 'Staff',
+        staffSpecialty: profile?.specialty ?? null,
+        profileImagePath: profile?.profile_image_path ?? null,
+      }
+      return { line, run }
+    })
+    .filter((x): x is NonNullable<typeof x> => Boolean(x))
+
+  return { hotelName: hotel?.name ?? 'Property', slips }
 }

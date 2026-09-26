@@ -73,6 +73,11 @@ export function canAccessPayroll(role: UserRole | string | null | undefined): bo
   return role === 'owner' || role === 'manager'
 }
 
+/** Own paid payslips only (receptionist / technician self-service). */
+export function canViewOwnPayslips(role: UserRole | string | null | undefined): boolean {
+  return role === 'receptionist' || role === 'technician' || role === 'manager' || role === 'owner'
+}
+
 /** Compensation rates, commission rules, approve, and mark-paid are owner-only. */
 export function canManagePayrollRates(role: UserRole | string | null | undefined): boolean {
   return role === 'owner'

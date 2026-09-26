@@ -52,7 +52,7 @@ Grouped in the sidebar as **Operations** and **Finance & admin**.
 | Access | `/owner/access` | Hikvision: Today · Guests · Staff · Attendance · Setup |
 | Housekeeping | `/owner/housekeeping` | Full cleaning board |
 | Complaints | `/owner/complaints` | Log + **read-only** lifecycle (managers assign/close) |
-| Billing | `/owner/billing` | Invoices, pay, refund, ledger, online payments |
+| Billing | `/owner/billing` | Invoices, pay, refund, ledger |
 | Expenses | `/owner/expenses` | Property expenses |
 | Payroll | `/owner/payroll` | Pay runs, commissions, payslips |
 | Inventory | `/owner/inventory` | Stock + delete + link to expense |
@@ -296,7 +296,7 @@ Technician invoices are optional cost records, not a start-work lock. Legacy “
 
 **Path:** `/owner/billing` — **owners write payments and refunds here**
 
-Tabs: **Invoices** · **Payment ledger** · **Online payments**.
+Tabs: **Invoices** · **Payment ledger**.
 
 ### On an unpaid invoice
 
@@ -322,7 +322,6 @@ Verify with `npm run test:payments-rollout`. See [GO-LIVE.md](GO-LIVE.md#partial
 
 - **Create manual invoice** — charges not tied to a stay (you and managers).
 - **Payment ledger** — reconciliation of all recorded payments.
-- **Online payments** — guest Pay-now attempts when `PAYMENTS_ENABLED` is on for the deployment.
 
 Invoice numbers use your Settings prefix (e.g. `MOJO-2026-00001`).
 
@@ -344,15 +343,17 @@ Record property expenses (category, amount, date, notes). Delete when entered in
 
 **Path:** `/owner/payroll`
 
-1. **Staff → Set pay** on each person who uses the software (base pay, MoMo/bank, TIN/SSNIT, include in payroll).
+1. **Staff → Set pay**, or **Payroll → Staff pay profiles → Edit** (owner only). Salary prorates from hire date; daily = rate × days worked; hourly = rate × attendance hours when punches exist, otherwise the period amount. MoMo/bank, TIN/SSNIT, include in payroll. **Run payroll** or **Regenerate draft** refreshes the period sheet.
 2. **Payroll → Add payroll staff** for people who should be paid without a login (name, role, phone, and the same pay fields). This does not invite them.
-3. Add a **housekeeping commission** rule if cleaners earn per completed clean. Commission still applies only to software accounts that complete tasks.
-4. **Run payroll** for the period → review lines → **Approve** → **Mark paid**.
-5. **SSNIT:** 5.5% of **basic pay** is deducted from staff take-home; 13% is the hotel’s employer contribution (not paid to staff). Remittance to SSNIT is **18.5%** of basic. Commission and allowances are not included.
-6. **PAYE:** After SSNIT, chargeable income is **gross cash minus staff 5.5%**, then 2026 GRA monthly bands (first ₵490 at 0%, then 5% / 10% / 17.5% / 25% / 30% / 35%). Weekly or biweekly pay is converted to a monthly equivalent, taxed, then scaled back (12/52 or 12/26). Extra approved reliefs / provident fund (up to 16.5%) are not modelled yet. Mark paid posts labour expense as **gross + employer 13%**.
-7. Export **payslip PDF**, pay-run summary, or CSV (TIN and SSNIT number on the owner CSV). MoMo/bank checklist uses net after SSNIT and PAYE.
+3. Add a **housekeeping commission** rule if cleaners earn per completed clean — flat GHS, % of a fixed base, or **% of the room’s nightly rate**. Commission still applies only to software accounts that complete tasks (not owners). Use **Manual commission** for one-off bonuses, then regenerate the draft.
+4. **Run payroll** for the period → review lines (exclude anyone who should not be paid) → **Approve** → **Mark paid**. Overlapping period dates are rejected. You can **Unapprove** or **Void** a run that is not yet paid.
+5. **Payroll settings** (owner): default cycle, SSNIT staff/employer rates, SSNIT max/min insurable (2026 defaults ₵69,000 / ₵587.80), when to apply SSNIT/PAYE, and optional dual-approval (submit before approve). PAYE bands stay 2026 GRA in code.
+6. **SSNIT:** staff rate of **capped basic** is deducted; employer rate is hotel cost. Provident (0–16.5% of basic on the pay profile) reduces chargeable income and take-home.
+7. **PAYE:** After SSNIT and provident, chargeable income uses 2026 GRA monthly bands. Booking and maintenance commission rules can accrue on reservation create / complaint resolve.
+8. Export **payslip PDF**, PAYE withholding CSV, SSNIT remittance CSV, MoMo/bank checklist. Staff (receptionist/technician) can download **My payslips** after paid.
+9. **Advances:** record a salary advance; it recovers as a deduction on the next draft. **Exclude** leaves someone unpaid this period. **Reopen** a closed period only if there is no paid run.
 
-Managers can prepare **draft** runs. Only you set rates, approve, mark paid, and export disbursement files. If a draft was created before SSNIT or PAYE, **regenerate** it so the statutory amounts are stored on the lines.
+Managers can prepare **draft** runs and submit for approval (you get SMS/email). Only you set rates, approve, mark paid, void/unapprove, exclude lines, and export disbursement files. If a draft was created before SSNIT or PAYE, **regenerate** it so the statutory amounts are stored on the lines.
 
 ---
 
@@ -425,7 +426,7 @@ New properties you add are not assigned to them automatically.
 | Tab | What you configure |
 |-----|--------------------|
 | **Property** | Name, address, logo, city, region, VAT TIN, invoice prefix, VAT exclusive/inclusive, **tax rates (%)**, reservation lifecycle |
-| **Channels** | Airbnb calendar sync |
+| **Channels** | Airbnb calendar sync + website listing maps / occupancy push |
 | **Guest portal** | Wi‑Fi, welcome, parking, emergency, checkout time, requests, rules, local guide |
 | **Alerts** | SMS / email notification preferences. Check-out thank-you includes a follow / Google review link |
 | **Activity** | Who changed stays, rates, and payments. Opens on money and exceptions, with a person and date filter and a CSV of that view. |
@@ -457,6 +458,13 @@ On new invoices, NHIL, GETFund, and VAT use the **stay amount** as the base. Tou
 5. Use **Sync now** after connecting; automatic sync runs about every 5 minutes.
 
 Airbnb iCal does not send guest phone or full payment detail. Front desk still checks the guest in; use **Channel prepaid** when Airbnb already paid you. Full steps: [airbnb-sync.md](airbnb-sync.md).
+
+### Website listings
+
+1. On the public site admin → **Properties**, copy the listing UUID.
+2. In MOJO: **Settings → Channels → Website listings**, paste the UUID (optional room + slug).
+3. Request-to-Book enquiries become provisional stays here; approving either inbox confirms the same stay.
+4. Walk-ins and channel holds push blocked dates to that listing’s public calendar (`Sync occupancy` if it looks stale).
 
 ---
 

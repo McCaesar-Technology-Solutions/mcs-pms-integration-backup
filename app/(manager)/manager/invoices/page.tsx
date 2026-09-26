@@ -17,7 +17,7 @@ export default async function ManagerInvoicesPage({
   const paymentsEnabled = isPaymentsEnabled()
   const profile = await getProfile()
   const [invoices, hotel, taxRates, onlinePayments] = await Promise.all([
-    getInvoicesData(),
+    getInvoicesData(undefined, { includeId: open }),
     getHotelExportInfo(),
     profile?.hotel_id ? getHotelTaxRates(profile.hotel_id) : Promise.resolve(undefined),
     getOnlinePaymentsData(100),

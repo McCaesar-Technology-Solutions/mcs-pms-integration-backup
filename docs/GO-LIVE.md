@@ -32,7 +32,7 @@ Run in order with a test owner account:
 7. Guest portal link → submit request → staff acknowledges
 8. Night audit (owner/manager) if using billing close
 
-Confirm **Owner → Billing → Online payments** shows “Payments disabled” (not a Paystack panel).
+Confirm guest checkout has no Pay-now path and Billing has no Online payments tab.
 
 ### Pilot limitations (accepted for now)
 
@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
 
 ## 1. Supabase migrations
 
-Apply all **89** migrations in `supabase/migrations/` (`001` → `089`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`.
+Apply all **92** migrations in `supabase/migrations/` (`001` → `092`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`.
 
 **Fresh project:**
 
@@ -120,6 +120,17 @@ WHERE table_schema = 'public'
 ORDER BY column_name;
 -- Expect display_name, job_title, phone, and profile_id nullable (YES).
 -- If missing, apply 089_payroll_off_system_staff.sql.
+
+-- Payroll Phase 0 RLS (090)
+SELECT polname FROM pg_policies
+WHERE tablename IN ('pay_run_lines', 'commission_entries', 'employee_compensation')
+  AND polname IN (
+    'pay_run_lines_owner_insert',
+    'commission_entries_owner_insert',
+    'employee_compensation_owner_select'
+  )
+ORDER BY polname;
+-- Expect 3 rows. If missing, apply 090_payroll_phase0_hardening.sql.
 
 -- Desk payment void status (083)
 SELECT pg_get_constraintdef(c.oid)
