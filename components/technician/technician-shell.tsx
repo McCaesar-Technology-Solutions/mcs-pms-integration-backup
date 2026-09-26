@@ -54,7 +54,6 @@ export function TechnicianShell({
     <TechnicianRealtime userId={profile.id}>
     <CommandPaletteProvider profile={profile}>
     <div className="technician-portal-shell technician-portal-shell--with-nav">
-      {demoMode ? <DemoModeBanner /> : null}
       {!demoMode && !hasPhoneNumber(profile.phone) && <ProfilePhoneBanner roleLabel="technician" />}
       <header className="technician-portal-header">
         <div className="technician-portal-header__inner">
@@ -116,6 +115,7 @@ export function TechnicianShell({
             >
               <Phone className="h-4 w-4" />
             </button>
+            {demoMode ? <DemoModeBanner /> : null}
             <button
               type="button"
               onClick={() => signOut()}

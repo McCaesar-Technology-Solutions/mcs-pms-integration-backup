@@ -9,7 +9,6 @@ import type { Profile } from '@/types'
 import type { OccupancyToday } from '@/lib/data/occupancy'
 import { HotelRealtimeProvider } from '@/components/realtime/hotel-realtime'
 import { ProfilePhoneBanner } from '@/components/dashboard/profile-phone-banner'
-import { DemoModeBanner } from '@/components/demo/demo-mode-banner'
 import { hasPhoneNumber } from '@/lib/phone'
 
 const CommandPaletteProvider = dynamic(
@@ -82,8 +81,11 @@ export function AppShell({
         productName={productName}
       />
       <main id="main-content" className="app-main h-dvh min-w-0 flex-1 overflow-y-auto">
-        {demoMode ? <DemoModeBanner /> : null}
-        <Topbar onMenuOpen={() => setMobileNavOpen(true)} profile={profile} />
+        <Topbar
+          onMenuOpen={() => setMobileNavOpen(true)}
+          profile={profile}
+          demoMode={demoMode}
+        />
         {!demoMode && profile && !hasPhoneNumber(profile.phone) && profile.role !== 'technician' && (
           <ProfilePhoneBanner
             roleLabel={

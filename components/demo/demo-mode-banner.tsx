@@ -1,23 +1,20 @@
 'use client'
 
 import { exitDemoPersona } from '@/app/actions/demo'
-import { ROOMTRAL_BRAND } from '@/lib/demo/brand'
 
-/** Persistent strip so investors always know they are in the fixture playground. */
+/** Quiet chip so a demo session is obvious without a full-width bar. */
 export function DemoModeBanner() {
   return (
     <div
-      className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-white"
-      style={{ backgroundColor: ROOMTRAL_BRAND.brand }}
+      className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--muted)] py-1 pl-3 pr-1 shadow-elevation-1"
+      role="group"
+      aria-label="Sample data only. Changes are not saved."
     >
-      <p className="min-w-0 font-medium">
-        Demo mode — sample data only. Changes are not saved.
-      </p>
+      <span className="text-xs font-semibold text-[var(--primary)]">Sample</span>
       <form action={exitDemoPersona}>
         <button
           type="submit"
-          className="shrink-0 rounded-lg px-3 py-1 text-xs font-semibold uppercase tracking-wide transition hover:bg-white/15"
-          style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+          className="rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--primary)] transition hover:bg-white"
         >
           Switch role
         </button>
