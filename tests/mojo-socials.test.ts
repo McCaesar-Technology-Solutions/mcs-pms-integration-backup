@@ -18,4 +18,15 @@ describe('mojo-socials Google review picker', () => {
     expect(googleReviewUrlForHotelName('Mojo Apartments')).toBe(MOJO_GOOGLE_REVIEW_URLS.main)
     expect(googleReviewLabelForHotelName('Community 26')).toBe('Mojo Apartments, Main')
   })
+
+  it('uses the write-a-review form, not the Maps listing', () => {
+    expect(MOJO_GOOGLE_REVIEW_URLS.main).toMatch(
+      /^https:\/\/search\.google\.com\/local\/writereview\?placeid=/,
+    )
+    expect(MOJO_GOOGLE_REVIEW_URLS.annex).toMatch(
+      /^https:\/\/search\.google\.com\/local\/writereview\?placeid=/,
+    )
+    expect(MOJO_GOOGLE_REVIEW_URLS.main).toContain(encodeURIComponent('/g/11ntq0db2l'))
+    expect(MOJO_GOOGLE_REVIEW_URLS.annex).toContain(encodeURIComponent('/g/11rcpkbhs7'))
+  })
 })

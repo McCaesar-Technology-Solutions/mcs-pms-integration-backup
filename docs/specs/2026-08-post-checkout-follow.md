@@ -27,9 +27,9 @@ After check-out, guests only receive a thank-you SMS with a payment line. There 
 - [ ] Thank-you SMS still sends if slug resolution fails (no follow line)
 - [ ] `/follow/[slug]` is reachable without staff or guest login
 - [ ] Invalid or unknown slug returns 404
-- [ ] Page shows Facebook, TikTok, Instagram, and the Google review URL for that property (Annex if the hotel name contains “annex”, otherwise Main)
+- [ ] Page shows Facebook, TikTok, Instagram, and a write-a-review Google URL (`search.google.com/local/writereview?placeid=`) for that property (Annex if the hotel name contains “annex”, otherwise Main) — not the generic Maps listing
 
 ## Test plan
 
 - Unit: hotel name → Google URL; checkout SMS body includes `/follow/` when a slug is present
-- Manual: complete a paid checkout with a guest phone; open the SMS link; confirm socials and the correct Google profile
+- Manual: complete a paid checkout with a guest phone; open the SMS link; confirm socials and that Google opens the write-a-review form for the correct listing

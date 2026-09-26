@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createRoomSchema, updateRoomSchema } from '@/lib/validations'
 import { writeAuditLog, moneyDelta, logRoomStatusChange } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
 import {
   ROOM_IMAGE_BUCKET,
   roomImagePublicUrl,
@@ -232,6 +233,21 @@ export async function updateRoom(
     }
 
     if (changes.length > 0) {
+      const details = moneyAuditContext({
+        actorRole: profile.role,
+        roomNumber: existing.number,
+      })
+      if (parsed.data.nightlyRate !== undefined) {
+        putAmountChange(details, 'nightly', existing.nightly_rate, parsed.data.nightlyRate)
+      }
+      if (parsed.data.weeklyRate !== undefined) {
+        const nextWeekly = parsed.data.weeklyRate === '' ? 0 : Number(parsed.data.weeklyRate ?? 0)
+        putAmountChange(details, 'weekly', existing.weekly_rate, nextWeekly)
+      }
+      if (parsed.data.monthlyRate !== undefined) {
+        const nextMonthly = parsed.data.monthlyRate === '' ? 0 : Number(parsed.data.monthlyRate ?? 0)
+        putAmountChange(details, 'monthly', existing.monthly_rate, nextMonthly)
+      }
       void writeAuditLog({
         hotelId: profile.hotel_id!,
         actorId: profile.id,
@@ -240,6 +256,7 @@ export async function updateRoom(
         entityId: id,
         action: 'updated',
         summary: `${roomLabel}: ${changes.join('; ')}`,
+        details,
       })
     }
   }

@@ -11,6 +11,7 @@ import type { NotificationEmailPrefs } from '@/lib/notifications/email-preferenc
 import { EMAIL_STAFF_TEMPLATE_KEYS } from '@/lib/notifications/email-preferences'
 import { normalizeHotelTimezone } from '@/lib/hotel-time'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange, amountChangeLines } from '@/lib/audit/money'
 
 export type SettingsActionResult = { success: true } | { success: false; error: string }
 
@@ -127,7 +128,21 @@ export async function updateHotelSettings(input: unknown): Promise<SettingsActio
       before?.tax_covid_rate !== parsed.data.taxCovidPercent) ||
     (parsed.data.taxTourismPercent !== undefined &&
       before?.tax_tourism_levy_rate !== parsed.data.taxTourismPercent)
-  if (rateChanged) changes.push('Tax rates updated')
+  const taxDetails = moneyAuditContext({ actorRole: auth.profile.role })
+  const taxPairs: Array<[string, number | null | undefined, number | null | undefined]> = [
+    ['nhil', before?.tax_nhil_rate, parsed.data.taxNhilPercent],
+    ['getfund', before?.tax_getfund_rate, parsed.data.taxGetfundPercent],
+    ['vat', before?.tax_vat_rate, parsed.data.taxVatPercent],
+    ['elevy', before?.tax_elevy_rate, parsed.data.taxElevyPercent],
+    ['covid', before?.tax_covid_rate, parsed.data.taxCovidPercent],
+    ['tourism', before?.tax_tourism_levy_rate, parsed.data.taxTourismPercent],
+  ]
+  for (const [key, previous, next] of taxPairs) {
+    if (next == null || previous == null) continue
+    putAmountChange(taxDetails, key, Number(previous), next)
+  }
+  const taxLines = amountChangeLines(taxDetails)
+  if (rateChanged) changes.push(taxLines.join('; ') || 'Tax rates updated')
 
   void writeAuditLog({
     hotelId: parsed.data.hotelId,
@@ -140,6 +155,7 @@ export async function updateHotelSettings(input: unknown): Promise<SettingsActio
       changes.length > 0
         ? `Property settings: ${changes.join('; ')}`
         : 'Property settings saved',
+    details: Object.keys(taxDetails).length > 0 ? taxDetails : undefined,
   })
 
   revalidateSettingsViews()

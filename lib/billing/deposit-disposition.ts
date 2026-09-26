@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { UserRole } from '@/types'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
+import { formatGhs } from '@/lib/format/money'
 
 export type DepositDisposition = 'forfeit' | 'refund'
 
@@ -41,6 +43,7 @@ export async function applyDepositDisposition(
     reason: 'cancelled' | 'no_show'
     actorId: string
     actorName: string
+    actorRole?: string | null
   },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const amount = Math.round(input.amountPaid * 100) / 100
@@ -75,6 +78,13 @@ export async function applyDepositDisposition(
       if (recordError) return { ok: false, error: recordError.message }
     }
 
+    const refundDetails = moneyAuditContext({
+      actorRole: input.actorRole,
+      amount,
+      guestName: input.guestName,
+      reservationId: input.reservationId,
+    })
+    putAmountChange(refundDetails, 'amount', amount, 0)
     void writeAuditLog({
       hotelId: input.hotelId,
       actorId: input.actorId,
@@ -82,7 +92,8 @@ export async function applyDepositDisposition(
       entityType: 'reservation',
       entityId: input.reservationId,
       action: 'deposit_refund',
-      summary: `Refunded ₵${amount} deposit on ${input.guestName} (${input.reason.replace(/_/g, ' ')})`,
+      summary: `Refunded ${formatGhs(amount)} deposit on ${input.guestName} (${input.reason.replace(/_/g, ' ')})`,
+      details: refundDetails,
     })
 
     const { error } = await admin
@@ -92,6 +103,12 @@ export async function applyDepositDisposition(
 
     if (error) return { ok: false, error: error.message }
   } else {
+    const forfeitDetails = moneyAuditContext({
+      actorRole: input.actorRole,
+      amount,
+      guestName: input.guestName,
+      reservationId: input.reservationId,
+    })
     void writeAuditLog({
       hotelId: input.hotelId,
       actorId: input.actorId,
@@ -99,7 +116,11 @@ export async function applyDepositDisposition(
       entityType: 'reservation',
       entityId: input.reservationId,
       action: 'deposit_forfeit',
-      summary: `Forfeited ₵${amount} deposit on ${input.guestName} (${input.reason.replace(/_/g, ' ')})`,
+      summary: `Forfeited ${formatGhs(amount)} deposit on ${input.guestName} (${input.reason.replace(/_/g, ' ')})`,
+      details: {
+        ...forfeitDetails,
+        note: 'Hotel keeps the deposit',
+      },
     })
   }
 

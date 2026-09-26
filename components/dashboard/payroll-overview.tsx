@@ -1239,7 +1239,7 @@ function EditLineModal({
         </button>
         <button
           type="button"
-          disabled={pending || !reason.trim()}
+          disabled={pending || reason.trim().length < 3}
           className="app-btn app-btn-primary disabled:opacity-50"
           onClick={() =>
             onSave({

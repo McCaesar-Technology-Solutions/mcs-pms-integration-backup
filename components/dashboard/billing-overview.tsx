@@ -886,7 +886,7 @@ export function BillingOverview({
                           : ' Ask the owner if a real Paystack charge must be refunded.'}
                       </p>
                       <label className="block text-xs font-medium text-muted-foreground">
-                        Reason (optional)
+                        Reason
                         <input
                           value={voidReason}
                           onChange={(e) => setVoidReason(e.target.value)}
@@ -909,7 +909,7 @@ export function BillingOverview({
                         </button>
                         <button
                           type="button"
-                          disabled={pending}
+                          disabled={pending || voidReason.trim().length < 3}
                           onClick={() => submitVoidMistaken(detail)}
                           className="flex-[2] rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                         >

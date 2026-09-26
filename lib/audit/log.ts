@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { formatGhs } from '@/lib/format/money'
 
 export type AuditEntityType =
   | 'reservation'
@@ -72,5 +73,5 @@ export async function logRoomStatusChange(input: {
 export function moneyDelta(label: string, before: number | null | undefined, after: number): string | null {
   const prev = before != null ? Number(before) : null
   if (prev === null || prev === after) return null
-  return `${label}: ₵${prev.toLocaleString()} → ₵${after.toLocaleString()}`
+  return `${label}: ${formatGhs(prev)} → ${formatGhs(after)}`
 }

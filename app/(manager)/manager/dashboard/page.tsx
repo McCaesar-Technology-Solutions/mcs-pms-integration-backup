@@ -67,7 +67,7 @@ export default async function ManagerDashboardPage({
       fetchHotelComplaints(),
       getDashboardData(),
       getHousekeepingTasks(),
-      getAuditLog(50),
+      getAuditLog(),
       getRecentNightAudits(),
       getPeriodAudits('monthly'),
       getPeriodAudits('yearly'),
@@ -253,7 +253,7 @@ export default async function ManagerDashboardPage({
                 />
               </section>
             ),
-            activity: <AuditLogPanel entries={auditLog} />,
+            activity: <AuditLogPanel entries={auditLog} viewerRole="manager" />,
         }}
       />
       </div>

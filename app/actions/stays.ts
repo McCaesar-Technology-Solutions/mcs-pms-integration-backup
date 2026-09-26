@@ -43,6 +43,9 @@ import {
   prepareCheckoutTaxesWithFolio,
 } from '@/lib/folio/rollup'
 import { writeAuditLog, logRoomStatusChange } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
+import { requireAuditReason } from '@/lib/audit/reason'
+import { formatGhs } from '@/lib/format/money'
 import { canCheckIn, canCheckOut, canExtendStay, canMoveStayRoom, canReduceStay, canStartDisputeHold, minReduceCheckOut, parseRequiredStayNote, OCCUPYING_STATUSES, asReservationStatus, stayExtensionChangesStatus, statusAfterDisputeHoldRelease, statusAfterStayExtension } from '@/lib/reservations/lifecycle'
 import { validateCheckoutBalance, validateCheckoutPaymentAmount } from '@/lib/reservations/checkout-validation'
 import { applyStayPaymentWaterfall } from '@/lib/billing/apply-stay-payment'
@@ -147,6 +150,7 @@ const emergencyCheckoutGapSchema = z
       ])
       .optional(),
     includeTax: z.boolean().optional(),
+    reason: z.string().max(200),
     ...guestIdDocumentFieldShape,
   })
   .superRefine(refineGuestIdDocumentFields)
@@ -1537,6 +1541,12 @@ export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
     }
   }
 
+  const emergencyReason = requireAuditReason(
+    parsed.data.reason,
+    'Add a short reason for the emergency checkout.',
+  )
+  if (!emergencyReason.ok) return { success: false, error: emergencyReason.error }
+
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Only owners and managers can run emergency checkout.' }
@@ -1689,10 +1699,12 @@ export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
     entityType: 'reservation',
     entityId: reservation.id,
     action: 'emergency_checkout',
-    summary: `Emergency checkout: released ${departingName}; gap stay ${parsed.data.gapName.trim()} in room`,
+    summary: `Emergency checkout: released ${departingName}; gap stay ${parsed.data.gapName.trim()} in room — ${emergencyReason.reason}`,
     details: {
       releasedReservationId: reservation.id,
       gapReservationId: gapReservation.id,
+      reason: emergencyReason.reason,
+      actorRole: profile.role,
     },
   })
 
@@ -1733,6 +1745,9 @@ export async function approveLateCheckout(
     return { success: false, error: 'Late checkout approval applies to in-house stays only.' }
   }
 
+  const lateReason = requireAuditReason(input?.note, 'Add a short reason for the late checkout.')
+  if (!lateReason.ok) return { success: false, error: lateReason.error }
+
   const result = await appendReservationEvent({
     reservationId: reservation.id,
     hotelId: reservation.hotel_id,
@@ -1741,7 +1756,7 @@ export async function approveLateCheckout(
     actorRole: normalizeActorRole(profile.role),
     payload: {
       approvedUntil: input?.approvedUntil?.trim() || null,
-      note: input?.note?.trim() || null,
+      note: lateReason.reason,
     },
   })
 
@@ -1757,7 +1772,15 @@ export async function approveLateCheckout(
     entityType: 'reservation',
     entityId: reservation.id,
     action: 'late_checkout_approved',
-    summary: `${reservation.guest_name}: late checkout approved${input?.approvedUntil ? ` until ${input.approvedUntil}` : ''}`,
+    summary: `${reservation.guest_name}: late checkout approved${input?.approvedUntil ? ` until ${input.approvedUntil}` : ''} — ${lateReason.reason}`,
+    details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        guestName: reservation.guest_name,
+        reservationId: reservation.id,
+      }),
+      reason: lateReason.reason,
+    },
   })
 
   return { success: true }
@@ -1904,9 +1927,9 @@ export async function extendStay(
   let invoicePreview: InvoiceExportRow | undefined
   let invoiceError: string | undefined
   let balanceDue = invoiceBalanceDue(total, Number(reservation.amount_paid ?? 0))
+  let roomNumber: string | null = null
   try {
     let guestPhone: string | null = null
-    let roomNumber: string | null = null
     if (reservation.guest_id) {
       const { data: guestRow } = await admin
         .from('guests')
@@ -1978,6 +2001,14 @@ export async function extendStay(
 
   revalidateStayViews()
 
+  const previousTotal = Number(reservation.total_amount ?? 0)
+  const extendDetails = moneyAuditContext({
+    actorRole: profile.role,
+    guestName: reservation.guest_name,
+    roomNumber,
+    reservationId,
+  })
+  putAmountChange(extendDetails, 'total', previousTotal, total)
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: profile.id,
@@ -1985,7 +2016,8 @@ export async function extendStay(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'extended',
-    summary: `${reservation.guest_name}: stay extended ${reservation.check_out} → ${newCheckOut}`,
+    summary: `${reservation.guest_name}: stay extended ${reservation.check_out} → ${newCheckOut} (${formatGhs(previousTotal)} → ${formatGhs(total)})`,
+    details: extendDetails,
   })
 
   return {
@@ -2389,9 +2421,9 @@ export async function reduceStay(
   let invoiceError: string | undefined
   let balanceDue = invoiceBalanceDue(total, Number(reservation.amount_paid ?? 0))
   let creditAmount = stayCreditAfterShorten(total, Number(reservation.amount_paid ?? 0))
+  let roomNumber: string | null = null
   try {
     let guestPhone: string | null = null
-    let roomNumber: string | null = null
     if (reservation.guest_id) {
       const { data: guestRow } = await admin
         .from('guests')
@@ -2480,6 +2512,15 @@ export async function reduceStay(
 
   revalidateStayViews()
 
+  const previousTotal = Number(reservation.total_amount ?? 0)
+  const shortenDetails = moneyAuditContext({
+    actorRole: profile.role,
+    guestName: reservation.guest_name,
+    roomNumber,
+    reservationId,
+  })
+  putAmountChange(shortenDetails, 'total', previousTotal, total)
+  if (creditAmount > 0) shortenDetails.creditAmount = creditAmount
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: profile.id,
@@ -2487,7 +2528,8 @@ export async function reduceStay(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'shortened',
-    summary: `${reservation.guest_name}: stay shortened ${reservation.check_out} → ${newCheckOut}`,
+    summary: `${reservation.guest_name}: stay shortened ${reservation.check_out} → ${newCheckOut} (${formatGhs(previousTotal)} → ${formatGhs(total)})`,
+    details: shortenDetails,
   })
 
   return {
@@ -2556,9 +2598,9 @@ export async function moveStayRoom(
 
   const [{ data: oldRoom }, { data: newRoom }] = await Promise.all([
     oldRoomId
-      ? admin.from('rooms').select('number, status').eq('id', oldRoomId).maybeSingle()
+      ? admin.from('rooms').select('number, status, nightly_rate').eq('id', oldRoomId).maybeSingle()
       : Promise.resolve({ data: null }),
-    admin.from('rooms').select('number, status').eq('id', newRoomId).maybeSingle(),
+    admin.from('rooms').select('number, status, nightly_rate').eq('id', newRoomId).maybeSingle(),
   ])
 
   await admin.from('reservations').update({ room_id: newRoomId }).eq('id', reservationId)
@@ -2676,6 +2718,19 @@ export async function moveStayRoom(
     },
   })
 
+  const moveDetails = moneyAuditContext({
+    actorRole: profile.role,
+    guestName: reservation.guest_name,
+    roomNumber: newRoom?.number,
+    reservationId,
+  })
+  const rateBefore = reservation.nightly_rate == null ? null : Number(reservation.nightly_rate)
+  const rateAfter = newRoom?.nightly_rate == null ? null : Number(newRoom.nightly_rate)
+  putAmountChange(moveDetails, 'nightly', rateBefore, rateAfter)
+  const rateNote =
+    rateBefore != null && rateAfter != null && rateBefore !== rateAfter
+      ? ` (${formatGhs(rateBefore)} → ${formatGhs(rateAfter)} nightly)`
+      : ''
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: userId,
@@ -2683,7 +2738,8 @@ export async function moveStayRoom(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'room_moved',
-    summary: `${reservation.guest_name}: Room ${oldRoom?.number ?? '?'} → ${newRoom?.number ?? '?'}`,
+    summary: `${reservation.guest_name}: Room ${oldRoom?.number ?? '?'} → ${newRoom?.number ?? '?'}${rateNote}`,
+    details: moveDetails,
   })
 
   return { success: true, data: invoiceError ? { invoiceError } : undefined }
@@ -2691,12 +2747,18 @@ export async function moveStayRoom(
 
 export async function markNoShow(
   reservationId: string,
-  options?: { depositDisposition?: import('@/lib/billing/deposit-disposition').DepositDisposition },
+  options?: {
+    depositDisposition?: import('@/lib/billing/deposit-disposition').DepositDisposition
+    reason?: string
+  },
 ): Promise<StayActionResult> {
   const { supabase, profile } = await requireManager()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
   }
+
+  const noShowReason = requireAuditReason(options?.reason, 'Add a short reason for the no-show.')
+  if (!noShowReason.ok) return { success: false, error: noShowReason.error }
 
   const { data: reservation } = await supabase
     .from('reservations')
@@ -2745,6 +2807,7 @@ export async function markNoShow(
       reason: 'no_show',
       actorId: profile.id,
       actorName: profile.name ?? 'Staff',
+      actorRole: profile.role,
     })
     if (!applied.ok) return { success: false, error: applied.error }
   }
@@ -2791,7 +2854,15 @@ export async function markNoShow(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'no_show',
-    summary: `${reservation.guest_name}: marked no-show (arrival ${reservation.check_in})`,
+    summary: `${reservation.guest_name}: marked no-show (arrival ${reservation.check_in}) — ${noShowReason.reason}`,
+    details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        guestName: reservation.guest_name,
+        reservationId,
+      }),
+      reason: noShowReason.reason,
+    },
   })
 
   return { success: true }
@@ -2841,8 +2912,16 @@ export async function beginDisputeHold(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'dispute_hold_started',
-    summary: `${reservation.guest_name}: billing dispute hold`,
-    details: { reason: parsedNote.note, fromStatus: reservation.status },
+    summary: `${reservation.guest_name}: billing dispute hold — ${parsedNote.note}`,
+    details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        guestName: reservation.guest_name,
+        reservationId,
+      }),
+      reason: parsedNote.note,
+      fromStatus: reservation.status,
+    },
   })
 
   return { success: true }
@@ -2902,8 +2981,17 @@ export async function releaseDisputeHold(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'dispute_hold_released',
-    summary: `${reservation.guest_name}: dispute hold released (${toStatus.replace(/_/g, ' ')})`,
-    details: { note: parsedNote.note, toStatus },
+    summary: `${reservation.guest_name}: dispute hold released (${toStatus.replace(/_/g, ' ')}) — ${parsedNote.note}`,
+    details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        guestName: reservation.guest_name,
+        reservationId,
+      }),
+      reason: parsedNote.note,
+      note: parsedNote.note,
+      toStatus,
+    },
   })
 
   return { success: true }

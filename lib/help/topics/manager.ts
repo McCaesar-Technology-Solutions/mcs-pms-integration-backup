@@ -266,4 +266,19 @@ export const managerHelpTopics: HelpTopic[] = [
     keywords: ['night audit', 'monthly audit', 'yearly audit', 'close', 'end of day', 'period close'],
     pathPrefixes: ['/manager/dashboard'],
   },
+  {
+    id: 'activity-log',
+    title: 'Staff activity',
+    summary: 'Money exceptions are recorded with a name and a reason.',
+    steps: [
+      'Dashboard → Activity.',
+      'Filter by person and date. All activity is the starting view; Money & exceptions narrows it.',
+      'Export the current view as CSV. The file includes role, action, amount, and reason.',
+      'The owner sees the same record under Settings → Activity.',
+    ],
+    href: '/manager/dashboard#activity',
+    hrefLabel: 'Open activity',
+    keywords: ['activity', 'audit', 'log', 'void', 'reason', 'staff'],
+    pathPrefixes: ['/manager/dashboard'],
+  },
 ]

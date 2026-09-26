@@ -61,6 +61,9 @@ import { getRoomRates } from '@/lib/pricing/room-rates'
 import { refundOnlineInvoicePayments } from '@/lib/payments/refund-online'
 import { applyVoidMistakenDeskPayment } from '@/lib/billing/void-mistaken-payment'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
+import { requireAuditReason } from '@/lib/audit/reason'
+import { formatGhs } from '@/lib/format/money'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { stayNights } from '@/lib/stays/helpers'
 import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
@@ -239,6 +242,7 @@ const collectStayPaymentSchema = z.object({
   payFullBalance: z.boolean().default(false),
   skipPayment: z.boolean().default(false),
   waiveMinimum: z.boolean().default(false),
+  waiveReason: z.string().max(200).optional(),
 })
 
 async function requireOwnerBilling() {
@@ -392,6 +396,7 @@ async function applyInvoicePayment(input: {
   providerReference?: string
   actorId?: string
   actorName?: string
+  actorRole?: string
   phase?: 'in_stay' | 'checkout'
 }): Promise<InvoiceActionResult> {
   const admin = createAdminClient()
@@ -402,7 +407,7 @@ async function applyInvoicePayment(input: {
 
   const { data: invoice } = await admin
     .from('invoices')
-    .select('guest_name, payment_status, reservation_id')
+    .select('guest_name, payment_status, reservation_id, amount_paid')
     .eq('id', input.invoiceId)
     .eq('hotel_id', input.hotelId)
     .maybeSingle()
@@ -442,6 +447,17 @@ async function applyInvoicePayment(input: {
   if (!result.ok) return { success: false, error: result.error }
 
   if (input.actorId && invoice) {
+    const paidBefore = Number(invoice.amount_paid ?? 0)
+    const applied = result.amountApplied
+    const details = moneyAuditContext({
+      actorRole: input.actorRole,
+      amount: applied,
+      paymentMethod: input.paymentMethod,
+      guestName: invoice.guest_name,
+      reservationId: invoice.reservation_id,
+      invoiceId: input.invoiceId,
+    })
+    putAmountChange(details, 'amount', paidBefore, paidBefore + applied)
     void writeAuditLog({
       hotelId: input.hotelId,
       actorId: input.actorId,
@@ -449,7 +465,8 @@ async function applyInvoicePayment(input: {
       entityType: 'invoice',
       entityId: input.invoiceId,
       action: 'payment',
-      summary: `Payment recorded on ${invoice.guest_name} invoice`,
+      summary: `Payment ${formatGhs(applied)} (${input.paymentMethod}) on ${invoice.guest_name} invoice`,
+      details,
     })
   }
 
@@ -487,6 +504,7 @@ export async function recordInvoicePayment(
     provider: 'manual',
     actorId: profile.id,
     actorName: profile.name,
+    actorRole: profile.role,
   })
 }
 
@@ -507,9 +525,9 @@ export async function recordPartialInvoicePayment(
     amount: parsed.data.amount,
     paymentMethod: parsed.data.paymentMethod,
     provider: 'manual',
-    providerReference: parsed.data.reference,
     actorId: profile.id,
     actorName: profile.name,
+    actorRole: profile.role,
   })
 }
 
@@ -596,6 +614,14 @@ export async function refundInvoicePayment(input: unknown): Promise<InvoiceActio
     await syncReservationPaymentFromInvoice(admin, invoice.reservation_id)
   }
 
+  const refundDetails = moneyAuditContext({
+    actorRole: profile.role,
+    amount: refundAmount,
+    guestName: invoice.guest_name,
+    reservationId: invoice.reservation_id,
+    invoiceId: parsed.data.invoiceId,
+  })
+  putAmountChange(refundDetails, 'amount', paid, newPaid)
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: profile.id,
@@ -603,8 +629,9 @@ export async function refundInvoicePayment(input: unknown): Promise<InvoiceActio
     entityType: 'invoice',
     entityId: parsed.data.invoiceId,
     action: 'refund',
-    summary: `Refunded ₵${refundAmount} on ${invoice.guest_name} invoice`,
+    summary: `Refunded ${formatGhs(refundAmount)} on ${invoice.guest_name} invoice`,
     details: {
+      ...refundDetails,
       reason: parsed.data.reason,
       refundedOnlineGhs: online.refundedOnlineGhs,
       onlineReferences: online.references,
@@ -621,6 +648,9 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid void request.' }
   }
 
+  const voidReason = requireAuditReason(parsed.data.reason, 'Add a short reason for the void.')
+  if (!voidReason.ok) return { success: false, error: voidReason.error }
+
   const profile = await requirePaymentStaff()
   if (!profile?.hotel_id || !canVoidMistakenInvoicePayment(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -629,7 +659,7 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
   const admin = createAdminClient()
   const { data: invoice } = await admin
     .from('invoices')
-    .select('guest_name')
+    .select('guest_name, reservation_id')
     .eq('id', parsed.data.invoiceId)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
@@ -644,6 +674,14 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
 
   if (!result.ok) return { success: false, error: result.error }
 
+  const voided = result.voidedAmount
+  const voidDetails = moneyAuditContext({
+    actorRole: profile.role,
+    amount: voided,
+    guestName: invoice.guest_name,
+    reservationId: invoice.reservation_id,
+    invoiceId: parsed.data.invoiceId,
+  })
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: profile.id,
@@ -651,13 +689,13 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
     entityType: 'invoice',
     entityId: parsed.data.invoiceId,
     action: 'payment_voided',
-    summary: `Voided mistaken desk payment on ${invoice.guest_name} invoice`,
+    summary: `Voided ${formatGhs(voided)} desk payment on ${invoice.guest_name} invoice — ${voidReason.reason}`,
     details: {
-      reason: parsed.data.reason ?? null,
-      voidedAmount: result.voidedAmount,
+      ...voidDetails,
+      reason: voidReason.reason,
+      voidedAmount: voided,
       remainingPaid: result.remainingPaid,
       paymentStatus: result.paymentStatus,
-      actorRole: profile.role,
     },
   })
 
@@ -737,8 +775,12 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
       )
     }
     const discountAmount = computeDiscountAmount(roomBase, discountType, discountValue)
-    const discountReason =
-      discountAmount > 0 ? (parsed.data.discountReason?.trim() || null) : null
+    const discountCheck =
+      discountAmount > 0
+        ? requireAuditReason(parsed.data.discountReason, 'Add a short reason for the discount.')
+        : null
+    if (discountCheck && !discountCheck.ok) return { success: false, error: discountCheck.error }
+    const discountReason = discountCheck && discountCheck.ok ? discountCheck.reason : null
 
     const { error: discountError } = await admin
       .from('reservations')
@@ -795,6 +837,18 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
       billToName: parsed.data.billToName,
     })
 
+    const discountDetails = moneyAuditContext({
+      actorRole: profile.role,
+      guestName: stayReservation.guest_name,
+      roomNumber,
+      reservationId: stayReservation.id,
+      invoiceId: issued.invoiceId,
+      paymentMethod: parsed.data.paymentMethod,
+    })
+    if (issued.discountAmount > 0) {
+      putAmountChange(discountDetails, 'discount', 0, issued.discountAmount)
+      if (stayReservation.discount_reason) discountDetails.reason = stayReservation.discount_reason
+    }
     void writeAuditLog({
       hotelId,
       actorId: profile.id,
@@ -803,8 +857,13 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
       entityId: issued.invoiceId,
       action: issued.created ? 'created' : 'updated',
       summary: `${issued.created ? 'Issued' : 'Refreshed'} stay invoice ${issued.invoiceNumber} for ${stayReservation.guest_name}${
-        issued.discountAmount > 0 ? ` (discount ₵${issued.discountAmount})` : ''
+        issued.discountAmount > 0
+          ? ` (discount ${formatGhs(issued.discountAmount)}${
+              stayReservation.discount_reason ? ` — ${stayReservation.discount_reason}` : ''
+            })`
+          : ''
       }${markAsPaid ? '' : ' (unpaid)'}`,
+      details: discountDetails,
     })
 
     revalidateBilling()
@@ -1181,6 +1240,11 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     return { success: false, error: 'Only managers and owners can waive the check-in minimum.' }
   }
 
+  const waiveReason = parsed.data.waiveMinimum
+    ? requireAuditReason(parsed.data.waiveReason, 'Add a short reason for waiving the check-in minimum.')
+    : null
+  if (waiveReason && !waiveReason.ok) return { success: false, error: waiveReason.error }
+
   if (parsed.data.skipPayment && !canWaive && !parsed.data.waiveMinimum) {
     return {
       success: false,
@@ -1252,7 +1316,16 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
       action: 'updated',
       summary: `Stay invoice ${issued.invoiceNumber} — continued without payment${
         parsed.data.waiveMinimum ? ' (minimum waived)' : ''
-      }`,
+      }${waiveReason?.ok ? ` — ${waiveReason.reason}` : ''}`,
+      details: {
+        ...moneyAuditContext({
+          actorRole: profile.role,
+          guestName: reservation.guest_name,
+          reservationId: reservation.id,
+          invoiceId: issued.invoiceId,
+        }),
+        ...(waiveReason?.ok ? { reason: waiveReason.reason } : {}),
+      },
     })
 
     revalidateBilling()
@@ -1354,7 +1427,15 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     entityType: 'invoice',
     entityId: issued.invoiceId,
     action: 'updated',
-    summary: `Collected ₵${amountApplied.toFixed(2)} across stay invoices (${issued.invoiceNumber}) at check-in`,
+    summary: `Collected ${formatGhs(amountApplied)} (${parsed.data.paymentMethod}) across stay invoices (${issued.invoiceNumber}) at check-in`,
+    details: moneyAuditContext({
+      actorRole: profile.role,
+      amount: amountApplied,
+      paymentMethod: parsed.data.paymentMethod,
+      guestName: reservation.guest_name,
+      reservationId: reservation.id,
+      invoiceId: issued.invoiceId,
+    }),
   })
 
   revalidateBilling()

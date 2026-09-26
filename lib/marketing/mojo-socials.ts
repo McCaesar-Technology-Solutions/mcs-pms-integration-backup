@@ -4,9 +4,20 @@ export const MOJO_SOCIAL_LINKS = {
   instagram: 'https://www.instagram.com/mojoapartmentsgh/',
 } as const
 
+/** Knowledge Graph IDs from the official GBP share links (Main / Annex). */
+const MOJO_GOOGLE_PLACE_IDS = {
+  annex: '/g/11rcpkbhs7',
+  main: '/g/11ntq0db2l',
+} as const
+
+function writeReviewUrl(placeId: string): string {
+  return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(placeId)}`
+}
+
+/** Opens Google’s write-a-review form, not the generic Maps listing. */
 export const MOJO_GOOGLE_REVIEW_URLS = {
-  annex: 'https://share.google/di490YZErO5dsNOzp',
-  main: 'https://share.google/AuHQgVYxLOb0lSgZ4',
+  annex: writeReviewUrl(MOJO_GOOGLE_PLACE_IDS.annex),
+  main: writeReviewUrl(MOJO_GOOGLE_PLACE_IDS.main),
 } as const
 
 export type MojoGoogleProperty = keyof typeof MOJO_GOOGLE_REVIEW_URLS

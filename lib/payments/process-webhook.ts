@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { applyInvoicePaymentRecord } from '@/lib/billing/apply-payment'
 import { applyOnlineReservationDeposit } from '@/lib/payments/apply-deposit'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext } from '@/lib/audit/money'
+import { formatGhs } from '@/lib/format/money'
 import { paystackChannelToPaymentMethod } from '@/lib/payments/channel-to-method'
 import { pesewasToGhs } from '@/lib/payments/paystack'
 import type { PaymentWebhookEvent } from '@/lib/payments/provider'
@@ -132,6 +134,7 @@ export async function processPaystackWebhookEvent(
     }
   }
 
+  const received = Number(existing.amount)
   void writeAuditLog({
     hotelId: existing.hotel_id,
     actorId: existing.initiated_by,
@@ -143,8 +146,14 @@ export async function processPaystackWebhookEvent(
         : 'payment',
     entityId: existing.invoice_id ?? existing.reservation_id ?? existing.id,
     action: existing.invoice_id ? 'payment_online' : 'deposit_online',
-    summary: `Online payment of GHS ${Number(existing.amount).toFixed(2)} received`,
+    summary: `Online payment of ${formatGhs(received)} received`,
     details: {
+      ...moneyAuditContext({
+        amount: received,
+        paymentMethod,
+        reservationId: existing.reservation_id,
+        invoiceId: existing.invoice_id,
+      }),
       paymentId: existing.id,
       reference: event.reference,
       channel: event.channel,

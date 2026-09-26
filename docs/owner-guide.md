@@ -428,7 +428,7 @@ New properties you add are not assigned to them automatically.
 | **Channels** | Airbnb calendar sync |
 | **Guest portal** | Wi‑Fi, welcome, parking, emergency, checkout time, requests, rules, local guide |
 | **Alerts** | SMS / email notification preferences. Check-out thank-you includes a follow / Google review link |
-| **Activity** | Audit log and notification outbox |
+| **Activity** | Who changed stays, rates, and payments. Opens on money and exceptions, with a person and date filter and a CSV of that view. |
 
 ### Tax rates (%)
 
@@ -443,6 +443,10 @@ Defaults if you leave a field blank:
 | Tourism levy | 1% |
 
 On new invoices, NHIL, GETFund, and VAT use the **stay amount** as the base. Tourism levy is **not** part of that base. Set tourism to **0** to turn it off. COVID levy is removed. New invoices use the rates you save; older invoices keep their frozen snapshot.
+
+### Activity
+
+**Settings → Activity** opens on **Money & exceptions**. **All activity** is still available. Filter by person and date, then **Export CSV** for that view. The file includes role, action, amount, and reason. Voids, waived check-in minimums, late and emergency checkouts, no-shows, discounts, and pay-line edits each store the worker’s name and reason. Managers see the same record on **Dashboard → Activity**.
 
 ### Airbnb sync
 

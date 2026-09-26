@@ -298,6 +298,21 @@ export const ownerHelpTopics: HelpTopic[] = [
     pathPrefixes: ['/owner/settings'],
   },
   {
+    id: 'activity-log',
+    title: 'Review staff activity',
+    summary: 'Money exceptions are recorded with a name and a reason.',
+    steps: [
+      'Settings → Activity.',
+      'The list opens on Money & exceptions. All activity is still there.',
+      'Filter by person and date, then export that view as CSV. The file includes role, action, amount, and reason.',
+      'Voids, waived check-in minimums, late and emergency checkouts, no-shows, discounts, and pay-line edits each store the worker’s reason.',
+    ],
+    href: '/owner/settings#activity',
+    hrefLabel: 'Open activity',
+    keywords: ['activity', 'audit', 'log', 'void', 'reason', 'staff'],
+    pathPrefixes: ['/owner/settings'],
+  },
+  {
     id: 'guest-portal',
     title: 'Guest portal settings',
     summary: 'Wi-Fi, welcome message, and local guide.',

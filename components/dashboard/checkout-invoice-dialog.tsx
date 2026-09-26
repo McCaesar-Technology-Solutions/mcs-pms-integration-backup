@@ -16,6 +16,7 @@ import type { StayPaymentHistoryRow } from '@/lib/data/stay-payment-history'
 import { InvoiceWhatsAppShare } from '@/components/dashboard/invoice-whatsapp-share'
 import { stayInvoicePeriodDates } from '@/components/dashboard/stay-invoices-list'
 import { CenteredModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/centered-modal'
+import { APP_FIELD_CLASS } from '@/components/ui/form-field'
 import { downloadInvoicePdf, printInvoicePdf } from '@/lib/export/invoice-pdf'
 import { invoiceHasTaxBreakdown, PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import { displayBillToName } from '@/lib/billing/bill-to'
@@ -79,6 +80,7 @@ export function CheckoutInvoiceDialog({
   )
   const [paymentAmount, setPaymentAmount] = useState('')
   const [waiveMinimum, setWaiveMinimum] = useState(false)
+  const [waiveReason, setWaiveReason] = useState('')
   const [collectContext, setCollectContext] = useState<Awaited<
     ReturnType<typeof getStayCollectContext>
   > | null>(null)
@@ -256,6 +258,7 @@ export function CheckoutInvoiceDialog({
           includeTax: includeTax || taxLockedOn,
           skipPayment,
           waiveMinimum: skipPayment && waiveMinimum,
+          waiveReason: skipPayment && waiveMinimum ? waiveReason.trim() : undefined,
           payFullBalance: payFullBalance && !skipPayment,
           paymentAmount: skipPayment ? 0 : parsedAmount,
         })
@@ -594,10 +597,20 @@ export function CheckoutInvoiceDialog({
                     <span>
                       Waive check-in minimum
                       <span className="mt-0.5 block text-xs text-amber-900/80">
-                        For prepaid channels or manager-approved exceptions only.
+                        For prepaid channels or manager-approved exceptions only. A reason is required.
                       </span>
                     </span>
                   </label>
+                )}
+                {canWaiveMinimum && waiveMinimum && (
+                  <input
+                    value={waiveReason}
+                    onChange={(e) => setWaiveReason(e.target.value)}
+                    maxLength={200}
+                    placeholder="Reason for waiving the minimum"
+                    className={APP_FIELD_CLASS}
+                    aria-label="Reason for waiving the check-in minimum"
+                  />
                 )}
                 <button
                   type="button"
@@ -610,7 +623,7 @@ export function CheckoutInvoiceDialog({
                 {canWaiveMinimum && (
                   <button
                     type="button"
-                    disabled={pending}
+                    disabled={pending || (waiveMinimum && waiveReason.trim().length < 3)}
                     onClick={() => handleCollect(true)}
                     className="flex w-full items-center justify-center rounded-xl bg-white/80 py-2.5 text-sm font-semibold text-amber-950 disabled:opacity-50"
                   >

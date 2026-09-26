@@ -4,6 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext } from '@/lib/audit/money'
+import { requireAuditReason } from '@/lib/audit/reason'
+import { formatGhs } from '@/lib/format/money'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getGuestFromSession } from '@/app/actions/guest'
 import { guestNeedsRulesAcceptance } from '@/lib/guest-rules/needs-acceptance'
@@ -26,6 +29,7 @@ const initiateDepositSchema = z.object({
 
 const markAbandonedSchema = z.object({
   paymentId: z.string().uuid(),
+  reason: z.string().max(200),
 })
 
 export type PaymentActionResult =
@@ -94,9 +98,16 @@ export async function initiateStaffPayment(input: unknown): Promise<PaymentActio
       entityType: 'payment',
       entityId: result.paymentId,
       action: 'payment_initiated',
-      summary: `Started online payment for invoice`,
+      summary:
+        parsed.data.amount != null
+          ? `Started online payment of ${formatGhs(parsed.data.amount)}`
+          : 'Started online payment',
       details: {
-        invoiceId: parsed.data.invoiceId,
+        ...moneyAuditContext({
+          actorRole: profile.role,
+          amount: parsed.data.amount,
+          invoiceId: parsed.data.invoiceId,
+        }),
         reference: result.reference,
       },
     })
@@ -151,10 +162,13 @@ export async function initiateStaffDepositPayment(input: unknown): Promise<Payme
       entityType: 'payment',
       entityId: result.paymentId,
       action: 'deposit_initiated',
-      summary: `Started online deposit for reservation`,
+      summary: `Started online deposit of ${formatGhs(parsed.data.amount)}`,
       details: {
-        reservationId: parsed.data.reservationId,
-        amount: parsed.data.amount,
+        ...moneyAuditContext({
+          actorRole: profile.role,
+          amount: parsed.data.amount,
+          reservationId: parsed.data.reservationId,
+        }),
         reference: result.reference,
       },
     })
@@ -230,9 +244,16 @@ export async function initiateGuestPortalPayment(input: unknown): Promise<Paymen
       entityType: 'payment',
       entityId: result.paymentId,
       action: 'payment_initiated_guest',
-      summary: `Guest started online payment`,
+      summary:
+        parsed.data.amount != null
+          ? `Guest started online payment of ${formatGhs(parsed.data.amount)}`
+          : 'Guest started online payment',
       details: {
-        invoiceId: parsed.data.invoiceId,
+        ...moneyAuditContext({
+          amount: parsed.data.amount,
+          invoiceId: parsed.data.invoiceId,
+          guestName: auth.guest.name,
+        }),
         reference: result.reference,
         guestId: auth.guest.id,
       },
@@ -265,6 +286,12 @@ export async function markPaymentAbandoned(input: unknown): Promise<PaymentStatu
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid request.' }
   }
+
+  const abandonReason = requireAuditReason(
+    parsed.data.reason,
+    'Add a short reason for abandoning this payment.',
+  )
+  if (!abandonReason.ok) return { success: false, error: abandonReason.error }
 
   const profile = await getVerifiedProfile()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
@@ -312,8 +339,15 @@ export async function markPaymentAbandoned(input: unknown): Promise<PaymentStatu
     entityType: 'payment',
     entityId: payment.id,
     action: 'payment_abandoned',
-    summary: `Marked online payment as abandoned (${payment.provider_reference})`,
-    details: { amount: payment.amount, reference: payment.provider_reference },
+    summary: `Marked online payment of ${formatGhs(Number(payment.amount))} as abandoned — ${abandonReason.reason}`,
+    details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        amount: Number(payment.amount),
+      }),
+      reason: abandonReason.reason,
+      reference: payment.provider_reference,
+    },
   })
 
   revalidatePath('/owner/billing')

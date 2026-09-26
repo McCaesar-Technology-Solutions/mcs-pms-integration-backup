@@ -829,6 +829,10 @@ function formatDate(value: string) {
   })
 }
 
+function discountNeedsReason(type: DiscountType, reason: string) {
+  return type !== 'none' && reason.trim().length < STAY_NOTE_MIN_LENGTH
+}
+
 function DiscountFields({
   type,
   value,
@@ -878,7 +882,7 @@ function DiscountFields({
             type="text"
             value={reason}
             onChange={(e) => onReasonChange(e.target.value)}
-            placeholder="Reason (optional)"
+            placeholder="Reason (required)"
             maxLength={200}
             className={APP_FIELD_CLASS}
           />
@@ -947,6 +951,11 @@ function ReservationDrawer({
   const [reducing, setReducing] = useState(false)
   const [moving, setMoving] = useState(false)
   const [emergencyMode, setEmergencyMode] = useState(false)
+  const [emergencyReason, setEmergencyReason] = useState('')
+  const [lateMode, setLateMode] = useState(false)
+  const [lateReason, setLateReason] = useState('')
+  const [noShowPrompt, setNoShowPrompt] = useState(false)
+  const [noShowReason, setNoShowReason] = useState('')
   const [gapName, setGapName] = useState('')
   const [gapPhone, setGapPhone] = useState('')
   const [gapCheckOut, setGapCheckOut] = useState('')
@@ -1069,6 +1078,7 @@ function ReservationDrawer({
     setGapName('')
     setGapPhone('')
     setGapCheckOut(defaultEmergencyGapCheckOut(today))
+    setEmergencyReason('')
     setEmergencyMode(true)
   }
 
@@ -1082,6 +1092,7 @@ function ReservationDrawer({
         gapCheckOut: gapCheckOut || undefined,
         paymentMethod,
         includeTax,
+        reason: emergencyReason.trim(),
         ...idFields.payload,
       })
       if (!result.success) {
@@ -1639,7 +1650,11 @@ function ReservationDrawer({
                 )}
                 <button
                   type="button"
-                  disabled={pending || (!billToSameAsGuest && billToName.trim().length < 2)}
+                  disabled={
+                    pending ||
+                    (!billToSameAsGuest && billToName.trim().length < 2) ||
+                    (canDiscount && discountNeedsReason(issueDiscountType, issueDiscountReason))
+                  }
                   onClick={openStayCollectFlow}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-2.5 text-sm font-semibold text-foreground shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
                 >
@@ -1974,7 +1989,8 @@ function ReservationDrawer({
                         !editDatesValid ||
                         !editGuestName.trim() ||
                         (editRateType === 'weekly' && Number(editWeeklyRate) <= 0) ||
-                        (editRateType === 'monthly' && Number(editMonthlyRate) <= 0)
+                        (editRateType === 'monthly' && Number(editMonthlyRate) <= 0) ||
+                        (canDiscount && discountNeedsReason(editDiscountType, editDiscountReason))
                       }
                       onClick={() =>
                         run(
@@ -2265,17 +2281,53 @@ function ReservationDrawer({
                     <LogOut className="h-4 w-4" />
                     Begin checkout
                   </button>
-                  {reservation.status === 'overstay' && (
+                  {reservation.status === 'overstay' && !lateMode && (
                     <button
                       type="button"
                       disabled={pending}
-                      onClick={() =>
-                        run(() => approveLateCheckoutReservation(reservation.id))
-                      }
+                      onClick={() => {
+                        setLateReason('')
+                        setLateMode(true)
+                      }}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 py-3 text-sm font-semibold text-amber-950 ring-1 ring-amber-200"
                     >
                       Approve late checkout
                     </button>
+                  )}
+                  {lateMode && (
+                    <div className="space-y-3 rounded-xl surface-inset p-4">
+                      <p className="text-sm font-semibold">Approve late checkout</p>
+                      <input
+                        value={lateReason}
+                        onChange={(e) => setLateReason(e.target.value)}
+                        maxLength={200}
+                        placeholder="Reason"
+                        className={APP_FIELD_CLASS}
+                        aria-label="Reason for late checkout"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => setLateMode(false)}
+                          className="flex-1 rounded-xl bg-white py-2.5 text-sm font-semibold shadow-elevation-1"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending || lateReason.trim().length < STAY_NOTE_MIN_LENGTH}
+                          onClick={() =>
+                            run(() => approveLateCheckoutReservation(reservation.id, undefined, lateReason.trim()), () =>
+                              setLateMode(false),
+                            )
+                          }
+                          className="flex-[2] rounded-xl bg-amber-50 py-2.5 text-sm font-semibold text-amber-950"
+                        >
+                          Approve
+                        </button>
+                      </div>
+                    </div>
                   )}
                   <button
                     type="button"
@@ -2655,6 +2707,16 @@ function ReservationDrawer({
                     />
                   </FormField>
                   <GuestIdDocumentFields state={idFields.state} onChange={idFields.setState} />
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Reason
+                    <input
+                      value={emergencyReason}
+                      onChange={(e) => setEmergencyReason(e.target.value)}
+                      maxLength={200}
+                      placeholder="Why this checkout cannot wait"
+                      className={`mt-1 ${APP_FIELD_CLASS}`}
+                    />
+                  </label>
                   {error && <p className="text-sm text-destructive">{error}</p>}
                   <div className="flex gap-2">
                     <button
@@ -2667,7 +2729,10 @@ function ReservationDrawer({
                     <button
                       type="button"
                       disabled={
-                        pending || gapName.trim().length < 2 || gapPhone.trim().length < 8
+                        pending ||
+                        gapName.trim().length < 2 ||
+                        gapPhone.trim().length < 8 ||
+                        emergencyReason.trim().length < STAY_NOTE_MIN_LENGTH
                       }
                       onClick={submitEmergencyCheckout}
                       className="flex-[2] rounded-xl bg-orange-700 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
@@ -2922,10 +2987,20 @@ function ReservationDrawer({
                         Choose how to handle the deposit before{' '}
                         {voidDialog === 'cancel' ? 'cancelling' : 'marking no-show'}.
                       </p>
+                      {voidDialog === 'no_show' && (
+                        <input
+                          value={noShowReason}
+                          onChange={(e) => setNoShowReason(e.target.value)}
+                          maxLength={200}
+                          placeholder="Reason for the no-show"
+                          className={APP_FIELD_CLASS}
+                          aria-label="Reason for the no-show"
+                        />
+                      )}
                       <div className="flex flex-col gap-2">
                         <button
                           type="button"
-                          disabled={pending}
+                          disabled={pending || (voidDialog === 'no_show' && noShowReason.trim().length < STAY_NOTE_MIN_LENGTH)}
                           onClick={() =>
                             run(
                               () =>
@@ -2935,6 +3010,7 @@ function ReservationDrawer({
                                     })
                                   : markNoShow(reservation.id, {
                                       depositDisposition: 'forfeit' as DepositDisposition,
+                                      reason: noShowReason.trim(),
                                     }),
                               () => setVoidDialog(null),
                             )
@@ -2946,7 +3022,7 @@ function ReservationDrawer({
                         {canRefundDeposit ? (
                           <button
                             type="button"
-                            disabled={pending}
+                            disabled={pending || (voidDialog === 'no_show' && noShowReason.trim().length < STAY_NOTE_MIN_LENGTH)}
                             onClick={() =>
                               run(
                                 () =>
@@ -2956,6 +3032,7 @@ function ReservationDrawer({
                                       })
                                     : markNoShow(reservation.id, {
                                         depositDisposition: 'refund' as DepositDisposition,
+                                        reason: noShowReason.trim(),
                                       }),
                                 () => setVoidDialog(null),
                               )
@@ -2981,16 +3058,53 @@ function ReservationDrawer({
                     </div>
                   )}
 
-                  {!voidDialog && canNoShow ? (
+                  {!voidDialog && noShowPrompt && (
+                    <div className="space-y-3 rounded-xl surface-inset p-4">
+                      <p className="text-sm font-semibold">Mark no-show</p>
+                      <input
+                        value={noShowReason}
+                        onChange={(e) => setNoShowReason(e.target.value)}
+                        maxLength={200}
+                        placeholder="Reason for the no-show"
+                        className={APP_FIELD_CLASS}
+                        aria-label="Reason for the no-show"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => setNoShowPrompt(false)}
+                          className="flex-1 rounded-xl bg-white py-2.5 text-sm font-semibold shadow-elevation-1"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending || noShowReason.trim().length < STAY_NOTE_MIN_LENGTH}
+                          onClick={() =>
+                            run(
+                              () => markNoShow(reservation.id, { reason: noShowReason.trim() }),
+                              () => setNoShowPrompt(false),
+                            )
+                          }
+                          className="flex-[2] rounded-xl bg-amber-50 py-2.5 text-sm font-semibold text-amber-800"
+                        >
+                          Confirm no-show
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {!voidDialog && !noShowPrompt && canNoShow ? (
                     <button
                       type="button"
                       disabled={pending}
                       onClick={() => {
+                        setNoShowReason('')
                         if (hasCollectedDeposit) {
                           setVoidDialog('no_show')
                           return
                         }
-                        run(() => markNoShow(reservation.id))
+                        setNoShowPrompt(true)
                       }}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 py-3 text-sm font-semibold text-amber-800 shadow-elevation-1"
                     >
@@ -3270,7 +3384,8 @@ function ReservationFormModal({
     (flowMode !== 'check_in_now' || phone.trim().length > 0) &&
     (flowMode !== 'check_in_now' || billToSameAsGuest || billToName.trim().length >= 2) &&
     (rateType !== 'weekly' || Number(weeklyRate) > 0) &&
-    (rateType !== 'monthly' || Number(monthlyRate) > 0)
+    (rateType !== 'monthly' || Number(monthlyRate) > 0) &&
+    (!canDiscount || !discountNeedsReason(discountType, discountReason))
 
   if (portalUrl) {
     return (

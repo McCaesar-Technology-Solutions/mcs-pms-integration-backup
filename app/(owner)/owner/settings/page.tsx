@@ -31,7 +31,7 @@ export default async function SettingsPage() {
   const hotelSettings = await getActiveHotelSettings()
   const [profile, auditLog, channelFeeds, listingMaps, rooms] = await Promise.all([
     getProfile(),
-    getAuditLog(50),
+    getAuditLog(),
     hotelSettings ? getChannelIcalFeeds(hotelSettings.id) : Promise.resolve([]),
     hotelSettings ? getWebsiteListingMaps(hotelSettings.id) : Promise.resolve([]),
     (async () => {
@@ -126,7 +126,7 @@ export default async function SettingsPage() {
                 Add a property first to configure alerts.
               </p>
             ),
-          activity: <AuditLogPanel entries={auditLog} />,
+          activity: <AuditLogPanel entries={auditLog} viewerRole="owner" />,
         }}
       />
     </div>

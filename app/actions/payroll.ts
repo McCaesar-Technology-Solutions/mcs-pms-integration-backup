@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { writeAuditLog } from '@/lib/audit/log'
+import { moneyAuditContext } from '@/lib/audit/money'
+import { requireAuditReason } from '@/lib/audit/reason'
+import { formatGhs } from '@/lib/format/money'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
@@ -751,6 +754,12 @@ export async function updatePayRunLine(
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid line.' }
   }
 
+  const overrideReason = requireAuditReason(
+    parsed.data.overrideReason,
+    'Add a short reason for the pay-line edit.',
+  )
+  if (!overrideReason.ok) return { success: false, error: overrideReason.error }
+
   // Amount overrides are owner-only (managers prepare drafts; owners set rates)
   const profile = await requirePayrollStaff(['owner'])
   if (!profile?.hotel_id) return { success: false, error: 'Only owners can edit pay amounts.' }
@@ -802,7 +811,7 @@ export async function updatePayRunLine(
       ssnit_employer: amounts.ssnitEmployer,
       paye: amounts.paye,
       net_pay: amounts.netPay,
-      override_reason: parsed.data.overrideReason.trim(),
+      override_reason: overrideReason.reason,
       notes: parsed.data.notes?.trim() || null,
       updated_at: new Date().toISOString(),
     })
@@ -820,8 +829,13 @@ export async function updatePayRunLine(
     entityType: 'payroll',
     entityId: parsed.data.lineId,
     action: 'pay_line_overridden',
-    summary: `Pay line edited: ${parsed.data.overrideReason.trim()}`,
+    summary: `Pay line edited to ${formatGhs(amounts.netPay)}: ${overrideReason.reason}`,
     details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        amount: amounts.netPay,
+      }),
+      reason: overrideReason.reason,
       netPay: amounts.netPay,
       ssnitEmployee: amounts.ssnitEmployee,
       ssnitEmployer: amounts.ssnitEmployer,

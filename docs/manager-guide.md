@@ -69,9 +69,11 @@ The owner assigns you to properties. If you manage more than one, use the sideba
 | **Requests** tab | Housekeeping, late checkout, extensions from the guest portal |
 | **Guest reviews** | Portal feedback |
 | **Audits** | Night + monthly + yearly |
-| **Activity** | Audit / SMS logs |
+| **Activity** | Staff activity. Money exceptions include a name and a reason. Filter by person and date, then export that view. |
 
 Also review **Requests** (housekeeping, late checkout, extension) and approve / deny / schedule as needed.
+
+**Activity** lists what staff did. Money exceptions — voids, waived minimums, late and emergency checkouts, no-shows, discounts, and pay-line edits — are recorded with a name and a reason. Filter by person and date, then export that view. The owner sees the same rows under **Settings → Activity**.
 
 ---
 

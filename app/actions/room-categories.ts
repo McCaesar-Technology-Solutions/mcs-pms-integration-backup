@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createRoomCategorySchema, updateRoomCategorySchema } from '@/lib/validations'
 import { writeAuditLog, moneyDelta } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
 
 export type RoomCategoryActionResult =
   | { success: true; id?: string }
@@ -156,6 +157,25 @@ export async function updateRoomCategory(
     }
 
     if (changes.length > 0) {
+      const details = moneyAuditContext({ actorRole: profile.role })
+      if (parsed.data.defaultNightlyRate !== undefined) {
+        putAmountChange(
+          details,
+          'nightly',
+          existing.default_nightly_rate,
+          parsed.data.defaultNightlyRate,
+        )
+      }
+      if (parsed.data.defaultWeeklyRate !== undefined) {
+        const nextWeekly =
+          parsed.data.defaultWeeklyRate === '' ? 0 : Number(parsed.data.defaultWeeklyRate ?? 0)
+        putAmountChange(details, 'weekly', existing.default_weekly_rate, nextWeekly)
+      }
+      if (parsed.data.defaultMonthlyRate !== undefined) {
+        const nextMonthly =
+          parsed.data.defaultMonthlyRate === '' ? 0 : Number(parsed.data.defaultMonthlyRate ?? 0)
+        putAmountChange(details, 'monthly', existing.default_monthly_rate, nextMonthly)
+      }
       void writeAuditLog({
         hotelId: profile.hotel_id,
         actorId: profile.id,
@@ -164,6 +184,7 @@ export async function updateRoomCategory(
         entityId: id,
         action: 'updated',
         summary: `Category ${categoryName}: ${changes.join('; ')}`,
+        details,
       })
     }
   }

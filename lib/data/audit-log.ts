@@ -1,9 +1,14 @@
+import { isInternalAuditFailure, resolveActorRole } from '@/lib/audit/present'
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
 
+export const AUDIT_LOG_LIMIT = 200
+
 export interface AuditLogEntry {
   id: string
+  actorId: string | null
   actorName: string | null
+  actorRole: string | null
   entityType: string
   entityId: string | null
   action: string
@@ -12,7 +17,7 @@ export interface AuditLogEntry {
   createdAt: string
 }
 
-export async function getAuditLog(limit = 50): Promise<AuditLogEntry[]> {
+export async function getAuditLog(limit = AUDIT_LOG_LIMIT): Promise<AuditLogEntry[]> {
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
   if (!['owner', 'manager'].includes(profile.role)) return []
@@ -23,18 +28,36 @@ export async function getAuditLog(limit = 50): Promise<AuditLogEntry[]> {
     .select('*')
     .eq('hotel_id', profile.hotel_id)
     .order('created_at', { ascending: false })
-    .limit(limit)
+    .limit(limit + 50)
 
   if (error) return []
 
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    actorName: row.actor_name,
-    entityType: row.entity_type,
-    entityId: row.entity_id,
-    action: row.action,
-    summary: row.summary,
-    details: (row.details as Record<string, unknown> | null) ?? null,
-    createdAt: row.created_at ?? new Date().toISOString(),
-  }))
+  const visible = (data ?? [])
+    .filter((row) => !isInternalAuditFailure(row.action))
+    .slice(0, limit)
+
+  const actorIds = [
+    ...new Set(visible.map((row) => row.actor_id).filter((id): id is string => Boolean(id))),
+  ]
+  const roles = new Map<string, string>()
+  if (actorIds.length > 0) {
+    const { data: people } = await supabase.from('profiles').select('id, role').in('id', actorIds)
+    for (const person of people ?? []) roles.set(person.id, person.role)
+  }
+
+  return visible.map((row) => {
+    const details = (row.details as Record<string, unknown> | null) ?? null
+    return {
+      id: row.id,
+      actorId: row.actor_id,
+      actorName: row.actor_name,
+      actorRole: resolveActorRole(row.actor_id ? roles.get(row.actor_id) : null, details),
+      entityType: row.entity_type,
+      entityId: row.entity_id,
+      action: row.action,
+      summary: row.summary,
+      details,
+      createdAt: row.created_at ?? new Date().toISOString(),
+    }
+  })
 }

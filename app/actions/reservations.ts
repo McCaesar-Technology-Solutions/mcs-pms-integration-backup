@@ -12,6 +12,9 @@ import { phoneSchema } from '@/lib/phone'
 import { guestIdDocumentFieldShape, parseGuestIdDocumentFields, refineGuestIdDocumentFields } from '@/lib/guests/id-document'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog, moneyDelta } from '@/lib/audit/log'
+import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
+import { requireAuditReason } from '@/lib/audit/reason'
+import { formatGhs } from '@/lib/format/money'
 import { validateReservationCancellation } from '@/lib/reservations/cancel-eligibility'
 import {
   applyCancellationRules,
@@ -188,8 +191,12 @@ export async function createReservation(
     : 'none'
   const discountValue = canApplyGuestDiscount(profile.role) ? (data.discountValue ?? 0) : 0
   const discountAmount = computeDiscountAmount(total, discountType, discountValue)
-  const discountReason =
-    discountAmount > 0 ? (data.discountReason?.trim() || null) : null
+  const rawDiscountReason = discountAmount > 0 ? (data.discountReason?.trim() || null) : null
+  if (discountAmount > 0) {
+    const discountCheck = requireAuditReason(rawDiscountReason, 'Add a short reason for the discount.')
+    if (!discountCheck.ok) return { success: false, error: discountCheck.error }
+  }
+  const discountReason = rawDiscountReason
 
   const { data: row, error } = await supabase
     .from('reservations')
@@ -267,6 +274,20 @@ export async function createReservation(
   void (async () => {
     const admin = createAdminClient()
     const { data: room } = await admin.from('rooms').select('number').eq('id', data.roomId).maybeSingle()
+    const details = moneyAuditContext({
+      actorRole: profile.role,
+      guestName: data.guestName.trim(),
+      roomNumber: room?.number,
+      reservationId: row.id,
+    })
+    if (discountAmount > 0) {
+      putAmountChange(details, 'discount', 0, discountAmount)
+      if (discountReason) details.reason = discountReason
+    }
+    const discountNote =
+      discountAmount > 0
+        ? ` (discount ${formatGhs(discountAmount)}${discountReason ? ` — ${discountReason}` : ''})`
+        : ''
     await writeAuditLog({
       hotelId: profile.hotel_id!,
       actorId: profile.id,
@@ -275,8 +296,9 @@ export async function createReservation(
       entityId: row.id,
       action: 'created',
       summary: opts?.quiet
-        ? `In-house enrollment for ${data.guestName.trim()}${room?.number ? ` — Room ${room.number}` : ''} (${data.checkIn} → ${data.checkOut})`
-        : `Booking for ${data.guestName.trim()}${room?.number ? ` — Room ${room.number}` : ''} (${data.checkIn} → ${data.checkOut}, ${data.channel})`,
+        ? `In-house enrollment for ${data.guestName.trim()}${room?.number ? ` — Room ${room.number}` : ''} (${data.checkIn} → ${data.checkOut})${discountNote}`
+        : `Booking for ${data.guestName.trim()}${room?.number ? ` — Room ${room.number}` : ''} (${data.checkIn} → ${data.checkOut}, ${data.channel})${discountNote}`,
+      details,
     })
   })()
 
@@ -458,6 +480,10 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
         ? parsed.data.discountReason.trim() || null
         : existing.discount_reason
       : null
+  if (discountAmount > 0) {
+    const discountCheck = requireAuditReason(discountReason, 'Add a short reason for the discount.')
+    if (!discountCheck.ok) return { success: false, error: discountCheck.error }
+  }
 
   const { error } = await supabase
     .from('reservations')
@@ -483,12 +509,24 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
   await refreshPreCheckoutPaymentStatus(admin, id)
 
   const guestName = parsed.data.guestName?.trim() ?? existing.guest_name
+  const roomIds = [...new Set([existing.room_id, roomId].filter((id): id is string => Boolean(id)))]
+  const { data: roomRows } = await admin.from('rooms').select('id, number').in('id', roomIds)
+  const roomNumberFor = (id: string | null | undefined) =>
+    roomRows?.find((room) => room.id === id)?.number ?? null
+  const nextRoomNumber = roomNumberFor(roomId)
   const changes: string[] = []
   if (existing.guest_name !== guestName) changes.push(`Guest: ${existing.guest_name} → ${guestName}`)
   if (existing.check_in !== checkIn || existing.check_out !== checkOut) {
     changes.push(`Dates: ${existing.check_in}–${existing.check_out} → ${checkIn}–${checkOut}`)
   }
-  if (existing.room_id !== roomId) changes.push('Room changed')
+  if (existing.room_id !== roomId) {
+    const previousRoomNumber = roomNumberFor(existing.room_id)
+    changes.push(
+      previousRoomNumber && nextRoomNumber
+        ? `Room: ${previousRoomNumber} → ${nextRoomNumber}`
+        : 'Room changed',
+    )
+  }
   const nightlyDelta = moneyDelta('Nightly rate', existing.nightly_rate, nightlyRate)
   if (nightlyDelta) changes.push(nightlyDelta)
   const weeklyDelta = moneyDelta('Weekly rate', existing.weekly_rate, weeklyRate)
@@ -503,10 +541,13 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
   if (
     (existing.discount_type ?? 'none') !== discountType ||
     Number(existing.discount_value ?? 0) !== discountValue ||
-    Number(existing.discount_amount ?? 0) !== discountAmount
+    Number(existing.discount_amount ?? 0) !== discountAmount ||
+    (existing.discount_reason ?? null) !== (discountReason ?? null)
   ) {
     changes.push(
-      `Discount: ${discountType === 'none' ? 'none' : `${discountType} ${discountValue} (₵${discountAmount})`}`,
+      `Discount: ${discountType === 'none' ? 'none' : `${discountType} ${discountValue} (${formatGhs(discountAmount)})`}${
+        discountReason ? ` — ${discountReason}` : ''
+      }`,
     )
   }
 
@@ -522,6 +563,13 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
         ? `Reservation for ${guestName}: ${changes.join('; ')}`
         : `Reservation updated for ${guestName}`,
     details: {
+      ...moneyAuditContext({
+        actorRole: profile.role,
+        guestName,
+        roomNumber: nextRoomNumber,
+        reservationId: id,
+      }),
+      ...(discountReason ? { reason: discountReason } : {}),
       before: {
         guestName: existing.guest_name,
         checkIn: existing.check_in,
@@ -532,6 +580,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
         monthlyRate: existing.monthly_rate,
         rateType: existing.rate_type,
         total: existing.total_amount,
+        discountAmount: Number(existing.discount_amount ?? 0),
       },
       after: {
         guestName,
@@ -543,6 +592,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
         monthlyRate,
         rateType,
         total,
+        discountAmount,
       },
     },
   })
@@ -673,6 +723,7 @@ export async function emergencyCheckoutReservation(input: {
   gapPhone: string
   gapEmail?: string
   gapCheckOut?: string
+  reason: string
   gapNightlyRate?: number
   paymentMethod?: PaymentMethod
   includeTax?: boolean
@@ -797,6 +848,7 @@ export async function cancelReservation(
       reason: 'cancelled',
       actorId: profile.id,
       actorName: profile.name ?? 'Staff',
+      actorRole: profile.role,
     })
     if (!applied.ok) return { success: false, error: applied.error }
   }
@@ -909,7 +961,7 @@ export async function recordReservationPayment(input: unknown): Promise<Reservat
   const admin = createAdminClient()
   const { data: reservation } = await admin
     .from('reservations')
-    .select('id, hotel_id, guest_id, guest_name, status, total_amount, amount_paid')
+    .select('id, hotel_id, guest_id, guest_name, room_id, status, total_amount, amount_paid')
     .eq('id', parsed.data.reservationId)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
@@ -965,6 +1017,25 @@ export async function recordReservationPayment(input: unknown): Promise<Reservat
     }
   }
 
+  const paidBefore = Number(reservation.amount_paid ?? 0)
+  let roomNumber: string | null = null
+  if (reservation.room_id) {
+    const { data: room } = await admin
+      .from('rooms')
+      .select('number')
+      .eq('id', reservation.room_id)
+      .maybeSingle()
+    roomNumber = room?.number ?? null
+  }
+  const paymentDetails = moneyAuditContext({
+    actorRole: profile.role,
+    amount: parsed.data.amount,
+    paymentMethod: parsed.data.paymentMethod,
+    guestName: reservation.guest_name,
+    roomNumber,
+    reservationId: reservation.id,
+  })
+  putAmountChange(paymentDetails, 'amount', paidBefore, paidBefore + parsed.data.amount)
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: profile.id,
@@ -972,7 +1043,8 @@ export async function recordReservationPayment(input: unknown): Promise<Reservat
     entityType: 'reservation',
     entityId: reservation.id,
     action: 'payment',
-    summary: `Payment ₵${parsed.data.amount} on ${reservation.guest_name} booking`,
+    summary: `Payment ${formatGhs(parsed.data.amount)} (${parsed.data.paymentMethod}) on ${reservation.guest_name} booking`,
+    details: paymentDetails,
   })
 
   // Legacy: in-house without a stay invoice yet — seed invoice from reservation payments.

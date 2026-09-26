@@ -1,6 +1,6 @@
 'use client'
 
-import { useTransition } from 'react'
+import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { OnlinePaymentRow } from '@/lib/data/online-payments'
@@ -8,6 +8,7 @@ import { markPaymentAbandoned } from '@/app/actions/payments'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
 import { TablePagination } from '@/components/dashboard/table-pagination'
 import { usePagination } from '@/lib/hooks/use-pagination'
+import { APP_FIELD_CLASS } from '@/components/ui/form-field'
 
 function formatRowDate(value: string) {
   return new Date(value).toLocaleString('en-GB', {
@@ -43,6 +44,8 @@ interface OnlinePaymentsPanelProps {
 export function OnlinePaymentsPanel({ payments, enabled }: OnlinePaymentsPanelProps) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
+  const [abandonId, setAbandonId] = useState<string | null>(null)
+  const [abandonReason, setAbandonReason] = useState('')
   const pagination = usePagination(payments)
 
   if (!enabled) {
@@ -59,10 +62,16 @@ export function OnlinePaymentsPanel({ payments, enabled }: OnlinePaymentsPanelPr
   }
 
   function abandon(paymentId: string) {
+    if (abandonReason.trim().length < 3) {
+      toast.error('Add a short reason for abandoning this payment.')
+      return
+    }
     startTransition(async () => {
-      const result = await markPaymentAbandoned({ paymentId })
+      const result = await markPaymentAbandoned({ paymentId, reason: abandonReason.trim() })
       if (result.success) {
         toast.success('Payment marked abandoned')
+        setAbandonId(null)
+        setAbandonReason('')
         router.refresh()
       } else {
         toast.error(result.error)
@@ -106,14 +115,51 @@ export function OnlinePaymentsPanel({ payments, enabled }: OnlinePaymentsPanelPr
                     <span className="truncate text-muted-foreground">{row.providerReference}</span>
                   </div>
                   {row.canMarkAbandoned && (
-                    <button
-                      type="button"
-                      className="btn-secondary text-xs"
-                      disabled={pending}
-                      onClick={() => abandon(row.id)}
-                    >
-                      Mark abandoned
-                    </button>
+                    abandonId === row.id ? (
+                      <div className="space-y-2">
+                        <input
+                          value={abandonReason}
+                          onChange={(e) => setAbandonReason(e.target.value)}
+                          maxLength={200}
+                          placeholder="Reason for abandoning"
+                          className={APP_FIELD_CLASS}
+                          aria-label="Reason for abandoning this payment"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            className="btn-secondary text-xs"
+                            disabled={pending}
+                            onClick={() => {
+                              setAbandonId(null)
+                              setAbandonReason('')
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-secondary text-xs"
+                            disabled={pending || abandonReason.trim().length < 3}
+                            onClick={() => abandon(row.id)}
+                          >
+                            Confirm abandoned
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-secondary text-xs"
+                        disabled={pending}
+                        onClick={() => {
+                          setAbandonId(row.id)
+                          setAbandonReason('')
+                        }}
+                      >
+                        Mark abandoned
+                      </button>
+                    )
                   )}
                 </div>
               ))}
@@ -155,14 +201,51 @@ export function OnlinePaymentsPanel({ payments, enabled }: OnlinePaymentsPanelPr
                       </td>
                       <td>
                         {row.canMarkAbandoned ? (
-                          <button
-                            type="button"
-                            className="btn-secondary text-xs"
-                            disabled={pending}
-                            onClick={() => abandon(row.id)}
-                          >
-                            Mark abandoned
-                          </button>
+                          abandonId === row.id ? (
+                            <div className="flex min-w-[12rem] flex-col gap-2">
+                              <input
+                                value={abandonReason}
+                                onChange={(e) => setAbandonReason(e.target.value)}
+                                maxLength={200}
+                                placeholder="Reason"
+                                className={APP_FIELD_CLASS}
+                                aria-label="Reason for abandoning this payment"
+                              />
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  className="btn-secondary text-xs"
+                                  disabled={pending}
+                                  onClick={() => {
+                                    setAbandonId(null)
+                                    setAbandonReason('')
+                                  }}
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn-secondary text-xs"
+                                  disabled={pending || abandonReason.trim().length < 3}
+                                  onClick={() => abandon(row.id)}
+                                >
+                                  Confirm
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-secondary text-xs"
+                              disabled={pending}
+                              onClick={() => {
+                                setAbandonId(row.id)
+                                setAbandonReason('')
+                              }}
+                            >
+                              Mark abandoned
+                            </button>
+                          )
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
