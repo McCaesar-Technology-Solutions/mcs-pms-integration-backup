@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/cron/website-occupancy",
-      "schedule": "15 * * * *"
+      "schedule": "15 5 * * *"
     }
   ]
 }
