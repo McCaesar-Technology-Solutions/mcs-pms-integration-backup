@@ -4779,6 +4779,10 @@ html[data-brand='roomtral'] {
     background: var(--sidebar);
   }
 
+  html[data-brand='roomtral'] .sidebar-brand-row img {
+    filter: brightness(0) invert(1);
+  }
+
   .sidebar-nav-link {
     position: relative;
     display: flex;

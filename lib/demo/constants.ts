@@ -37,7 +37,7 @@ export const DEMO_PERSONAS: {
   {
     role: 'guest',
     title: 'Guest',
-    blurb: 'Stay portal — chat, invoices, requests, and sign-off.',
+    blurb: 'Stay portal: chat, invoices, requests, and sign-off.',
     href: '/guest',
   },
 ]
