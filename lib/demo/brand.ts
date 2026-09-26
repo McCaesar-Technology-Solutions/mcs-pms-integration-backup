@@ -12,6 +12,12 @@ export const ROOMTRAL_BRAND = {
   descriptor: 'Hotel & Apartment Management Software',
   endorsement: 'A product of McCaesar Technology Solutions.',
   logoSrc: '/demo/roomtral-logo.png',
+  /** Square mark for favicon, Apple touch, and installed-app icons. */
+  icon32: '/demo/icons/favicon-32.png',
+  icon192: '/demo/icons/icon-192.png',
+  icon512: '/demo/icons/icon-512.png',
+  iconMaskable: '/demo/icons/icon-512-maskable.png',
+  appleIcon: '/demo/icons/apple-touch-icon.png',
   /** Deep teal — primary actions and brand */
   brand: '#07575B',
   brandDeep: '#054548',

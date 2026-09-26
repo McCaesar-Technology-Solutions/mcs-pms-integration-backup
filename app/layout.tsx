@@ -38,8 +38,12 @@ export const metadata: Metadata = demo
       title: `${demoName} — demo`,
       description: `${ROOMTRAL_BRAND.descriptor}. ${demoTagline}`,
       icons: {
-        icon: [{ url: ROOMTRAL_BRAND.logoSrc, type: 'image/png' }],
-        apple: ROOMTRAL_BRAND.logoSrc,
+        icon: [
+          { url: ROOMTRAL_BRAND.icon32, sizes: '32x32', type: 'image/png' },
+          { url: ROOMTRAL_BRAND.icon192, sizes: '192x192', type: 'image/png' },
+          { url: ROOMTRAL_BRAND.icon512, sizes: '512x512', type: 'image/png' },
+        ],
+        apple: [{ url: ROOMTRAL_BRAND.appleIcon, sizes: '180x180', type: 'image/png' }],
       },
       openGraph: {
         title: demoName,
