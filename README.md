@@ -10,7 +10,7 @@ The app is a **working PMS** with real persistence, role-based access, and live 
 
 | Area | Status |
 |------|--------|
-| Supabase schema + RLS (migrations `001`–`092`) | Done |
+| Supabase schema + RLS (migrations `001`–`093`) | Done |
 | Auth: owner signup, staff invites, password reset, MFA | Done |
 | Roles: owner, manager, receptionist, technician, guest | Done |
 | Reservations, lifecycle v2, check-in/out, walk-ins, discounts, guest portal | Done |
@@ -43,7 +43,7 @@ Open [http://localhost:3000/login](http://localhost:3000/login).
 
 ### Database
 
-Apply migrations `001`–`092` in `supabase/migrations/`. See [DEPLOYMENT.md](DEPLOYMENT.md) and [docs/GO-LIVE.md](docs/GO-LIVE.md).
+Apply migrations `001`–`093` in `supabase/migrations/`. See [DEPLOYMENT.md](DEPLOYMENT.md) and [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
 Optional seed:
 
@@ -103,7 +103,7 @@ lib/
   demo/             demo adapter (fixtures, persona, stub client)
   supabase/         client, server, middleware, admin
   notifications/    SMS/WhatsApp (Arkesel, Twilio, Hubtel)
-supabase/migrations/  SQL schema (001–092)
+supabase/migrations/  SQL schema (001–093)
 docs/               role guides + GO-LIVE checklist
 ```
 

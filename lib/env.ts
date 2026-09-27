@@ -2,6 +2,7 @@
  * Runtime environment validation. Fail fast in production when required secrets are missing.
  */
 
+import { missingWhatsAppStayTemplateEnv } from '@/lib/notifications/whatsapp-templates'
 import { isResendSandboxFrom, resolveEmailFromEnv } from '@/lib/notifications/email-provider'
 import { validateDemoEnv } from '@/lib/demo/enabled'
 
@@ -88,6 +89,12 @@ export function validateProductionEnv(): { ok: true } | { ok: false; errors: str
       console.warn(
         '[env] TERMII_WHATSAPP_TEMPLATE_ID unset — WhatsApp MFA may fail outside a 24h chat session; use SMS or set an approved Termii Auth template',
       )
+    }
+  }
+
+  if (notificationChannels.includes('whatsapp')) {
+    for (const name of missingWhatsAppStayTemplateEnv()) {
+      errors.push(`${name} is required when NOTIFICATION_CHANNELS includes whatsapp`)
     }
   }
 

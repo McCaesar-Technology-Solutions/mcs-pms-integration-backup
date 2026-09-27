@@ -9,7 +9,7 @@ import {
   EMAIL_PREF_LABELS,
   EMAIL_ALWAYS_SEND,
   mergeEmailPrefs,
-  type EmailStaffTemplateKey,
+  type EmailPrefKey,
   type NotificationEmailPrefs,
 } from '@/lib/notifications/email-preferences'
 
@@ -39,7 +39,7 @@ export function EmailNotificationPreferencesPanel({
     setSaved(false)
   }, [hotelId, initialPrefs, initialFromEmail])
 
-  function toggle(key: EmailStaffTemplateKey) {
+  function toggle(key: EmailPrefKey) {
     if (EMAIL_ALWAYS_SEND.has(key)) return
     setPrefs((current) => ({ ...current, [key]: !current[key] }))
     setSaved(false)

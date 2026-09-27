@@ -325,6 +325,7 @@ export async function createReservation(
       runNotifyTask(
         notifyManagersNewReservation({
           hotelId: profile.hotel_id!,
+          reservationId: row.id,
           guestName: data.guestName,
           roomNumber: room?.number ?? null,
           checkIn: data.checkIn,
@@ -939,12 +940,14 @@ export async function cancelReservation(
 
   const guest = reservation.guests as { phone?: string | null } | null
   const phone = guest?.phone?.trim()
-  if (phone && reservation.guest_id) {
+  if (phone || reservation.guest_id) {
     void import('@/lib/notifications/stays').then(({ notifyGuestReservationCancelled }) =>
       runNotifyTask(
         notifyGuestReservationCancelled({
           hotelId: reservation.hotel_id,
-          phone,
+          reservationId: id,
+          guestId: reservation.guest_id,
+          phone: phone ?? null,
           guestName: reservation.guest_name,
           checkIn: reservation.check_in,
           checkOut: reservation.check_out,

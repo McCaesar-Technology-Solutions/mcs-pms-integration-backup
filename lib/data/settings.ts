@@ -15,9 +15,13 @@ import {
 } from '@/lib/notifications/preferences'
 import type { NotificationEmailPrefs } from '@/lib/notifications/email-preferences'
 import {
-  EMAIL_STAFF_TEMPLATE_KEYS,
+  EMAIL_PREF_KEYS,
   mergeEmailPrefs,
 } from '@/lib/notifications/email-preferences'
+import {
+  mergeWhatsAppPrefs,
+  type NotificationWhatsAppPrefs,
+} from '@/lib/notifications/whatsapp-preferences'
 import { normalizeHotelTimezone, DEFAULT_HOTEL_TIMEZONE } from '@/lib/hotel-time'
 import {
   normalizeCheckInPaymentPolicy,
@@ -38,6 +42,7 @@ export interface HotelSettings {
   roomCount: number
   notificationSmsPrefs: NotificationSmsPrefs
   notificationEmailPrefs: NotificationEmailPrefs
+  notificationWhatsAppPrefs: NotificationWhatsAppPrefs
   notificationFromEmail: string | null
   holdDurationOnlineMinutes: number
   holdDurationPhoneMinutes: number
@@ -103,6 +108,7 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
   const h = hotel as Hotel & {
     notification_sms_prefs?: NotificationSmsPrefs | null
     notification_email_prefs?: NotificationEmailPrefs | null
+    notification_whatsapp_prefs?: NotificationWhatsAppPrefs | null
     hold_duration_online_minutes?: number
     hold_duration_phone_minutes?: number
     hold_duration_agent_minutes?: number
@@ -119,8 +125,9 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
     NOTIFICATION_TEMPLATE_KEYS.map((key) => [key, mergeNotificationPrefs(storedPrefs)[key]]),
   ) as NotificationSmsPrefs
   const notificationEmailPrefs = Object.fromEntries(
-    EMAIL_STAFF_TEMPLATE_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
+    EMAIL_PREF_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
   ) as NotificationEmailPrefs
+  const notificationWhatsAppPrefs = mergeWhatsAppPrefs(h.notification_whatsapp_prefs ?? null)
 
   const rateRow = h as Hotel & {
     tax_nhil_rate?: number | null
@@ -144,6 +151,7 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
     roomCount: roomCount ?? 0,
     notificationSmsPrefs,
     notificationEmailPrefs,
+    notificationWhatsAppPrefs,
     notificationFromEmail: h.notification_from_email ?? null,
     holdDurationOnlineMinutes: h.hold_duration_online_minutes ?? 15,
     holdDurationPhoneMinutes: h.hold_duration_phone_minutes ?? 240,

@@ -32,6 +32,18 @@ describe('email notification preferences', () => {
     expect(isEmailTemplateEnabled(merged, 'complaint_submitted')).toBe(false)
   })
 
+  it('defaults guest stay emails to enabled and honors an explicit off', () => {
+    const prefs = defaultNotificationEmailPrefs()
+    expect(prefs.reservation_confirmed).toBe(true)
+    expect(prefs.guest_checked_in).toBe(true)
+    expect(prefs.guest_checked_out).toBe(true)
+    expect(prefs.reservation_cancelled).toBe(true)
+
+    const merged = mergeEmailPrefs({ guest_checked_out: false })
+    expect(isEmailTemplateEnabled(merged, 'guest_checked_out')).toBe(false)
+    expect(isEmailTemplateEnabled(merged, 'reservation_confirmed')).toBe(true)
+  })
+
   it('always allows staff invite emails', () => {
     const merged = mergeEmailPrefs({ staff_invite: false })
     expect(isEmailTemplateEnabled(merged, 'staff_invite')).toBe(true)

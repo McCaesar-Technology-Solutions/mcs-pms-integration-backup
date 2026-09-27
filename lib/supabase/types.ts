@@ -29,6 +29,7 @@ export type Database = {
           profile_image_path: string | null
           notification_sms_prefs: Json
           notification_email_prefs: Json
+          notification_whatsapp_prefs: Json
           notification_from_email: string | null
           guest_rules_version: number
           guest_portal_wifi_ssid: string | null
@@ -79,6 +80,7 @@ export type Database = {
           profile_image_path?: string | null
           notification_sms_prefs?: Json
           notification_email_prefs?: Json
+          notification_whatsapp_prefs?: Json
           notification_from_email?: string | null
           guest_rules_version?: number
           guest_portal_wifi_ssid?: string | null
@@ -129,6 +131,7 @@ export type Database = {
           profile_image_path?: string | null
           notification_sms_prefs?: Json
           notification_email_prefs?: Json
+          notification_whatsapp_prefs?: Json
           notification_from_email?: string | null
           guest_rules_version?: number
           guest_portal_wifi_ssid?: string | null

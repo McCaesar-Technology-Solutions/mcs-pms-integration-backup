@@ -1043,16 +1043,18 @@ async function executeStayCheckout(
     }
   }
 
-  if (guestPhone && !isWalkout) {
+  if ((guestPhone || reservation.guest_id) && !isWalkout) {
     void import('@/lib/notifications/stays').then(({ notifyGuestCheckedOut }) =>
       runNotifyTask(
         notifyGuestCheckedOut({
-        hotelId: reservation.hotel_id,
-        phone: guestPhone,
-        guestName: reservation.guest_name,
-        totalGhs: taxesTotal,
-        paid: !isWalkout && settleBalance,
-      }),
+          hotelId: reservation.hotel_id,
+          reservationId: reservation.id,
+          guestId: reservation.guest_id,
+          phone: guestPhone,
+          guestName: reservation.guest_name,
+          totalGhs: taxesTotal,
+          paid: !isWalkout && settleBalance,
+        }),
         {
           templateKey: 'guest_checked_out',
           hotelId: reservation.hotel_id,

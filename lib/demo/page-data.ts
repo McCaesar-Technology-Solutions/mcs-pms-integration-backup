@@ -79,9 +79,10 @@ import {
   NOTIFICATION_TEMPLATE_KEYS,
 } from '@/lib/notifications/preferences'
 import {
-  EMAIL_STAFF_TEMPLATE_KEYS,
+  EMAIL_PREF_KEYS,
   mergeEmailPrefs,
 } from '@/lib/notifications/email-preferences'
+import { mergeWhatsAppPrefs } from '@/lib/notifications/whatsapp-preferences'
 import { resolveHotelTaxRates, type HotelTaxRates, type VatMode } from '@/lib/tax'
 import { inventoryCategoryLabel } from '@/lib/inventory/categories'
 import { pageToOffset, totalPagesForCount } from '@/lib/data/pagination'
@@ -387,7 +388,7 @@ export function getDemoHotelSettings(): HotelSettings {
     NOTIFICATION_TEMPLATE_KEYS.map((key) => [key, mergeNotificationPrefs(storedPrefs)[key]]),
   ) as HotelSettings['notificationSmsPrefs']
   const notificationEmailPrefs = Object.fromEntries(
-    EMAIL_STAFF_TEMPLATE_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
+    EMAIL_PREF_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
   ) as HotelSettings['notificationEmailPrefs']
 
   return {
@@ -403,6 +404,7 @@ export function getDemoHotelSettings(): HotelSettings {
     roomCount: DEMO_DB_ROOMS.length,
     notificationSmsPrefs,
     notificationEmailPrefs,
+    notificationWhatsAppPrefs: mergeWhatsAppPrefs(null),
     notificationFromEmail: 'front.desk@harbor.demo',
     holdDurationOnlineMinutes: 15,
     holdDurationPhoneMinutes: 240,

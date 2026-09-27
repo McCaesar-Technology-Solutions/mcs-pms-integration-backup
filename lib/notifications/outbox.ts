@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { sendToEmail } from '@/lib/notifications/send-email'
 import { sendToPhone } from '@/lib/notifications/send'
+import { sendTermiiWhatsAppTemplate } from '@/lib/notifications/termii'
 import { reportNotificationFailure } from '@/lib/notifications/notify-failure'
 import type { StaffEmailContent } from '@/lib/notifications/email-template'
 import type { Json } from '@/lib/supabase/types'
@@ -37,6 +38,8 @@ export async function processNotificationOutbox(): Promise<{
     const payload = row.payload as {
       body?: string
       emailContent?: StaffEmailContent
+      templateId?: string
+      variables?: Record<string, string>
     }
 
     let ok = false
@@ -44,11 +47,41 @@ export async function processNotificationOutbox(): Promise<{
     let lastError: string | undefined
 
     try {
-      if (row.channel === 'sms' || row.channel === 'whatsapp') {
+      if (row.channel === 'whatsapp') {
+        const templateId = typeof payload.templateId === 'string' ? payload.templateId : ''
+        const variables =
+          payload.variables && typeof payload.variables === 'object'
+            ? (payload.variables as Record<string, string>)
+            : null
+        if (!templateId || !variables) {
+          ok = false
+          lastError = 'WhatsApp template payload missing'
+        } else {
+          const result = await sendTermiiWhatsAppTemplate(row.recipient, templateId, variables)
+          ok = result.success
+          providerId = result.messageId
+          lastError = result.error
+          if (row.hotel_id) {
+            await admin.from('notification_log').insert({
+              hotel_id: row.hotel_id,
+              recipient_phone: row.recipient,
+              recipient_email: null,
+              channel: 'whatsapp',
+              template_key: row.template_key,
+              body: 'WhatsApp template',
+              provider: 'termii',
+              provider_id: providerId ?? null,
+              status: ok ? 'sent' : 'failed',
+              error_message: ok ? null : (lastError ?? 'WhatsApp send failed'),
+            })
+          }
+        }
+      } else if (row.channel === 'sms') {
         const results = await sendToPhone(row.recipient, payload.body ?? '', {
           hotelId: row.hotel_id ?? undefined,
           templateKey: row.template_key,
-          includeWhatsApp: row.channel === 'whatsapp',
+          includeWhatsApp: false,
+          onlyChannels: ['sms'],
         })
         ok = results.some((r) => r.success)
         providerId = results.find((r) => r.success)?.providerId
@@ -107,6 +140,90 @@ export async function processNotificationOutbox(): Promise<{
   }
 
   return { processed: rows.length, sent, failed }
+}
+
+const INLINE_LEASE_MS = 120_000
+
+export async function claimOutboxRow(input: {
+  hotelId: string
+  channel: 'sms' | 'email' | 'whatsapp'
+  recipient: string
+  templateKey: string
+  payload: Json
+  idempotencyKey: string
+}): Promise<{ status: 'claimed'; id: string } | { status: 'duplicate' }> {
+  const admin = createAdminClient()
+  const { data, error } = await admin
+    .from('notification_outbox')
+    .insert({
+      hotel_id: input.hotelId,
+      channel: input.channel,
+      recipient: input.recipient,
+      template_key: input.templateKey,
+      payload: input.payload,
+      idempotency_key: input.idempotencyKey,
+      status: 'pending',
+      attempts: 0,
+      next_retry_at: new Date(Date.now() + INLINE_LEASE_MS).toISOString(),
+    })
+    .select('id')
+    .maybeSingle()
+
+  if (error) {
+    if (error.code === '23505') return { status: 'duplicate' }
+    throw new Error(error.message)
+  }
+  if (!data?.id) throw new Error('Outbox insert returned no id')
+  return { status: 'claimed', id: data.id }
+}
+
+/** Mark an inline send finished. Failed rows stay retryable by the outbox cron. */
+export async function settleOutboxRow(input: {
+  id: string
+  ok: boolean
+  providerId?: string
+  error?: string
+  templateKey: string
+  hotelId?: string
+  channel: 'sms' | 'email' | 'whatsapp'
+  recipient: string
+}): Promise<void> {
+  const admin = createAdminClient()
+  const now = new Date().toISOString()
+  if (input.ok) {
+    await admin
+      .from('notification_outbox')
+      .update({
+        status: 'sent',
+        attempts: 1,
+        provider_id: input.providerId ?? null,
+        last_error: null,
+        updated_at: now,
+      })
+      .eq('id', input.id)
+    return
+  }
+
+  const error = input.error ?? 'Send failed'
+  await admin
+    .from('notification_outbox')
+    .update({
+      status: 'failed',
+      attempts: 1,
+      last_error: error,
+      next_retry_at: new Date(Date.now() + 60_000).toISOString(),
+      updated_at: now,
+    })
+    .eq('id', input.id)
+
+  reportNotificationFailure({
+    templateKey: input.templateKey,
+    hotelId: input.hotelId,
+    channel: input.channel,
+    recipient: input.recipient,
+    error,
+    stage: 'outbox_retry',
+  })
 }
 
 export async function enqueueSmsOutbox(input: {

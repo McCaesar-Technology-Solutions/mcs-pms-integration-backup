@@ -163,3 +163,48 @@ export async function sendTermiiWhatsAppOtp(
 
   return { success: true, messageId: data.message_id_str ?? data.message_id }
 }
+
+/** Business-initiated WhatsApp. Requires an approved Termii template id. */
+export async function sendTermiiWhatsAppTemplate(
+  e164: string,
+  templateId: string,
+  variables: Record<string, string>,
+): Promise<TermiiSendResult> {
+  const apiKey = process.env.TERMII_API_KEY?.trim()
+  const deviceId = resolveTermiiWhatsAppSender()
+  if (!apiKey) return { success: false, error: 'Termii not configured' }
+  if (!deviceId) {
+    return {
+      success: false,
+      error: 'Termii WhatsApp device not configured (set TERMII_WHATSAPP_SENDER to your device id)',
+    }
+  }
+  if (!templateId.trim()) {
+    return { success: false, error: 'WhatsApp template id is not set' }
+  }
+
+  const res = await fetch(`${resolveTermiiBaseUrl()}/api/send/template`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      api_key: apiKey,
+      phone_number: toTermiiRecipient(e164),
+      device_id: deviceId,
+      template_id: templateId,
+      data: variables,
+    }),
+  })
+
+  const data = (await res.json()) as {
+    code?: string
+    message?: string
+    message_id?: string
+    message_id_str?: string
+  }
+
+  if (!res.ok || data.code !== 'ok') {
+    return { success: false, error: data.message ?? `Termii template HTTP ${res.status}` }
+  }
+
+  return { success: true, messageId: data.message_id_str ?? data.message_id }
+}

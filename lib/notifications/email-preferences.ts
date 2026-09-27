@@ -15,21 +15,45 @@ export const EMAIL_STAFF_TEMPLATE_KEYS = [
   'room_created',
   'ops_calendar_event',
   'payroll_submitted',
+  'housekeeping_clean_done',
+  'reservation_overstay',
 ] as const
 
 export type EmailStaffTemplateKey = (typeof EMAIL_STAFF_TEMPLATE_KEYS)[number]
 
-export type NotificationEmailPrefs = Partial<Record<EmailStaffTemplateKey, boolean>>
+/** Guest stay emails. Same hotel jsonb as staff alerts; missing keys default on. */
+export const EMAIL_GUEST_STAY_TEMPLATE_KEYS = [
+  'reservation_confirmed',
+  'guest_checked_in',
+  'guest_checked_out',
+  'reservation_cancelled',
+] as const
+
+export type EmailGuestStayTemplateKey = (typeof EMAIL_GUEST_STAY_TEMPLATE_KEYS)[number]
+
+export const EMAIL_PREF_KEYS = [
+  ...EMAIL_STAFF_TEMPLATE_KEYS,
+  ...EMAIL_GUEST_STAY_TEMPLATE_KEYS,
+] as const
+
+export type EmailPrefKey = (typeof EMAIL_PREF_KEYS)[number]
+
+export type NotificationEmailPrefs = Partial<Record<EmailPrefKey, boolean>>
 
 export const EMAIL_PREF_GROUPS: {
   title: string
   description: string
-  keys: EmailStaffTemplateKey[]
+  keys: EmailPrefKey[]
 }[] = [
+  {
+    title: 'Guest stay messages',
+    description: 'Email the guest for confirmation, check-in, check-out, and cancellation.',
+    keys: [...EMAIL_GUEST_STAY_TEMPLATE_KEYS],
+  },
   {
     title: 'Reservations',
     description: 'Booking alerts for your team inbox.',
-    keys: ['reservation_new_manager'],
+    keys: ['reservation_new_manager', 'reservation_overstay'],
   },
   {
     title: 'Complaints & maintenance',
@@ -64,13 +88,22 @@ export const EMAIL_PREF_GROUPS: {
     keys: ['ops_calendar_event'],
   },
   {
+    title: 'Housekeeping',
+    description: 'When a clean is finished and the room can be sold again.',
+    keys: ['housekeeping_clean_done'],
+  },
+  {
     title: 'Payroll',
     description: 'When a manager submits a draft for your approval.',
     keys: ['payroll_submitted'],
   },
 ]
 
-export const EMAIL_PREF_LABELS: Record<EmailStaffTemplateKey, string> = {
+export const EMAIL_PREF_LABELS: Record<EmailPrefKey, string> = {
+  reservation_confirmed: 'Booking confirmation (guest)',
+  guest_checked_in: 'Check-in portal link (guest)',
+  guest_checked_out: 'Check-out thank-you and review link (guest)',
+  reservation_cancelled: 'Cancellation notice (guest)',
   reservation_new_manager: 'New booking alert',
   complaint_submitted: 'New guest complaint',
   complaint_completion_requested: 'Job ready for approval',
@@ -86,10 +119,12 @@ export const EMAIL_PREF_LABELS: Record<EmailStaffTemplateKey, string> = {
   room_created: 'New room added by manager',
   ops_calendar_event: 'Ops calendar event scheduled (team email)',
   payroll_submitted: 'Payroll draft awaiting approval',
+  housekeeping_clean_done: 'Clean complete — room available again',
+  reservation_overstay: 'Overstay alert',
 }
 
 /** Staff invite emails always send — onboarding must not be blocked by prefs. */
-export const EMAIL_ALWAYS_SEND = new Set<EmailStaffTemplateKey>(['staff_invite'])
+export const EMAIL_ALWAYS_SEND = new Set<EmailPrefKey>(['staff_invite'])
 
 /** Transactional guest emails — always send when Resend is configured. */
 export const GUEST_EMAIL_TEMPLATE_KEYS = [
@@ -101,28 +136,26 @@ export const GUEST_EMAIL_TEMPLATE_KEYS = [
 
 export type GuestEmailTemplateKey = (typeof GUEST_EMAIL_TEMPLATE_KEYS)[number]
 
-export function defaultNotificationEmailPrefs(): Record<EmailStaffTemplateKey, boolean> {
-  return Object.fromEntries(
-    EMAIL_STAFF_TEMPLATE_KEYS.map((k) => [k, true]),
-  ) as Record<EmailStaffTemplateKey, boolean>
+export function defaultNotificationEmailPrefs(): Record<EmailPrefKey, boolean> {
+  return Object.fromEntries(EMAIL_PREF_KEYS.map((k) => [k, true])) as Record<EmailPrefKey, boolean>
 }
 
 export function mergeEmailPrefs(
   stored: NotificationEmailPrefs | null | undefined,
-): Record<EmailStaffTemplateKey, boolean> {
+): Record<EmailPrefKey, boolean> {
   const base = defaultNotificationEmailPrefs()
   if (!stored || typeof stored !== 'object') return base
-  for (const key of EMAIL_STAFF_TEMPLATE_KEYS) {
+  for (const key of EMAIL_PREF_KEYS) {
     if (typeof stored[key] === 'boolean') base[key] = stored[key]!
   }
   return base
 }
 
 export function isEmailTemplateEnabled(
-  prefs: Record<EmailStaffTemplateKey, boolean>,
+  prefs: Record<EmailPrefKey, boolean>,
   templateKey: string,
 ): boolean {
-  if (EMAIL_ALWAYS_SEND.has(templateKey as EmailStaffTemplateKey)) return true
-  if (!(EMAIL_STAFF_TEMPLATE_KEYS as readonly string[]).includes(templateKey)) return false
-  return prefs[templateKey as EmailStaffTemplateKey] !== false
+  if (EMAIL_ALWAYS_SEND.has(templateKey as EmailPrefKey)) return true
+  if (!(EMAIL_PREF_KEYS as readonly string[]).includes(templateKey)) return false
+  return prefs[templateKey as EmailPrefKey] !== false
 }

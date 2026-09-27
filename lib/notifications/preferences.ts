@@ -26,6 +26,7 @@ export const NOTIFICATION_TEMPLATE_KEYS = [
   'staff_invite',
   'ops_calendar_event',
   'payroll_submitted',
+  'reservation_overstay',
 ] as const
 
 export type NotificationTemplateKey = (typeof NOTIFICATION_TEMPLATE_KEYS)[number]
@@ -46,6 +47,7 @@ export const NOTIFICATION_PREF_GROUPS: {
       'reservation_cancelled',
       'guest_checked_in',
       'guest_checked_out',
+      'reservation_overstay',
     ],
   },
   {
@@ -115,6 +117,7 @@ export const NOTIFICATION_PREF_LABELS: Record<NotificationTemplateKey, string> =
   staff_invite: 'Staff invite link (technician SMS)',
   ops_calendar_event: 'Ops calendar event scheduled (team SMS)',
   payroll_submitted: 'Payroll draft submitted for approval (owner)',
+  reservation_overstay: 'Overstay — guest still in house (managers)',
 }
 
 /** Keys that bypass property prefs (security / auth). */

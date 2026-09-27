@@ -1,6 +1,7 @@
 import { SettingsPanel } from '@/components/dashboard/settings-panel'
 import { NotificationPreferencesPanel } from '@/components/dashboard/notification-preferences-panel'
 import { EmailNotificationPreferencesPanel } from '@/components/dashboard/email-notification-preferences-panel'
+import { WhatsAppNotificationPreferencesPanel } from '@/components/dashboard/whatsapp-notification-preferences-panel'
 import { AuditLogPanel } from '@/components/dashboard/audit-log-panel'
 import { GuestRulesPanel } from '@/components/dashboard/guest-rules-panel'
 import { GuestPortalSettingsPanel } from '@/components/dashboard/guest-portal-settings-panel'
@@ -14,6 +15,8 @@ import { getWebsiteListingMaps } from '@/lib/data/website-listing-maps'
 import { WebsiteListingMapsPanel } from '@/components/dashboard/website-listing-maps-panel'
 import { getAuditLog } from '@/lib/data/audit-log'
 import { getProfile } from '@/lib/auth/get-profile'
+import { getNotificationDeliveryLog } from '@/lib/data/notification-log'
+import { NotificationDeliveryLog } from '@/components/dashboard/notification-delivery-log'
 import { createAdminClient } from '@/lib/supabase/admin'
 
 const SETTINGS_HASH_TO_TAB: Record<string, string> = {
@@ -21,7 +24,7 @@ const SETTINGS_HASH_TO_TAB: Record<string, string> = {
   'guest-feedback': 'guest-portal',
   notifications: 'alerts',
   'audit-log': 'activity',
-  'sms-log': 'activity',
+  'sms-log': 'alerts',
   airbnb: 'channels',
   website: 'channels',
   channels: 'channels',
@@ -29,7 +32,7 @@ const SETTINGS_HASH_TO_TAB: Record<string, string> = {
 
 export default async function SettingsPage() {
   const hotelSettings = await getActiveHotelSettings()
-  const [profile, auditLog, channelFeeds, listingMaps, rooms] = await Promise.all([
+  const [profile, auditLog, channelFeeds, listingMaps, rooms, deliveryLog] = await Promise.all([
     getProfile(),
     getAuditLog(),
     hotelSettings ? getChannelIcalFeeds(hotelSettings.id) : Promise.resolve([]),
@@ -44,6 +47,7 @@ export default async function SettingsPage() {
         .order('number')
       return (data ?? []).map((r) => ({ id: r.id, number: r.number }))
     })(),
+    hotelSettings ? getNotificationDeliveryLog(hotelSettings.id) : Promise.resolve([]),
   ])
 
   return (
@@ -109,17 +113,24 @@ export default async function SettingsPage() {
             ),
           alerts:
             hotelSettings != null ? (
-              <div className="grid gap-6 xl:grid-cols-2">
-                <NotificationPreferencesPanel
-                  hotelId={hotelSettings.id}
-                  initialPrefs={hotelSettings.notificationSmsPrefs}
-                />
-                <EmailNotificationPreferencesPanel
-                  hotelId={hotelSettings.id}
-                  propertyName={hotelSettings.name}
-                  initialPrefs={hotelSettings.notificationEmailPrefs}
-                  initialFromEmail={hotelSettings.notificationFromEmail}
-                />
+              <div className="space-y-6">
+                <div className="grid gap-6 xl:grid-cols-2">
+                  <NotificationPreferencesPanel
+                    hotelId={hotelSettings.id}
+                    initialPrefs={hotelSettings.notificationSmsPrefs}
+                  />
+                  <EmailNotificationPreferencesPanel
+                    hotelId={hotelSettings.id}
+                    propertyName={hotelSettings.name}
+                    initialPrefs={hotelSettings.notificationEmailPrefs}
+                    initialFromEmail={hotelSettings.notificationFromEmail}
+                  />
+                  <WhatsAppNotificationPreferencesPanel
+                    hotelId={hotelSettings.id}
+                    initialPrefs={hotelSettings.notificationWhatsAppPrefs}
+                  />
+                </div>
+                <NotificationDeliveryLog entries={deliveryLog} />
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">

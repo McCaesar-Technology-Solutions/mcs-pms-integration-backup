@@ -10,7 +10,11 @@ import { updateHotelSettingsSchema, updateNotificationPrefsSchema, updateReserva
 import type { NotificationSmsPrefs } from '@/lib/notifications/preferences'
 import { NOTIFICATION_TEMPLATE_KEYS } from '@/lib/notifications/preferences'
 import type { NotificationEmailPrefs } from '@/lib/notifications/email-preferences'
-import { EMAIL_STAFF_TEMPLATE_KEYS } from '@/lib/notifications/email-preferences'
+import { EMAIL_PREF_KEYS } from '@/lib/notifications/email-preferences'
+import {
+  WHATSAPP_PREF_KEYS,
+  type NotificationWhatsAppPrefs,
+} from '@/lib/notifications/whatsapp-preferences'
 import { normalizeHotelTimezone } from '@/lib/hotel-time'
 import { writeAuditLog } from '@/lib/audit/log'
 import { moneyAuditContext, putAmountChange, amountChangeLines } from '@/lib/audit/money'
@@ -273,7 +277,7 @@ export async function updateEmailNotificationPreferences(input: {
   if (!auth.ok) return { success: false, error: auth.error }
 
   const prefs: NotificationEmailPrefs = {}
-  for (const key of EMAIL_STAFF_TEMPLATE_KEYS) {
+  for (const key of EMAIL_PREF_KEYS) {
     if (typeof parsed.data.prefs[key] === 'boolean') {
       prefs[key] = parsed.data.prefs[key]!
     }
@@ -289,6 +293,39 @@ export async function updateEmailNotificationPreferences(input: {
     .eq('id', parsed.data.hotelId)
 
   if (error) return { success: false, error: error.message }
+
+  revalidateSettingsViews()
+  return { success: true }
+}
+
+export async function updateWhatsAppNotificationPreferences(input: {
+  hotelId: string
+  prefs: NotificationWhatsAppPrefs
+}): Promise<SettingsActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
+  const parsed = updateNotificationPrefsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
+  }
+
+  const auth = await requireOwnerSettings(parsed.data.hotelId)
+  if (!auth.ok) return { success: false, error: auth.error }
+
+  const prefs: NotificationWhatsAppPrefs = {}
+  for (const key of WHATSAPP_PREF_KEYS) {
+    if (typeof parsed.data.prefs[key] === 'boolean') {
+      prefs[key] = parsed.data.prefs[key]!
+    }
+  }
+
+  const admin = createAdminClient()
+  const { error: whatsAppError } = await admin
+    .from('hotels')
+    .update({ notification_whatsapp_prefs: prefs })
+    .eq('id', parsed.data.hotelId)
+
+  if (whatsAppError) return { success: false, error: whatsAppError.message }
 
   revalidateSettingsViews()
   return { success: true }

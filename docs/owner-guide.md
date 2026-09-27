@@ -428,7 +428,7 @@ New properties you add are not assigned to them automatically.
 | **Property** | Name, address, logo, city, region, VAT TIN, invoice prefix, VAT exclusive/inclusive, **tax rates (%)**, reservation lifecycle |
 | **Channels** | Airbnb calendar sync + website listing maps / occupancy push |
 | **Guest portal** | Wi‑Fi, welcome, parking, emergency, checkout time, requests, rules, local guide |
-| **Alerts** | SMS / email notification preferences. Check-out thank-you includes a follow / Google review link |
+| **Alerts** | SMS, email, and guest-stay WhatsApp preferences, plus recent delivery (channel, template, status, time — not the message text). Guest WhatsApp sends only when that message’s template is configured. Technician job alerts stay SMS. Check-out thank-you includes a follow / Google review link |
 | **Activity** | Who changed stays, rates, and payments. Opens on money and exceptions, with a person and date filter and a CSV of that view. |
 
 ### Tax rates (%)

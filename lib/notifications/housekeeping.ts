@@ -1,6 +1,7 @@
+import { renderPhoneOnlySms } from '@/lib/notifications/catalog'
 import { notifyPhones } from '@/lib/notifications/send'
 import { phoneNotifyOpts } from '@/lib/notifications/phone-notify'
-import { smsLine, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
+import { smsTruncate } from '@/lib/notifications/sms-format'
 import type { HousekeepingTaskType } from '@/types'
 
 const TASK_LABELS: Record<HousekeepingTaskType, string> = {
@@ -37,12 +38,13 @@ export async function notifyHousekeepingTaskAssigned(taskId: string): Promise<vo
   const label = TASK_LABELS[task.task_type as HousekeepingTaskType] ?? task.task_type
   const note = task.notes ? smsTruncate(task.notes, 160) : null
 
-  const body = smsLine(
-    `MOJO: New ${label.toLowerCase()} task [${task.priority}]`,
+  const body = renderPhoneOnlySms('housekeeping_assigned', {
+    ref: roomLine,
+    label,
+    priority: task.priority,
     roomLine,
-    note,
-    smsUrl('/technician/tasks'),
-  )
+    detail: note,
+  })
 
   await notifyPhones([phone], body, phoneNotifyOpts('housekeeping_assigned', { hotelId: task.hotel_id }))
 }
@@ -57,37 +59,22 @@ export async function notifyHousekeepingCleanCompleted(input: {
   inspectTaskId?: string
 }): Promise<void> {
   const { createAdminClient } = await import('@/lib/supabase/admin')
-  const { notifyManagers } = await import('@/lib/notifications/manager-notify')
-  const { appUrl } = await import('@/lib/notifications/app-url')
+  const { dispatchNotification } = await import('@/lib/notifications/dispatch')
   const admin = createAdminClient()
 
-  let roomNumber: string | undefined
+  let roomNumber: string | null = null
   if (input.roomId) {
     const { data: room } = await admin.from('rooms').select('number').eq('id', input.roomId).maybeSingle()
-    roomNumber = room?.number
+    roomNumber = room?.number ?? null
   }
 
-  const smsBody = smsLine(
-    'MOJO: Cleaning complete',
-    roomNumber ? `Room ${roomNumber}` : 'A room',
-    `${input.completedByName} finished cleaning.`,
-    'The room is available again.',
-    smsUrl('/manager/housekeeping'),
-  )
-
-  await notifyManagers({
+  await dispatchNotification({
+    event: 'housekeeping_clean_done',
     hotelId: input.hotelId,
-    templateKey: 'housekeeping_clean_done',
-    smsBody,
-    email: {
-      subject: `Room ${roomNumber ?? '?'} is available`,
-      preview: `${input.completedByName} finished cleaning${roomNumber ? ` room ${roomNumber}` : ''}.`,
-      lines: [
-        `${input.completedByName} finished cleaning${roomNumber ? ` room ${roomNumber}` : ''}.`,
-        'The room is available again.',
-      ],
-      actionUrl: appUrl('/manager/housekeeping'),
-      actionLabel: 'Open housekeeping board',
+    entityId: input.taskId,
+    payload: {
+      roomNumber,
+      completedByName: input.completedByName,
     },
   })
 }
