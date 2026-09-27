@@ -4716,6 +4716,42 @@ html[data-brand='roomtral'] {
     background: var(--background);
   }
 
+  .nav-progress {
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 80;
+    height: 2px;
+    overflow: hidden;
+  }
+
+  .nav-progress__bar {
+    height: 100%;
+    width: 35%;
+    border-radius: 999px;
+    background: rgba(var(--glow-purple), 0.9);
+    animation: nav-progress-slide 1s ease-in-out infinite;
+  }
+
+  @keyframes nav-progress-slide {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(380%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-progress__bar {
+      width: 100%;
+      animation: none;
+      opacity: 0.75;
+    }
+  }
+
   @media (max-width: 767px) {
     .app-shell-layout {
       width: 100%;
