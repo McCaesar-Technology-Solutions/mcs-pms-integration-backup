@@ -15,7 +15,7 @@ type AdminClient = SupabaseClient<Database>
 
 export type ProcessWebhookResult =
   | { handled: true; reason: 'applied' | 'already_terminal' | 'ignored' | 'failed_marked' }
-  | { handled: false; error: string }
+  | { handled: false; error: string; failClosed?: boolean }
 
 /**
  * Apply a verified Paystack webhook event to the payments ledger + invoice.
@@ -32,17 +32,13 @@ export async function processPaystackWebhookEvent(
   const { data: existing } = await admin
     .from('payments')
     .select(
-      'id, hotel_id, guest_id, invoice_id, reservation_id, amount, status, provider_reference, initiated_by',
+      'id, hotel_id, guest_id, invoice_id, reservation_id, amount, currency, status, provider_reference, initiated_by',
     )
     .eq('provider_reference', event.reference)
     .maybeSingle()
 
   if (!existing) {
     return { handled: false, error: 'Unknown payment reference' }
-  }
-
-  if (existing.status === 'success' || existing.status === 'refunded') {
-    return { handled: true, reason: 'already_terminal' }
   }
 
   if (event.type === 'charge.failed') {
@@ -77,12 +73,14 @@ export async function processPaystackWebhookEvent(
     return { handled: true, reason: 'failed_marked' }
   }
 
-  // charge.success
-  if (event.amountPesewas != null) {
-    const webhookGhs = pesewasToGhs(event.amountPesewas)
-    if (Math.abs(webhookGhs - Number(existing.amount)) > 0.009) {
-      return { handled: false, error: 'Amount mismatch' }
-    }
+  // charge.success — refuse before any status write when the payload does not match the ledger row.
+  const mismatch = chargeSuccessMismatch(event, existing)
+  if (mismatch) {
+    return { handled: false, error: mismatch, failClosed: true }
+  }
+
+  if (existing.status === 'success' || existing.status === 'refunded') {
+    return { handled: true, reason: 'already_terminal' }
   }
 
   const now = new Date().toISOString()
@@ -174,6 +172,19 @@ export async function processPaystackWebhookEvent(
   }
 
   return { handled: true, reason: 'applied' }
+}
+
+function chargeSuccessMismatch(
+  event: PaymentWebhookEvent,
+  existing: { amount: number | string; currency: string | null },
+): string | null {
+  if (event.amountPesewas == null) return 'Amount mismatch'
+  const webhookGhs = pesewasToGhs(event.amountPesewas)
+  if (Math.abs(webhookGhs - Number(existing.amount)) > 0.009) return 'Amount mismatch'
+  const expected = (existing.currency || 'GHS').trim().toUpperCase()
+  const got = (event.currency || '').trim().toUpperCase()
+  if (!got || got !== expected) return 'Currency mismatch'
+  return null
 }
 
 async function queuePaymentReceiptNotification(

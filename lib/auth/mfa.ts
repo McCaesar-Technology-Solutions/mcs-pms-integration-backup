@@ -1,5 +1,4 @@
 import type { UserRole } from '@/types'
-import { isProd } from '@/lib/env'
 import { loginPath } from '@/lib/auth/paths'
 
 export type MfaMethod = 'sms' | 'email'
@@ -18,13 +17,12 @@ export function canEnrollMfa(role: UserRole): boolean {
   return role === 'owner' || role === 'manager' || role === 'receptionist' || role === 'technician'
 }
 
-/** Owner/manager/receptionist must use 2FA in production; technicians opt in via settings. */
+/** Owner, manager, and receptionist always need 2FA. Technicians opt in. Matches auth_mfa_ok(). */
 export function roleRequiresMfa(role: UserRole): boolean {
-  if (!isProd()) return false
   return role === 'owner' || role === 'manager' || role === 'receptionist'
 }
 
-/** Owner/manager must use 2FA in production; other roles only when opted in. */
+/** Privileged roles always need 2FA. Other roles need it only after they turn it on. */
 export function userNeedsMfa(role: UserRole, mfaEnabled: boolean): boolean {
   if (roleRequiresMfa(role)) return true
   return mfaEnabled

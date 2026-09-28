@@ -85,7 +85,7 @@ export async function postGuestCharge(input: unknown): Promise<FolioActionResult
   const signedAmount =
     parsed.data.chargeType === 'discount' ? -Math.abs(parsed.data.amount) : parsed.data.amount
 
-  const { data, error } = await supabase
+  const { data, error } = await admin
     .from('guest_charges')
     .insert({
       hotel_id: profile.hotel_id,

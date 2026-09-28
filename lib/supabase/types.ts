@@ -1556,6 +1556,7 @@ export type Database = {
           id: string
           user_id: string
           session_key: string
+          session_id: string | null
           verified_at: string
           expires_at: string
         }
@@ -1563,6 +1564,7 @@ export type Database = {
           id?: string
           user_id: string
           session_key: string
+          session_id?: string | null
           verified_at?: string
           expires_at: string
         }
@@ -1570,6 +1572,7 @@ export type Database = {
           id?: string
           user_id?: string
           session_key?: string
+          session_id?: string | null
           verified_at?: string
           expires_at?: string
         }
@@ -3466,6 +3469,17 @@ export type Database = {
     Views: Record<string, never>
     Functions: {
       allocate_invoice_number: { Args: { p_hotel_id: string }; Returns: string }
+      app_schema_revision: { Args: Record<string, never>; Returns: string }
+      apply_pay_run_status: {
+        Args: {
+          p_run_id: string
+          p_hotel_id: string
+          p_status: string
+          p_actor_id: string
+          p_expense_id?: string | null
+        }
+        Returns: Json
+      }
       auth_hotel_id: { Args: Record<string, never>; Returns: string }
       auth_role: { Args: Record<string, never>; Returns: string }
       transition_reservation_status: {

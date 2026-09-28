@@ -30,10 +30,13 @@ describe('production auth policy', () => {
     expect(userNeedsMfa('owner', true)).toBe(true)
   })
 
-  it('does not require MFA in development', async () => {
+  it('requires MFA for privileged roles in development too', async () => {
     vi.stubEnv('NODE_ENV', 'development')
     const { roleRequiresMfa } = await loadMfa()
-    expect(roleRequiresMfa('owner')).toBe(false)
+    expect(roleRequiresMfa('owner')).toBe(true)
+    expect(roleRequiresMfa('manager')).toBe(true)
+    expect(roleRequiresMfa('receptionist')).toBe(true)
+    expect(roleRequiresMfa('technician')).toBe(false)
   })
 
   it('blocks public signup in production unless explicitly enabled', async () => {

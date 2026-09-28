@@ -38,13 +38,13 @@ Confirm guest checkout has no Pay-now path and Billing has no Online payments ta
 
 - No guest or staff-initiated Paystack checkout
 
-Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
+Do **not** set `PAYMENTS_ENABLED=true`. Online checkout stays off until the checklist in [specs/2026-09-paystack-enablement.md](specs/2026-09-paystack-enablement.md) is signed. A mismatched Paystack amount or currency returns HTTP 409 and does not mark the payment successful.
 
 ---
 
 ## 1. Supabase migrations
 
-Apply all **93** migrations in `supabase/migrations/` (`001` → `093`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`.
+Apply all **98** migrations in `supabase/migrations/` (`001` → `098`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`. Staff data access before OTP needs `094` (`auth_mfa_ok()`). Stay, folio, and payment-record writes need `095` (service role only). Staff chat cannot change hotel or membership keys without `096`. Pay-run totals and line amounts need `097` (service role only; approve and mark-paid recompute figures in the status update). `/api/ready` checks `app_schema_revision()` from `098`.
 
 **Fresh project:**
 
@@ -147,7 +147,7 @@ WHERE pubname = 'supabase_realtime' ORDER BY tablename;
 **Phase 0 operator verify (live app)**
 
 1. `GET https://your-domain/api/health` → `200` `{ "status": "ok" }`
-2. `GET https://your-domain/api/ready` → `200` `{ "status": "ready" }`  
+2. `GET https://your-domain/api/ready` → `200` `{ "status": "ready", "schema": "098" }` after migration 098 and both Sentry DSNs are set. `503` means env, database, Sentry, or schema revision is behind.  
    If `503` `{ "status": "not_ready" }`, open Vercel logs for `[ready]` — missing `MFA_OTP_SECRET` / `GUEST_SESSION_SECRET` / `CRON_SECRET`, no SMS or Resend provider, sandbox `RESEND_FROM`, or WhatsApp channels without Termii keys. Fix env and **redeploy**.  
    Operational WhatsApp (`NOTIFICATION_CHANNELS` includes `whatsapp`) also needs `TERMII_API_KEY`, `TERMII_WHATSAPP_SENDER`, and the four stay template ids: `TERMII_TPL_GUEST_CHECKED_IN`, `TERMII_TPL_RESERVATION_CONFIRMED`, `TERMII_TPL_GUEST_CHECKED_OUT`, `TERMII_TPL_RESERVATION_CANCELLED`. `TERMII_API_KEY` alone (MFA) does not require those ids. SMS and email stay ready when `whatsapp` is not in `NOTIFICATION_CHANNELS`. `TERMII_WHATSAPP_TEMPLATE_ID` (MFA) is a warning, not a ready failure.
 3. Confirm `PAYMENTS_ENABLED` is unset or `false` for the desk-only pilot.
@@ -204,7 +204,7 @@ Set in **Project → Settings → Environment Variables** (Production):
 | `GUEST_SESSION_SECRET` | Yes | Random 32+ char string |
 | `CRON_SECRET` | Yes | Random string; same value in GitHub secrets |
 | `DISABLE_PUBLIC_SIGNUP` | Recommended | Set `true` after first owner exists |
-| `PAYMENTS_ENABLED` | Pilot: **false or unset** | Do not enable until Phase 1 payment fixes ship |
+| `PAYMENTS_ENABLED` | Pilot: **false or unset** | Leave off. Enablement is [specs/2026-09-paystack-enablement.md](specs/2026-09-paystack-enablement.md) |
 | `ARKESEL_API_KEY` + `ARKESEL_SENDER_ID` | Yes (with Resend or Termii) | Ghana SMS |
 | `TERMII_API_KEY` + `TERMII_WHATSAPP_SENDER` | Yes when using WhatsApp | WhatsApp (Termii) |
 | `TERMII_BASE_URL` | If Termii dashboard differs | Default `https://v4.api.termii.com` |
@@ -222,7 +222,7 @@ Post-deploy smoke:
 PRODUCTION_APP_URL=https://mcs-pms.vercel.app npm run smoke:prod
 ```
 
-Or manually: `GET /api/health` → `200`, `GET /api/ready` → `200` with `{ "status": "ready" }`.
+Or manually: `GET /api/health` → `200`, `GET /api/ready` → `200` with `{ "status": "ready", "schema": "098" }`.
 
 ---
 
@@ -284,8 +284,9 @@ Configure **SMTP** (or use Supabase default for dev only) for password-reset ema
 - [ ] Never run `npm run seed` against production
 - [ ] Service role key not in client bundle or public repos
 - [ ] GitHub cron secrets configured and workflow green
-- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set on Vercel Production
+- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set on Vercel Production (`/api/ready` stays 503 without them)
 - [ ] GitHub secret `PRODUCTION_APP_URL` set so **Production smoke** runs after CI on `main`
+- [ ] Recovery operator named in [RECOVERY.md](RECOVERY.md). Restore proof and [GRA-SIGNOFF.md](GRA-SIGNOFF.md) stay blank until done.
 
 ---
 

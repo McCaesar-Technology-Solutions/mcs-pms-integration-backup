@@ -30,7 +30,6 @@ One property only. In production you may need **SMS two-factor authentication**.
 | Guests | `/receptionist/guests` | Walk-ins, register in-house, portal, folio |
 | Rooms | `/receptionist/rooms` | View rates (read-only) and update room status |
 | Access | `/receptionist/access` | Guest unlock, cards, retry sync |
-| Billing | `/receptionist/billing` | View invoices, record payments, print / WhatsApp |
 | Payslips | `/receptionist/payslips` | Download your own paid payslips |
 | Complaints | `/receptionist/complaints` | Log and track issues |
 
@@ -40,7 +39,7 @@ One property only. In production you may need **SMS two-factor authentication**.
 - **Notifications** — check-outs, open complaints, guest requests, messages.
 - **Profile** — phone, photo, sign out (no Settings page).
 
-**Revenue and unpaid-invoice totals are hidden** on the dashboard and Billing. Check who owes on the **reservation** (Outstanding) or in **Billing**.
+**Revenue and unpaid-invoice totals are hidden** on the dashboard. Check who owes on the **reservation** (Outstanding). Stay invoices, payments, print, and WhatsApp stay on the reservation and guest card.
 
 ---
 
@@ -241,14 +240,14 @@ You cannot see staff badges or attendance.
 
 ---
 
-## 9. Billing
+## 9. Stay invoices and payments
 
-**Path:** `/receptionist/billing`
+There is no Billing item in the receptionist menu. Work from **Reservations** or the guest card.
 
-- View stay invoices, record **full or partial payments**, print PDF, send via **WhatsApp**. After an extension, print the original stay bill from **Stay invoices** on the reservation or guest card. Billing has **no revenue / collection KPI tiles** — use the invoice list.
+- View stay invoices, record **full or partial payments**, print PDF, send via **WhatsApp**. After an extension, print the original stay bill from **Stay invoices** on the reservation or guest card.
 - At **check-in**, the collect dialog shows the hotel **minimum payment** (e.g. 50%) with quick actions **Pay balance** and **Pay minimum**. You cannot skip below the minimum — ask a manager to waive if needed.
 - **Payment history** on the collect dialog lists every amount recorded against the stay.
-- Issue / refresh a stay invoice from the reservation or Billing — record the amount collected (full or partial).
+- Issue / refresh a stay invoice from the reservation — record the amount collected (full or partial).
 - **Bill to** can differ from the guest name (set at check-in or when issuing).
 - Ask a manager or owner if the guest needs a **discount**, an **unpaid** invoice document, or an **ad-hoc** (non-stay) bill.
 - Tax is optional — check **Include Ghana tax** when you need a GRA tax invoice.

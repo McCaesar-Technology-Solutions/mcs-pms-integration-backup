@@ -4,6 +4,7 @@ import { demoWriteBlocked } from '@/lib/demo/command'
 
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createRoomCategorySchema, updateRoomCategorySchema } from '@/lib/validations'
 import { writeAuditLog, moneyDelta } from '@/lib/audit/log'
 import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
@@ -40,7 +41,7 @@ export async function createRoomCategory(input: {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
   }
 
-  const { supabase, profile } = await requireStaff()
+  const { profile } = await requireStaff()
   if (!profile || !['owner', 'manager'].includes(profile.role) || !profile.hotel_id) {
     return { success: false, error: 'Not authorized.' }
   }
@@ -54,7 +55,8 @@ export async function createRoomCategory(input: {
       ? null
       : parsed.data.defaultMonthlyRate
 
-  const { data, error } = await supabase
+  const admin = createAdminClient()
+  const { data, error } = await admin
     .from('room_categories')
     .insert({
       hotel_id: profile.hotel_id,
@@ -124,7 +126,8 @@ export async function updateRoomCategory(
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('room_categories')
     .update(payload)
     .eq('id', id)
@@ -219,7 +222,8 @@ export async function deleteRoomCategory(id: string): Promise<RoomCategoryAction
     }
   }
 
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('room_categories')
     .delete()
     .eq('id', id)

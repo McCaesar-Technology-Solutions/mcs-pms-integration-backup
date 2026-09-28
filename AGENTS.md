@@ -36,5 +36,5 @@ New risky work cites a spec or an ADR. Do not “just vibe” money or auth.
 
 ## Docs
 
-- Operator migration ceiling is **093**. Update GO-LIVE / README when you add a migration.
+- Operator migration ceiling is **098**. Update GO-LIVE / README when you add a migration.
 - [SECURITY.md](SECURITY.md) **Live** vs **design targets** — do not implement aspirational sections as if they were shipped.

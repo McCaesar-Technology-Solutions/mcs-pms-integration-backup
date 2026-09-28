@@ -93,8 +93,9 @@ Until a shared command helper existed, ad hoc early returns in a few actions wer
 |---------|------|------|
 | Staff identity | Supabase Auth + `profiles` | HttpOnly cookie `demo_role` (`DEMO_ROLE_COOKIE`) |
 | Cookie lifetime | Supabase session | **Session cookie** (no long `maxAge`); cleared on `/` |
-| Entry | `/login` | `/` role picker — leftover persona **must not** skip the picker |
-| Marketing entry | n/a | `/?fresh=1` (also `switch=1`); strip query after clearing cookie |
+| Who can enter | Supabase account | Signed invite only. HttpOnly `demo_access` until the link expires |
+| Entry | `/login` | `/invite` gate, then `/` role picker. Leftover persona **must not** skip the picker |
+| Marketing entry | n/a | Public site asks for an invite (`/contact`). A redeemed link lands on `/` |
 | Guest | HMAC `guest_session` | Persona `guest` → `/guest` |
 | MFA | Enforced for staff roles in production | Skipped |
 | Property switch | `profiles.hotel_id` | Fixtures; default `DEMO_HOTEL_MAIN_ID`. Optional later: `demo_hotel` cookie — not required for Phase 1 |
@@ -125,9 +126,12 @@ Profiles: `demoProfileForPersona` in `lib/demo/profiles.ts`. IDs are stable stri
 DEMO_MODE=true
 NEXT_PUBLIC_DEMO_MODE=true
 NEXT_PUBLIC_APP_URL=https://roomstral-demo.vercel.app
+DEMO_INVITE_SECRET=long-random-string-at-least-16-chars
 DEMO_PRODUCT_NAME=Roomtral
 DEMO_PRODUCT_TAGLINE=Every stay. Simply managed.
 ```
+
+Without `DEMO_INVITE_SECRET` (16+ characters) every demo route redirects to `/invite` and no link can be redeemed. Mint a link with `npm run demo:invite -- --days 14`. The link is `https://<demo>/invite?t=...`. Middleware checks the HMAC, sets `demo_access` until `exp`, then the role picker works. Privacy and terms stay reachable without a pass. Live Mojo never reads `demo_access`.
 
 **Must be unset / empty**
 
@@ -164,8 +168,9 @@ Unset Supabase keys to match production demo. Do not mix `DEMO_MODE=true` with M
 
 ### Marketing sibling (Roomstral repo)
 
-- Not this codebase. **Try the demo** must open `{demoOrigin}/?fresh=1`.
-- `NEXT_PUBLIC_DEMO_URL` on marketing should include `?fresh=1` or the CTA appends it.
+- Not this codebase. Public buttons say **Request a demo** and open `/contact`.
+- `/demo`, `/try`, and `/try-demo` on the marketing site redirect to `/contact`.
+- Access to the demo app is a signed link you send, not a public URL.
 
 ## Threat model
 
@@ -176,12 +181,13 @@ Unset Supabase keys to match production demo. Do not mix `DEMO_MODE=true` with M
 | Attacker sets `demo_role=owner` on live | Ignored; RLS + Supabase Auth still required |
 | Demo write hits PostgREST | No anon/service keys; stub client; command guard |
 | Demo used as open proxy / webhook sink | Crons empty; website ingest / Paystack webhooks have nothing to apply; still do not configure those secrets on demo |
-| Persona sticky across “Try the demo” | Clear `demo_role` on every `/` visit and on `?fresh=1` / `?switch=1` |
+| Anyone opens the demo | HMAC invite (`DEMO_INVITE_SECRET`). No cookie, no pass. Forged or expired tokens redirect to `/invite` |
+| Persona sticky across a new visit | Clear `demo_role` on every `/` visit and on `?fresh=1` / `?switch=1`. `demo_access` stays until the invite expires |
 | Error UI phishes a real login | Demo error chrome → role picker, not `/login` |
 | Source maps leak Mojo secrets in demo build | Demo build has no Mojo secrets in env |
 | MFA / guest HMAC confusion | Demo skips MFA; no `GUEST_SESSION_SECRET` required |
 
-Demo is **public fixture theater**, not a multi-tenant SaaS. Do not store real guest or staff PII in `lib/demo/fixtures.ts`.
+Demo is **invite-only fixture theater**, not a multi-tenant SaaS. Do not store real guest or staff PII in `lib/demo/fixtures.ts`.
 
 ## Error and empty-state UX
 
@@ -292,6 +298,7 @@ Full program (later PRs):
 - [x] Owner dashboard page source has no `isDemoMode`.
 - [x] CI builds demo without keys.
 - [x] Marketing CTA uses `?fresh=1`.
+- [x] Demo routes require a signed invite. Marketing requests go to `/contact`.
 
 ## Test plan
 

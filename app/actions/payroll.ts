@@ -1092,7 +1092,8 @@ export async function updatePayRunLine(
 
   if (error) return { success: false, error: error.message }
 
-  await refreshRunTotals(admin, hotelId, existing.pay_run_id)
+  const refreshed = await refreshRunTotals(admin, hotelId, existing.pay_run_id)
+  if (!refreshed.ok) return { success: false, error: refreshed.error }
 
   void writeAuditLog({
     hotelId,
@@ -1119,16 +1120,18 @@ export async function updatePayRunLine(
   return { success: true }
 }
 
-async function refreshRunTotals(
+async function loadRunTotals(
   admin: ReturnType<typeof createAdminClient>,
   hotelId: string,
   runId: string,
 ) {
-  const { data: lines } = await admin
+  const { data: lines, error } = await admin
     .from('pay_run_lines')
     .select('base_pay, commission, allowances, deductions, net_pay, status, ssnit_employee, ssnit_employer, paye')
     .eq('pay_run_id', runId)
     .eq('hotel_id', hotelId)
+
+  if (error) return { ok: false as const, error: error.message }
 
   const totals = sumRunTotals(
     (lines ?? []).map((l) => ({
@@ -1143,22 +1146,82 @@ async function refreshRunTotals(
       paye: Number(l.paye ?? 0),
     })),
   )
+  return { ok: true as const, totals }
+}
 
-  await admin
+type PayRunStatusPayload = {
+  ok?: boolean
+  error?: string
+  id?: string
+  status?: string
+  pay_period_id?: string
+  expense_id?: string | null
+  total_net?: number | string
+  total_deductions?: number | string
+  total_ssnit_employee?: number | string
+  total_ssnit_employer?: number | string
+  total_paye?: number | string
+  employee_count?: number
+}
+
+async function applyPayRunStatus(
+  admin: ReturnType<typeof createAdminClient>,
+  input: {
+    runId: string
+    hotelId: string
+    status: 'approved' | 'paid'
+    actorId: string
+    expenseId?: string | null
+  },
+) {
+  const { data, error } = await admin.rpc('apply_pay_run_status', {
+    p_run_id: input.runId,
+    p_hotel_id: input.hotelId,
+    p_status: input.status,
+    p_actor_id: input.actorId,
+    p_expense_id: input.expenseId ?? null,
+  })
+  if (error) return { ok: false as const, error: error.message }
+  const payload = (data ?? {}) as PayRunStatusPayload
+  if (!payload.ok) {
+    return { ok: false as const, error: payload.error ?? 'status_failed', payload }
+  }
+  return { ok: true as const, payload }
+}
+
+function payRunTotalsRow(totals: ReturnType<typeof sumRunTotals>) {
+  return {
+    total_base: totals.totalBase,
+    total_commission: totals.totalCommission,
+    total_allowances: totals.totalAllowances,
+    total_deductions: totals.totalDeductions,
+    total_net: totals.totalNet,
+    total_ssnit_employee: totals.totalSsnitEmployee,
+    total_ssnit_employer: totals.totalSsnitEmployer,
+    total_paye: totals.totalPaye,
+    employee_count: totals.employeeCount,
+  }
+}
+
+async function refreshRunTotals(
+  admin: ReturnType<typeof createAdminClient>,
+  hotelId: string,
+  runId: string,
+) {
+  const loaded = await loadRunTotals(admin, hotelId, runId)
+  if (!loaded.ok) return loaded
+
+  const { error } = await admin
     .from('pay_runs')
     .update({
-      total_base: totals.totalBase,
-      total_commission: totals.totalCommission,
-      total_allowances: totals.totalAllowances,
-      total_deductions: totals.totalDeductions,
-      total_net: totals.totalNet,
-      total_ssnit_employee: totals.totalSsnitEmployee,
-      total_ssnit_employer: totals.totalSsnitEmployer,
-      total_paye: totals.totalPaye,
-      employee_count: totals.employeeCount,
+      ...payRunTotalsRow(loaded.totals),
       updated_at: new Date().toISOString(),
     })
     .eq('id', runId)
+    .eq('hotel_id', hotelId)
+
+  if (error) return { ok: false as const, error: error.message }
+  return loaded
 }
 
 export async function submitPayRunForApproval(runId: string): Promise<PayrollActionResult> {
@@ -1270,23 +1333,21 @@ export async function approvePayRun(runId: string): Promise<PayrollActionResult>
     }
   }
 
-  const now = new Date().toISOString()
-  const { data: approved, error } = await admin
-    .from('pay_runs')
-    .update({
-      status: 'approved',
-      approved_by: profile.id,
-      approved_at: now,
-      updated_at: now,
-    })
-    .eq('id', parsedId.data)
-    .eq('hotel_id', profile.hotel_id)
-    .in('status', ['draft', 'pending_approval'])
-    .select('id')
-    .maybeSingle()
-
-  if (error) return { success: false, error: error.message }
-  if (!approved) return { success: false, error: 'Could not approve (status changed).' }
+  const approved = await applyPayRunStatus(admin, {
+    runId: parsedId.data,
+    hotelId: profile.hotel_id,
+    status: 'approved',
+    actorId: profile.id,
+  })
+  if (!approved.ok) {
+    return {
+      success: false,
+      error:
+        approved.error === 'not_approvable' || approved.error === 'not_found'
+          ? 'Could not approve (status changed).'
+          : approved.error,
+    }
+  }
 
   void writeAuditLog({
     hotelId: profile.hotel_id,
@@ -1326,23 +1387,15 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
   if (run.status === 'paid') return { success: false, error: 'This run is already paid.' }
   if (run.status === 'void') return { success: false, error: 'This run was voided.' }
 
-  // Inline approve (no nested action) so we re-read fresh totals afterward
+  // Inline approve recomputes totals in the same update as the status change.
   if (run.status === 'draft' || run.status === 'pending_approval') {
-    const { data: approved } = await admin
-      .from('pay_runs')
-      .update({
-        status: 'approved',
-        approved_by: profile.id,
-        approved_at: now,
-        updated_at: now,
-      })
-      .eq('id', parsedId.data)
-      .eq('hotel_id', hotelId)
-      .in('status', ['draft', 'pending_approval'])
-      .select('id')
-      .maybeSingle()
-
-    if (!approved) {
+    const approved = await applyPayRunStatus(admin, {
+      runId: parsedId.data,
+      hotelId,
+      status: 'approved',
+      actorId: profile.id,
+    })
+    if (!approved.ok) {
       return { success: false, error: 'Could not approve this run (it may have changed).' }
     }
 
@@ -1357,31 +1410,19 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
     })
   }
 
-  await refreshRunTotals(admin, hotelId, parsedId.data)
-
-  const { data: fresh } = await admin
-    .from('pay_runs')
-    .select('*')
-    .eq('id', parsedId.data)
-    .eq('hotel_id', hotelId)
-    .maybeSingle()
-
-  if (!fresh) return { success: false, error: 'Pay run not found.' }
-  if (fresh.status === 'paid') return { success: false, error: 'This run is already paid.' }
-  if (fresh.status !== 'approved') {
-    return { success: false, error: 'Approve the run before marking paid.' }
-  }
+  const preview = await loadRunTotals(admin, hotelId, parsedId.data)
+  if (!preview.ok) return { success: false, error: preview.error }
 
   const [{ data: settings }, { data: period }] = await Promise.all([
     admin.from('payroll_settings').select('post_expense_on_paid').eq('hotel_id', hotelId).maybeSingle(),
     admin
       .from('pay_periods')
       .select('period_start, period_end')
-      .eq('id', fresh.pay_period_id)
+      .eq('id', run.pay_period_id)
       .maybeSingle(),
   ])
 
-  let expenseId: string | null = fresh.expense_id
+  let expenseId: string | null = run.expense_id
   if (settings?.post_expense_on_paid !== false && !expenseId) {
     const label =
       period?.period_start && period?.period_end
@@ -1394,9 +1435,9 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
         category: 'Payroll',
         description: `Payroll – ${label} (gross + employer SSNIT 13%)`,
         amount: payrollLabourExpense(
-          Number(fresh.total_net),
-          Number(fresh.total_deductions ?? 0),
-          Number(fresh.total_ssnit_employer ?? 0),
+          preview.totals.totalNet,
+          preview.totals.totalDeductions,
+          preview.totals.totalSsnitEmployer,
         ),
         expense_date: period?.period_end ?? now.slice(0, 10),
         vendor: 'Staff payroll',
@@ -1408,31 +1449,38 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
     expenseId = expense?.id ?? null
   }
 
-  // Atomic paid transition — prevents double expense / double mark-paid races
-  const { data: paid } = await admin
-    .from('pay_runs')
-    .update({
-      status: 'paid',
-      paid_by: profile.id,
-      paid_at: now,
-      expense_id: expenseId,
-      updated_at: now,
-    })
-    .eq('id', parsedId.data)
-    .eq('hotel_id', hotelId)
-    .eq('status', 'approved')
-    .select('id')
-    .maybeSingle()
+  const paid = await applyPayRunStatus(admin, {
+    runId: parsedId.data,
+    hotelId,
+    status: 'paid',
+    actorId: profile.id,
+    expenseId,
+  })
 
-  if (!paid) {
-    // Compensating delete — expense was inserted before the paid lock
-    if (expenseId && expenseId !== fresh.expense_id) {
+  if (!paid.ok) {
+    if (expenseId && expenseId !== run.expense_id) {
       await admin.from('expenses').delete().eq('id', expenseId).eq('hotel_id', hotelId)
     }
     return {
       success: false,
-      error: 'Could not mark paid (already paid or status changed).',
+      error:
+        paid.error === 'not_approved'
+          ? 'Approve the run before marking paid.'
+          : 'Could not mark paid (already paid or status changed).',
     }
+  }
+
+  const paidNet = Number(paid.payload.total_net ?? 0)
+  const paidDeductions = Number(paid.payload.total_deductions ?? 0)
+  const paidSsnitEmployer = Number(paid.payload.total_ssnit_employer ?? 0)
+  if (expenseId && expenseId !== run.expense_id) {
+    await admin
+      .from('expenses')
+      .update({
+        amount: payrollLabourExpense(paidNet, paidDeductions, paidSsnitEmployer),
+      })
+      .eq('id', expenseId)
+      .eq('hotel_id', hotelId)
   }
 
   await admin
@@ -1445,7 +1493,7 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
   await admin
     .from('pay_periods')
     .update({ status: 'closed', updated_at: now })
-    .eq('id', fresh.pay_period_id)
+    .eq('id', run.pay_period_id)
     .eq('hotel_id', hotelId)
 
   void writeAuditLog({
@@ -1455,18 +1503,14 @@ export async function markPayRunPaid(runId: string): Promise<PayrollActionResult
     entityType: 'payroll',
     entityId: parsedId.data,
     action: 'pay_run_paid',
-    summary: `Pay run marked paid (₵${Number(fresh.total_net).toLocaleString()} take-home)`,
+    summary: `Pay run marked paid (₵${paidNet.toLocaleString()} take-home)`,
     details: {
       expenseId,
-      totalNet: Number(fresh.total_net),
-      totalSsnitEmployee: Number(fresh.total_ssnit_employee ?? 0),
-      totalSsnitEmployer: Number(fresh.total_ssnit_employer ?? 0),
-      totalPaye: Number(fresh.total_paye ?? 0),
-      expenseAmount: payrollLabourExpense(
-        Number(fresh.total_net),
-        Number(fresh.total_deductions ?? 0),
-        Number(fresh.total_ssnit_employer ?? 0),
-      ),
+      totalNet: paidNet,
+      totalSsnitEmployee: Number(paid.payload.total_ssnit_employee ?? 0),
+      totalSsnitEmployer: paidSsnitEmployer,
+      totalPaye: Number(paid.payload.total_paye ?? 0),
+      expenseAmount: payrollLabourExpense(paidNet, paidDeductions, paidSsnitEmployer),
     },
   })
 
@@ -1664,7 +1708,8 @@ export async function setPayRunLineExcluded(
 
   if (error) return { success: false, error: error.message }
 
-  await refreshRunTotals(admin, hotelId, line.pay_run_id)
+  const refreshed = await refreshRunTotals(admin, hotelId, line.pay_run_id)
+  if (!refreshed.ok) return { success: false, error: refreshed.error }
 
   void writeAuditLog({
     hotelId,

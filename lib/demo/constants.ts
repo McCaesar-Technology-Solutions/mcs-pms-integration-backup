@@ -1,6 +1,8 @@
 import type { UserRole } from '@/types'
 
 export const DEMO_ROLE_COOKIE = 'demo_role'
+/** HttpOnly pass set when a signed invite link is redeemed. */
+export const DEMO_ACCESS_COOKIE = 'demo_access'
 
 export type DemoPersona = UserRole | 'guest'
 

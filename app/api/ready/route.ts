@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { validateCoreEnv, validateProductionEnv } from '@/lib/env'
 import { isDemoMode, validateDemoEnv } from '@/lib/demo/enabled'
+import { EXPECTED_SCHEMA_REVISION } from '@/lib/schema-revision'
 
 export async function GET() {
   if (isDemoMode()) {
@@ -39,11 +40,25 @@ export async function GET() {
       console.error('[ready] Database check failed:', error.message)
       return NextResponse.json({ status: 'not_ready' }, { status: 503 })
     }
+
+    const { data: revision, error: revisionError } = await admin.rpc('app_schema_revision')
+    if (revisionError || revision !== EXPECTED_SCHEMA_REVISION) {
+      console.error(
+        '[ready] Schema revision',
+        revision ?? 'missing',
+        revisionError?.message ?? `expected ${EXPECTED_SCHEMA_REVISION}`,
+      )
+      return NextResponse.json({ status: 'not_ready' }, { status: 503 })
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Database unreachable'
     console.error('[ready] Database unreachable:', message)
     return NextResponse.json({ status: 'not_ready' }, { status: 503 })
   }
 
-  return NextResponse.json({ status: 'ready', timestamp: new Date().toISOString() })
+  return NextResponse.json({
+    status: 'ready',
+    schema: EXPECTED_SCHEMA_REVISION,
+    timestamp: new Date().toISOString(),
+  })
 }

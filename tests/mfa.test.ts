@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   canSwitchMfaMethodDuringChallenge,
   isMfaMethod,
@@ -6,12 +6,10 @@ import {
   canEnrollMfa,
   mfaGateForRole,
   mfaRedirectPath,
-  roleRequiresMfa,
   safeMfaNext,
   userNeedsMfa,
 } from '@/lib/auth/mfa'
 import { hashOtp, hashSessionKey } from '@/lib/auth/mfa-sms'
-import * as env from '@/lib/env'
 
 describe('userNeedsMfa', () => {
   it('applies when opted in for non-privileged roles', () => {
@@ -19,13 +17,11 @@ describe('userNeedsMfa', () => {
     expect(userNeedsMfa('technician', true)).toBe(true)
   })
 
-  it('requires owner/manager/receptionist in production even when not enabled', () => {
-    vi.spyOn(env, 'isProd').mockReturnValue(true)
+  it('requires owner/manager/receptionist even when not enabled', () => {
     expect(userNeedsMfa('owner', false)).toBe(true)
     expect(userNeedsMfa('manager', false)).toBe(true)
     expect(userNeedsMfa('receptionist', false)).toBe(true)
     expect(userNeedsMfa('technician', false)).toBe(false)
-    vi.restoreAllMocks()
   })
 })
 

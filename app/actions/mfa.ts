@@ -14,7 +14,11 @@ import {
   MFA_SEND_COOLDOWN_MS,
   MFA_SEND_MAX_PER_15_MIN,
 } from '@/lib/auth/mfa-sms'
-import { mfaVerifiedExpiresAt, resolveMfaSessionKey } from '@/lib/auth/mfa-session-key'
+import {
+  mfaVerifiedExpiresAt,
+  readSupabaseSessionId,
+  resolveMfaSessionKey,
+} from '@/lib/auth/mfa-session-key'
 import { buildMfaStatus } from '@/lib/auth/mfa-status'
 import { migrateLegacyTotpMfa } from '@/lib/auth/migrate-legacy-totp'
 import {
@@ -480,7 +484,8 @@ async function markSessionVerified(
 
     const admin = createAdminClient()
     const sessionKey = await resolveMfaSessionKey(session)
-    if (!sessionKey) {
+    const sessionId = readSupabaseSessionId(session.access_token)
+    if (!sessionKey || !sessionId) {
       return { success: false, error: 'Your session expired. Sign in again.' }
     }
     const now = new Date().toISOString()
@@ -489,6 +494,7 @@ async function markSessionVerified(
       {
         user_id: userId,
         session_key: sessionKey,
+        session_id: sessionId,
         verified_at: now,
         expires_at: mfaVerifiedExpiresAt(),
       },

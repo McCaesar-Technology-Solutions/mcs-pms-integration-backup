@@ -107,6 +107,15 @@ export function validateProductionEnv(): { ok: true } | { ok: false; errors: str
   if (!demo.ok) errors.push(...demo.errors)
 
   if (errors.length) return { ok: false, errors }
+
+  if (!process.env.SENTRY_DSN?.trim()) {
+    errors.push('SENTRY_DSN is required in production')
+  }
+  if (!process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()) {
+    errors.push('NEXT_PUBLIC_SENTRY_DSN is required in production')
+  }
+
+  if (errors.length) return { ok: false, errors }
   return { ok: true }
 }
 

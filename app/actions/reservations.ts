@@ -202,7 +202,7 @@ export async function createReservation(
   }
   const discountReason = rawDiscountReason
 
-  const { data: row, error } = await supabase
+  const { data: row, error } = await admin
     .from('reservations')
     .insert({
       hotel_id: profile.hotel_id,
@@ -506,7 +506,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
     if (!discountCheck.ok) return { success: false, error: discountCheck.error }
   }
 
-  const { error } = await supabase
+  const { error } = await admin
     .from('reservations')
     .update({
       room_id: roomId,
@@ -525,6 +525,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
       discount_reason: discountReason,
     })
     .eq('id', id)
+    .eq('hotel_id', profile.hotel_id)
   if (error) return { success: false, error: error.message }
 
   await refreshPreCheckoutPaymentStatus(admin, id)

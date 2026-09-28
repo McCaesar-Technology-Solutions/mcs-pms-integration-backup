@@ -32,9 +32,10 @@ export async function POST(request: Request) {
   const result = await processPaystackWebhookEvent(admin, event)
 
   if (!result.handled) {
-    // Return 200 for unknown refs after signature verify to avoid Paystack retry storms
-    // on stale/test events, but log for ops.
     console.error('[paystack-webhook]', result.error, event.reference)
+    if (result.failClosed) {
+      return NextResponse.json({ error: result.error }, { status: 409 })
+    }
   }
 
   return NextResponse.json({ ok: true })

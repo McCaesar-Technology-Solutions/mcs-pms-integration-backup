@@ -19,6 +19,8 @@ import { isPublicSignupAllowed } from '@/lib/env'
 import { DEMO_ROLE_COOKIE, type DemoPersona } from '@/lib/demo/constants'
 import { isDemoMode } from '@/lib/demo/enabled'
 import { isDemoPersona } from '@/lib/demo/constants'
+import { demoAccessCookieOptions, readDemoAccess } from '@/lib/demo/invite'
+import { DEMO_ACCESS_COOKIE } from '@/lib/demo/constants'
 import { demoPickerMustReset } from '@/lib/demo/session'
 import type { Database } from '@/lib/supabase/types'
 import type { UserRole } from '@/types'
@@ -74,9 +76,41 @@ function readDemoPersona(request: NextRequest): DemoPersona | null {
   return isDemoPersona(raw) ? raw : null
 }
 
-/** Fixture demo: cookie persona only — no Supabase session. */
-function updateDemoSession(request: NextRequest) {
+const DEMO_OPEN_PATHS = ['/invite', '/privacy', '/terms']
+
+/** Fixture demo: invite pass, then cookie persona. No Supabase session. */
+async function updateDemoSession(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const token = pathname === '/invite' ? request.nextUrl.searchParams.get('t') : null
+
+  if (token) {
+    const redeemed = await readDemoAccess(token)
+    if (redeemed.ok) {
+      const url = request.nextUrl.clone()
+      url.pathname = '/'
+      url.search = ''
+      const entered = NextResponse.redirect(url)
+      entered.cookies.set(DEMO_ACCESS_COOKIE, token, demoAccessCookieOptions(redeemed.maxAge))
+      return entered
+    }
+    const denied = request.nextUrl.clone()
+    denied.pathname = '/invite'
+    denied.search = ''
+    denied.searchParams.set('error', redeemed.reason)
+    return NextResponse.redirect(denied)
+  }
+
+  const access = await readDemoAccess(request.cookies.get(DEMO_ACCESS_COOKIE)?.value)
+  if (!access.ok) {
+    if (DEMO_OPEN_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+      return NextResponse.next({ request })
+    }
+    return NextResponse.redirect(new URL('/invite', request.url))
+  }
+
+  if (pathname === '/invite') {
+    return NextResponse.redirect(new URL('/', request.url))
+  }
 
   // Entry/picker must never inherit a leftover persona. Clear demo_role on every `/`
   // visit (marketing CTA, Switch role, or a direct open). `?fresh=1` is still accepted
@@ -191,7 +225,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isDemoMode()) {
-    return updateDemoSession(request)
+    return await updateDemoSession(request)
   }
 
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {

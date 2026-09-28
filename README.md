@@ -103,7 +103,7 @@ lib/
   demo/             demo adapter (fixtures, persona, stub client)
   supabase/         client, server, middleware, admin
   notifications/    SMS/WhatsApp (Arkesel, Twilio, Hubtel)
-supabase/migrations/  SQL schema (001–093)
+supabase/migrations/  SQL schema (001–098)
 docs/               role guides + GO-LIVE checklist
 ```
 

@@ -8,6 +8,17 @@ vi.mock('@/lib/payments/enabled', () => ({
   getPaystackSecretKey: () => SECRET,
 }))
 
+const adminHolder = vi.hoisted(() => ({
+  current: null as { from: (table: string) => unknown } | null,
+}))
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => {
+    if (!adminHolder.current) throw new Error('admin mock missing')
+    return adminHolder.current
+  },
+}))
+
 const writeAuditLog = vi.fn()
 vi.mock('@/lib/audit/log', () => ({
   writeAuditLog: (...args: unknown[]) => writeAuditLog(...args),
@@ -43,16 +54,22 @@ function sign(body: string) {
   return createHmac('sha512', SECRET).update(body).digest('hex')
 }
 
-function chargeSuccessBody(reference = REFERENCE) {
+function chargeSuccessBody(
+  reference = REFERENCE,
+  overrides: { amount?: number; currency?: string } = {},
+) {
+  const data: Record<string, unknown> = {
+    id: 998877,
+    reference,
+    amount: overrides.amount ?? 15000,
+    currency: overrides.currency ?? 'GHS',
+    channel: 'mobile_money',
+  }
+  if ('amount' in overrides && overrides.amount === undefined) delete data.amount
+  if ('currency' in overrides && overrides.currency === undefined) delete data.currency
   return JSON.stringify({
     event: 'charge.success',
-    data: {
-      id: 998877,
-      reference,
-      amount: 15000,
-      currency: 'GHS',
-      channel: 'mobile_money',
-    },
+    data,
   })
 }
 
@@ -67,6 +84,7 @@ function createAdminMock(overrides?: {
     invoice_id: INVOICE_ID,
     reservation_id: null,
     amount: 150,
+    currency: 'GHS',
     status: overrides?.paymentStatus ?? 'pending',
     provider_reference: REFERENCE,
     initiated_by: null,
@@ -187,6 +205,26 @@ describe('processPaystackWebhookEvent idempotency', () => {
     expect(applyInvoicePaymentRecord).not.toHaveBeenCalled()
     expect(writeAuditLog).not.toHaveBeenCalled()
   })
+
+  it('does not mark success when the amount or currency does not match', async () => {
+    const provider = createPaystackProvider()
+    const cases = [
+      chargeSuccessBody(REFERENCE, { amount: 100 }),
+      chargeSuccessBody(REFERENCE, { currency: 'USD' }),
+      chargeSuccessBody(REFERENCE, { amount: undefined }),
+      chargeSuccessBody(REFERENCE, { currency: undefined }),
+    ]
+    const expected = ['Amount mismatch', 'Currency mismatch', 'Amount mismatch', 'Currency mismatch']
+
+    for (let i = 0; i < cases.length; i++) {
+      const admin = createAdminMock()
+      const event = provider.parseWebhookEvent(cases[i])
+      const result = await processPaystackWebhookEvent(admin as never, event)
+      expect(result).toEqual({ handled: false, error: expected[i], failClosed: true })
+      expect(admin._update).not.toHaveBeenCalled()
+      expect(applyInvoicePaymentRecord).not.toHaveBeenCalled()
+    }
+  })
 })
 
 describe('Paystack webhook route', () => {
@@ -203,5 +241,23 @@ describe('Paystack webhook route', () => {
     expect(res.status).toBe(401)
     const json = (await res.json()) as { error?: string }
     expect(json.error).toMatch(/signature/i)
+  })
+
+  it('returns 409 when a signed charge does not match the ledger amount', async () => {
+    const admin = createAdminMock()
+    adminHolder.current = admin
+    const body = chargeSuccessBody(REFERENCE, { amount: 100 })
+    const res = await paystackWebhookPost(
+      new Request('http://localhost/api/webhooks/paystack', {
+        method: 'POST',
+        headers: { 'x-paystack-signature': sign(body) },
+        body,
+      }),
+    )
+
+    expect(res.status).toBe(409)
+    const json = (await res.json()) as { error?: string }
+    expect(json.error).toMatch(/amount/i)
+    expect(admin._update).not.toHaveBeenCalled()
   })
 })

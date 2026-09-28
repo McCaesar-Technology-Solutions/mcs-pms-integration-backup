@@ -24,6 +24,6 @@ Forking `app/(owner)` (or a second git repo for the PMS) would duplicate every d
 - New loaders need a fixture (or an explicit “unused on demo routes” note) in the same PR.
 - New actions go through the demo command guard.
 - Browser and server Supabase clients in demo are stubs even if a caller forgets a branch.
-- Marketing **Try the demo** always lands on a fresh role picker (`/?fresh=1`; `/` also clears a leftover persona).
+- The demo is invite-only. Marketing **Request a demo** opens the contact page. A signed `/invite?t=` link sets `demo_access`, then `/` clears a leftover persona.
 - Hobby demo deploys use `vercel.demo.json` (no hourly crons). Production `vercel.json` stays authoritative for Mojo.
 - Spec [2026-09-demo-adapter](../specs/2026-09-demo-adapter.md) is the implementation contract. Operator notes live in [docs/DEMO.md](../DEMO.md).

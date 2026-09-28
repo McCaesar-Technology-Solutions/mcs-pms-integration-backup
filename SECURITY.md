@@ -13,7 +13,7 @@ Use this table before relying on a control in production.
 | CSP | **Live** (or Report-Only) | Nonce + `strict-dynamic` in production — see `lib/security/csp.mjs`. Set `CSP_REPORT_ONLY=true` on staging. |
 | Security headers (`X-Frame-Options`, etc.) | **Live** | `getSecurityHeaders()` in `lib/security/csp.mjs` |
 | Supabase Auth + RBAC + RLS | **Live** | Middleware + `loadVerifiedStaffProfile` on mutations |
-| MFA (owner/manager/receptionist, production) | **Live** | SMS or email OTP. WhatsApp/Termii is optional and may be unset. |
+| MFA (owner/manager/receptionist) | **Live** | OTP plus `auth_mfa_ok()` (migration 094). The JWT `session_id` must match `mfa_verified_sessions` before other rows are visible. Technicians only when they turn MFA on. |
 | Password policy | **12+ chars (new passwords)** | Sign-in still accepts legacy passwords until reset |
 | Session cookies | **HttpOnly via Supabase** | `SameSite=Lax`; no 15-minute idle timeout in app |
 | Rate limiting | **Live** | Postgres `action_rate_limits` (not Redis). Auth, guest portal, MFA, website ingest/confirm/decline, iCal export. |
@@ -410,15 +410,15 @@ Before Production Deployment:
 - [x] Audit logging enabled (`audit_log`, guest ID view/export/erase)
 - [x] API keys in environment variables
 - [x] Health / ready endpoints
-- [x] MFA mandatory for owner/manager in production
+- [x] MFA mandatory for owner/manager/receptionist (`auth_mfa_ok()`, migration 094)
 - [x] Guest signed session tokens
 - [x] Notification fail-closed in production when providers unset
 - [x] Privacy policy published (`/privacy`)
 - [x] Terms of service published (`/terms`)
-- [ ] Backups tested and working (Supabase PITR on Pro)
-- [ ] Disaster recovery plan documented
-- [ ] GRA tax compliance verified with your accountant
-- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set in production (required)
+- [ ] Backups tested and working — procedure and blank sign-off in [docs/RECOVERY.md](docs/RECOVERY.md)
+- [x] Disaster recovery plan documented ([docs/RECOVERY.md](docs/RECOVERY.md): key rotation, freeze sign-in, 72-hour notice)
+- [ ] GRA tax compliance verified with your accountant ([docs/GRA-SIGNOFF.md](docs/GRA-SIGNOFF.md))
+- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set in production (required). `/api/ready` stays 503 until both are set and migration 098 is applied.
 
 ## Incident Response
 

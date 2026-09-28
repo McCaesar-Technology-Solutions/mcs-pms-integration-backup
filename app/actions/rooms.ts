@@ -90,7 +90,8 @@ export async function createRoom(input: {
     .eq('id', parsed.data.categoryId)
     .maybeSingle()
 
-  const { error } = await supabase.from('rooms').insert({
+  const admin = createAdminClient()
+  const { error } = await admin.from('rooms').insert({
     hotel_id: profile.hotel_id,
     number: parsed.data.number.trim(),
     floor: parsed.data.floor,
@@ -202,7 +203,8 @@ export async function updateRoom(
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
 
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('rooms')
     .update(payload)
     .eq('id', id)

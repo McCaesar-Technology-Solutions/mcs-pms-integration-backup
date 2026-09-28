@@ -10,3 +10,9 @@ Specs are the source of intent for the **full loop** (auth, money, schema, publi
 Short-loop work (copy, layout, help) does not need a spec file.
 
 Demo isolation, persona cookies, and the fixture adapter are full-loop: [2026-09-demo-adapter.md](2026-09-demo-adapter.md) (ADR 0007, **Implemented**).
+
+PostgREST session gate (MFA at the database, then money writes): [2026-09-postgrest-session-gate.md](2026-09-postgrest-session-gate.md) (ADR 0001, 0005, **In progress**).
+
+Paystack stays dark until the enablement checklist is signed: [2026-09-paystack-enablement.md](2026-09-paystack-enablement.md) (ADR 0003, **In progress**).
+
+Operator close (recovery note, ready check, restore and GRA sign-offs): [2026-09-operator-close.md](2026-09-operator-close.md) (ADR 0001, **In progress**).
