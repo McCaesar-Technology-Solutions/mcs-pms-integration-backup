@@ -9,6 +9,10 @@ import {
 import type { RoomOption } from '@/lib/data/dashboard'
 import { pageToOffset, totalPagesForCount } from '@/lib/data/pagination'
 import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import {
+  latestHotelInvoiceId,
+  limitInvoicesForReceptionist,
+} from '@/lib/billing/receptionist-invoice-scope'
 import { summarizeStayInvoices, visibleStayInvoices } from '@/lib/billing/stay-periods'
 import { folioSubtotalForStay, loadFolioSubtotalMap } from '@/lib/folio/batch-totals'
 import { reservationBalanceDue } from '@/lib/billing/reservation-payment'
@@ -441,7 +445,16 @@ export async function getReservationsPage(
       const totalCount = rows.length
       const offset = pageToOffset(page, pageSize)
       const pageRows = rows.slice(offset, offset + pageSize)
-      return finalizePage(pageRows, totalCount, page, pageSize, hotelId, admin, options)
+      return finalizePage(
+        pageRows,
+        totalCount,
+        page,
+        pageSize,
+        hotelId,
+        admin,
+        options,
+        profile.role,
+      )
     }
 
     if (shouldPinOccupyingStays(filters)) {
@@ -458,6 +471,7 @@ export async function getReservationsPage(
         hotelId,
         admin,
         options,
+        profile.role,
       )
     }
 
@@ -498,6 +512,7 @@ export async function getReservationsPage(
       hotelId,
       admin,
       options,
+      profile.role,
     )
   } catch (err) {
     console.error('[reservations-page] getReservationsPage failed:', err)
@@ -513,6 +528,7 @@ async function finalizePage(
   hotelId: string,
   admin: ReturnType<typeof tryCreateAdminClient>,
   options?: { includeReservationId?: string | null },
+  role?: string | null,
 ): Promise<ReservationsPageResult> {
   const includeId = options?.includeReservationId
   if (includeId && !pageRows.some((r) => r.id === includeId)) {
@@ -544,6 +560,8 @@ async function finalizePage(
     }
   >()
   if (admin && pageRows.length > 0) {
+    const latestInvoiceId =
+      role === 'receptionist' ? await latestHotelInvoiceId(admin, hotelId) : null
     const { data: invoiceRows } = await admin
       .from('invoices')
       .select(
@@ -567,7 +585,12 @@ async function finalizePage(
         billing_period_end: string | null
       }>
     >()
-    for (const inv of invoiceRows ?? []) {
+    const visibleInvoiceRows = limitInvoicesForReceptionist(
+      role,
+      invoiceRows ?? [],
+      latestInvoiceId,
+    )
+    for (const inv of visibleInvoiceRows) {
       if (!inv.reservation_id) continue
       const list = invoicesByReservation.get(inv.reservation_id) ?? []
       list.push({

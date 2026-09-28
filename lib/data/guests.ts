@@ -3,6 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoGuestsPage } from '@/lib/demo/page-data'
 import { revealStoredPortalPin } from '@/lib/guest/portal-pin-crypto'
+import {
+  latestHotelInvoiceId,
+  limitInvoicesForReceptionist,
+} from '@/lib/billing/receptionist-invoice-scope'
 import { summarizeStayInvoices, visibleStayInvoices } from '@/lib/billing/stay-periods'
 import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
@@ -65,6 +69,7 @@ async function mapGuestRows(
   hotelId: string,
   guests: GuestQueryRow[],
   reservations: DbReservation[],
+  role?: string | null,
 ): Promise<GuestRow[]> {
   const byGuest = new Map<string, DbReservation[]>()
   for (const res of reservations) {
@@ -132,13 +137,14 @@ async function mapGuestRows(
     }),
   )
 
-  return attachInvoiceBillTo(supabase, hotelId, sortGuestDirectory(rows))
+  return attachInvoiceBillTo(supabase, hotelId, sortGuestDirectory(rows), role)
 }
 
 async function attachInvoiceBillTo(
   supabase: Awaited<ReturnType<typeof createClient>>,
   hotelId: string,
   rows: GuestRow[],
+  role?: string | null,
 ): Promise<GuestRow[]> {
   const reservationIds = [
     ...new Set(rows.map((r) => r.reservationId).filter((id): id is string => Boolean(id))),
@@ -153,8 +159,11 @@ async function attachInvoiceBillTo(
     .eq('hotel_id', hotelId)
     .in('reservation_id', reservationIds)
 
-  const invoicesByReservation = new Map<string, NonNullable<typeof data>>()
-  for (const inv of data ?? []) {
+  const latestInvoiceId =
+    role === 'receptionist' ? await latestHotelInvoiceId(supabase, hotelId) : null
+  const visibleInvoices = limitInvoicesForReceptionist(role, data ?? [], latestInvoiceId)
+  const invoicesByReservation = new Map<string, typeof visibleInvoices>()
+  for (const inv of visibleInvoices) {
     if (!inv.reservation_id) continue
     const list = invoicesByReservation.get(inv.reservation_id) ?? []
     list.push(inv)
@@ -334,7 +343,7 @@ export async function getGuestsPage(options?: {
       hotelId,
       guestRows.map((g) => g.id),
     )
-    const rows = await mapGuestRows(supabase, hotelId, guestRows, reservations)
+    const rows = await mapGuestRows(supabase, hotelId, guestRows, reservations, profile.role)
     return paginateMappedGuests(rows, page, pageSize, status)
   }
 
@@ -370,6 +379,7 @@ export async function getGuestsPage(options?: {
       hotelId,
       (occupyingGuests ?? []) as unknown as GuestQueryRow[],
       await loadReservationsForGuests(supabase, hotelId, occupyingIds),
+      profile.role,
     )
     const occupyingSlice = occupyingMapped.slice(offset, offset + pageSize)
     const remaining = pageSize - occupyingSlice.length
@@ -396,6 +406,7 @@ export async function getGuestsPage(options?: {
           hotelId,
           otherRows.map((g) => g.id),
         ),
+        profile.role,
       )
       return {
         guests: [...occupyingSlice, ...otherMapped],
@@ -439,6 +450,7 @@ export async function getGuestsPage(options?: {
         hotelId,
         pageGuests.map((g) => g.id),
       ),
+      profile.role,
     ),
     totalCount,
     page,

@@ -23,6 +23,7 @@ import {
   taxSnapshotFromRates,
 } from '@/lib/tax'
 import { resolveInvoiceTaxId } from '@/lib/billing/ghana-card'
+import { latestHotelInvoiceId } from '@/lib/billing/receptionist-invoice-scope'
 import { getHotelTaxConfig, getHotelCheckInPaymentPolicy } from '@/lib/data/settings'
 import {
   getStayPaymentHistory,
@@ -295,6 +296,12 @@ export async function getStaffInvoiceExport(invoiceId: string): Promise<StaffInv
   }
 
   const admin = createAdminClient()
+  if (profile.role === 'receptionist') {
+    const latestId = await latestHotelInvoiceId(admin, profile.hotel_id)
+    if (latestId !== invoiceId) {
+      return { success: false, error: 'Invoice not found.' }
+    }
+  }
   const { data: row } = await admin
     .from('invoices')
     .select(
@@ -985,6 +992,12 @@ export async function getStayCollectContext(
     channelPrepaid,
   }).ok
 
+  const latestHotelInvoice =
+    profile.role === 'receptionist' ? await latestHotelInvoiceId(admin, profile.hotel_id) : null
+  const stayInvoices = visibleStayInvoices(summarizedStay.items).filter((item) =>
+    profile.role === 'receptionist' ? item.id === latestHotelInvoice : true,
+  )
+
   return {
     success: true,
     data: {
@@ -1001,8 +1014,11 @@ export async function getStayCollectContext(
       stayPaid: amountPaid,
       stayBalance: invoiceBalanceDue(invoiceTotal, amountPaid),
       periodLabel,
-      stayInvoices: visibleStayInvoices(summarizedStay.items),
-      collectInvoiceId: summarizedStay.collectInvoiceId,
+      stayInvoices,
+      collectInvoiceId:
+        profile.role === 'receptionist'
+          ? (stayInvoices[0]?.id ?? null)
+          : summarizedStay.collectInvoiceId,
     },
   }
 }

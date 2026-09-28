@@ -1,6 +1,7 @@
 import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { staffRoutePrefix } from '@/lib/dashboard/search-hrefs'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
+import { latestHotelInvoiceId } from '@/lib/billing/receptionist-invoice-scope'
 import { createClient } from '@/lib/supabase/server'
 import type { Profile } from '@/types'
 import { isRedactedGuestName } from '@/lib/guests/guest-directory'
@@ -193,10 +194,13 @@ export async function searchGlobal(
           .select('id, guest_name, invoice_number, total_amount, payment_status')
           .eq('hotel_id', hotelId)
           .or(`guest_name.ilike.${pattern},invoice_number.ilike.${pattern}`)
-          .order('created_at', { ascending: false })
+          .order('issued_at', { ascending: false })
           .limit(perKind)
 
+        const latestInvoiceId =
+          role === 'receptionist' ? await latestHotelInvoiceId(supabase, hotelId) : null
         for (const row of data ?? []) {
+          if (role === 'receptionist' && row.id !== latestInvoiceId) continue
           const invNum = formatInvoiceNumber(row)
           results.push({
             id: `inv-${row.id}`,

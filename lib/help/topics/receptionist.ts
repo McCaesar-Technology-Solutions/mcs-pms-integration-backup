@@ -115,7 +115,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
       'Or collect before check-in: open a confirmed booking → Collect payment before check-in.',
       'For guests already in house without an invoice: Guests → open guest → Generate stay invoice & collect (uses their check-in dates).',
       'Use Issue invoice & collect on the reservation if anything remains unpaid mid-stay — reception marks the stay paid when issuing.',
-      'Each extension has its own invoice. Open Stay invoices on the reservation or guest card to print the original stay bill anytime — it is not rewritten.',
+      'You can open only the most recently issued invoice for the property. Older bills stay with the manager and owner.',
       'Ask a manager or owner if the guest needs a discount, an unpaid invoice document, or an ad-hoc (non-stay) bill.',
       'Tax is optional — check “Include Ghana tax” when you need a GRA tax invoice.',
       'Choose payment method; payment is recorded when you issue from reception. Print or WhatsApp the bill.',
@@ -145,7 +145,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
     steps: [
       'Check-in creates one stay invoice for the original dates only.',
       'Extend stay issues a unique invoice for the extra nights. The original number, dates, and room total do not change.',
-      'On Reservations (Payment) or the guest card, Stay invoices lists every bill. View, Print, or WhatsApp any row — including a paid original after departure.',
+      'Stay invoices on a reservation shows only the property’s latest invoice, and only when that bill belongs to the stay. Managers and owners can open earlier bills.',
       'In collect or print, Choose invoice to print switches the PDF. Stay total is informational, not a merged bill.',
       'Payments apply to the oldest unpaid invoice first. Folio extras go on the latest invoice at checkout.',
       'If the stay was extended before unique invoices existed, Reservations or the guest card may show Split invoices from stay history. That rebuilds Stay + Extension from logged dates. Amounts are recalculated from today’s rate. The original invoice number stays on the first period.',

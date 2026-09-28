@@ -418,7 +418,7 @@ Before Production Deployment:
 - [ ] Backups tested and working — procedure and blank sign-off in [docs/RECOVERY.md](docs/RECOVERY.md)
 - [x] Disaster recovery plan documented ([docs/RECOVERY.md](docs/RECOVERY.md): key rotation, freeze sign-in, 72-hour notice)
 - [ ] GRA tax compliance verified with your accountant ([docs/GRA-SIGNOFF.md](docs/GRA-SIGNOFF.md))
-- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set in production (required). `/api/ready` stays 503 until both are set and migration 098 is applied.
+- [ ] `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` set in production (required). `/api/ready` stays 503 until both are set and migration 099 is applied.
 
 ## Incident Response
 

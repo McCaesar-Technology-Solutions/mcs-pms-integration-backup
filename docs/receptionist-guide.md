@@ -244,7 +244,9 @@ You cannot see staff badges or attendance.
 
 There is no Billing item in the receptionist menu. Work from **Reservations** or the guest card.
 
-- View stay invoices, record **full or partial payments**, print PDF, send via **WhatsApp**. After an extension, print the original stay bill from **Stay invoices** on the reservation or guest card.
+You can see only the **most recently issued invoice** for the property. Earlier stay and extension bills stay with the manager and owner.
+
+- View that invoice, record **full or partial payments**, print PDF, send via **WhatsApp**.
 - At **check-in**, the collect dialog shows the hotel **minimum payment** (e.g. 50%) with quick actions **Pay balance** and **Pay minimum**. You cannot skip below the minimum — ask a manager to waive if needed.
 - **Payment history** on the collect dialog lists every amount recorded against the stay.
 - Issue / refresh a stay invoice from the reservation — record the amount collected (full or partial).

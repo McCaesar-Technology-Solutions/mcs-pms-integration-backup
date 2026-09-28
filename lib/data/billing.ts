@@ -3,7 +3,9 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import { stayNights } from '@/lib/stays/helpers'
+import { pickLatestIssuedInvoice } from '@/lib/billing/receptionist-invoice-scope'
 import { stayInvoiceDisplayDates, summarizeStayInvoices } from '@/lib/billing/stay-periods'
+import { getDemoStaffRole } from '@/lib/demo/session'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoInvoicesData } from '@/lib/demo/page-data'
 import type { DbInvoice } from '@/types'
@@ -34,7 +36,11 @@ export async function getInvoicesData(
 ): Promise<InvoiceWithRoom[]> {
   {
     const demo = demoRead(() => getDemoInvoicesData(limit))
-    if (isDemoHit(demo)) return demo
+    if (isDemoHit(demo)) {
+      if ((await getDemoStaffRole()) !== 'receptionist') return demo
+      const latest = pickLatestIssuedInvoice(demo)
+      return latest ? [latest] : []
+    }
   }
 
   const profile = await getProfile()
@@ -50,9 +56,13 @@ export async function getInvoicesData(
     .order('issued_at', { ascending: false })
     .limit(clampLimit(limit))
 
-  const rows = (data ?? []) as unknown as InvoiceQueryRow[]
+  let rows = (data ?? []) as unknown as InvoiceQueryRow[]
   const includeId = options?.includeId
-  if (includeId && !rows.some((row) => row.id === includeId)) {
+  if (
+    profile.role !== 'receptionist' &&
+    includeId &&
+    !rows.some((row) => row.id === includeId)
+  ) {
     const { data: extra } = await supabase
       .from('invoices')
       .select('*, reservations(check_in, check_out, rooms(number, room_categories(name)))')
@@ -60,6 +70,10 @@ export async function getInvoicesData(
       .eq('id', includeId)
       .maybeSingle()
     if (extra) rows.unshift(extra as unknown as InvoiceQueryRow)
+  }
+  if (profile.role === 'receptionist') {
+    const latest = pickLatestIssuedInvoice(rows)
+    rows = latest ? [latest] : []
   }
   const guestIds = [...new Set(rows.map((r) => r.guest_id).filter(Boolean))] as string[]
   const phoneByGuestId = new Map<string, string | null>()

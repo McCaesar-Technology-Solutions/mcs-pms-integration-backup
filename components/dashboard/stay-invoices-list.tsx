@@ -63,9 +63,11 @@ export function StayInvoicesList({
     <div className="space-y-2">
       <div>
         <p className="text-xs font-medium text-muted-foreground">Stay invoices</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Each row is its own bill. The original stay invoice stays printable after an extension.
-        </p>
+        {invoices.length > 1 && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Each row is its own bill. The original stay invoice stays printable after an extension.
+          </p>
+        )}
       </div>
       <ul className="soft-list">
         {invoices.map((invoice) => {

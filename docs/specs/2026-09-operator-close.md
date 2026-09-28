@@ -18,11 +18,11 @@ Production can report ready while Sentry is unset and while migrations 094–097
 ## Acceptance criteria
 
 - [x] [docs/RECOVERY.md](../RECOVERY.md) names who rotates keys, who freezes sign-in, and the 72-hour notice path.
-- [x] Production `/api/ready` returns 503 when `SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN` is missing, or when `app_schema_revision()` is not `098`.
+- [x] Production `/api/ready` returns 503 when `SENTRY_DSN` or `NEXT_PUBLIC_SENTRY_DSN` is missing, or when `app_schema_revision()` is not `099`.
 - [ ] A backup is restored to a staging project and the reservation id in the RECOVERY log is readable. Operator fills that table.
 - [ ] The accountant fills [docs/GRA-SIGNOFF.md](../GRA-SIGNOFF.md).
 
 ## Test plan
 
 - Unit: `tests/env.test.ts` rejects production env without both Sentry DSNs. `tests/ready.test.ts` returns 503 when the schema revision is behind.
-- After applying migration 098 on the live project, `GET /api/ready` is 200 only when both Sentry DSNs are set.
+- After applying migration 099 on the live project, `GET /api/ready` is 200 only when both Sentry DSNs are set.

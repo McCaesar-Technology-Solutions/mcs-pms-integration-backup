@@ -30,7 +30,7 @@ describe('GET /api/ready', () => {
     hotelsLimit.mockReset()
     hotelsLimit.mockResolvedValue({ error: null })
     rpc.mockReset()
-    rpc.mockResolvedValue({ data: '098', error: null })
+    rpc.mockResolvedValue({ data: '099', error: null })
   })
 
   it('is ready when the schema revision matches', async () => {
@@ -38,7 +38,7 @@ describe('GET /api/ready', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as { status: string; schema: string }
     expect(body.status).toBe('ready')
-    expect(body.schema).toBe('098')
+    expect(body.schema).toBe('099')
   })
 
   it('is not ready when migrations are behind', async () => {

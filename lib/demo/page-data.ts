@@ -45,6 +45,7 @@ import type { PeriodAuditRow } from '@/app/actions/period-audit'
 import type { PeriodAuditType } from '@/lib/audits/period'
 import type { CommissionEntryRow, EmployeeCompensationRow } from '@/lib/payroll/types'
 import { staffRoutePrefix } from '@/lib/dashboard/search-hrefs'
+import { pickLatestIssuedInvoice } from '@/lib/billing/receptionist-invoice-scope'
 import type {
   AccessCredentialRow,
   AccessDeviceRow,
@@ -1419,7 +1420,10 @@ export function searchDemoGlobal(
       href: `${prefix}/rooms?open=${room.id}`,
     })
   }
+  const latestDemoInvoice =
+    profile.role === 'receptionist' ? pickLatestIssuedInvoice(DEMO_INVOICES) : null
   for (const inv of DEMO_INVOICES) {
+    if (latestDemoInvoice && inv.id !== latestDemoInvoice.id) continue
     const label = inv.invoice_number ?? inv.id
     if (!label.toLowerCase().includes(q) && !inv.guest_name.toLowerCase().includes(q)) continue
     results.push({

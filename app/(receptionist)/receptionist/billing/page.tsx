@@ -21,7 +21,7 @@ export default async function ReceptionistBillingPage({
       <PageHeader
         badge="Finance"
         title="Billing"
-        description="Issue stay invoices, record payments, and share guest bills. You can void a mistaken paid flag; refunds and ad-hoc (non-stay) bills stay with the owner or manager."
+        description="Only the most recently issued invoice for this property is shown. Record a payment, print, or WhatsApp that bill. Refunds and older invoices stay with the owner or manager."
       />
 
       <BillingOverview

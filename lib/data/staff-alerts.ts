@@ -6,6 +6,7 @@ import { isPendingCompletion, needsGuestCompletionApproval } from '@/lib/complai
 import { loadGuestConversations } from '@/lib/data/guest-conversations'
 import { loadStaffConversations } from '@/lib/data/staff-conversations'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
+import { latestHotelInvoiceId } from '@/lib/billing/receptionist-invoice-scope'
 import { createClient } from '@/lib/supabase/server'
 import { ARRIVING_STATUSES, DEPARTING_STATUSES, OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
@@ -175,13 +176,21 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       teamConversations,
     ] = await Promise.all([
     includeBilling
-      ? supabase
-          .from('invoices')
-          .select('id, guest_name, invoice_number, total_amount, due_at, payment_status')
-          .eq('hotel_id', hotelId)
-          .in('payment_status', ['pending', 'overdue'])
-          .order('due_at')
-          .limit(12)
+      ? role === 'receptionist'
+        ? supabase
+            .from('invoices')
+            .select('id, guest_name, invoice_number, total_amount, due_at, payment_status')
+            .eq('hotel_id', hotelId)
+            .order('issued_at', { ascending: false, nullsFirst: false })
+            .order('id', { ascending: false })
+            .limit(1)
+        : supabase
+            .from('invoices')
+            .select('id, guest_name, invoice_number, total_amount, due_at, payment_status')
+            .eq('hotel_id', hotelId)
+            .in('payment_status', ['pending', 'overdue'])
+            .order('due_at')
+            .limit(12)
       : Promise.resolve({ data: [] }),
     includeFrontDesk
       ? supabase
@@ -265,7 +274,18 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     }
   }
 
+  const latestInvoiceId =
+    role === 'receptionist' ? await latestHotelInvoiceId(supabase, hotelId) : null
+
   for (const inv of invoicesRes.data ?? []) {
+    if (role === 'receptionist' && inv.id !== latestInvoiceId) continue
+    if (
+      role === 'receptionist' &&
+      inv.payment_status !== 'pending' &&
+      inv.payment_status !== 'overdue'
+    ) {
+      continue
+    }
     const due = inv.due_at?.slice(0, 10) ?? today
     const overdue = due < today
     items.push({

@@ -16,3 +16,5 @@ PostgREST session gate (MFA at the database, then money writes): [2026-09-postgr
 Paystack stays dark until the enablement checklist is signed: [2026-09-paystack-enablement.md](2026-09-paystack-enablement.md) (ADR 0003, **In progress**).
 
 Operator close (recovery note, ready check, restore and GRA sign-offs): [2026-09-operator-close.md](2026-09-operator-close.md) (ADR 0001, **In progress**).
+
+Receptionist invoice visibility (latest issued invoice only): [2026-09-receptionist-latest-invoice.md](2026-09-receptionist-latest-invoice.md) (ADR 0001, 0005, **In progress**).
