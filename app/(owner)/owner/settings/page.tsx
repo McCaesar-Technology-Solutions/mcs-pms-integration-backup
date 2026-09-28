@@ -137,7 +137,13 @@ export default async function SettingsPage() {
                 Add a property first to configure alerts.
               </p>
             ),
-          activity: <AuditLogPanel entries={auditLog} viewerRole="owner" />,
+          activity: (
+            <AuditLogPanel
+              entries={auditLog}
+              viewerRole="owner"
+              hotelName={hotelSettings?.name ?? ''}
+            />
+          ),
         }}
       />
     </div>

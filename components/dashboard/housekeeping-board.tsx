@@ -14,10 +14,11 @@ interface HousekeepingBoardProps {
   canManage?: boolean
   currentUserId?: string
   highlightTaskId?: string
+  hotelName?: string
 }
 
 export function HousekeepingBoard(props: HousekeepingBoardProps) {
-  const { highlightTaskId, ...boardProps } = props
+  const { highlightTaskId, hotelName, ...boardProps } = props
   const [view, setView] = useState<'kanban' | 'list'>(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches ? 'list' : 'kanban',
   )
@@ -67,7 +68,7 @@ export function HousekeepingBoard(props: HousekeepingBoardProps) {
       </div>
 
       {view === 'kanban' ? (
-        <HousekeepingKanban {...boardProps} />
+        <HousekeepingKanban {...boardProps} hotelName={hotelName} />
       ) : (
         <HousekeepingTableView {...boardProps} />
       )}

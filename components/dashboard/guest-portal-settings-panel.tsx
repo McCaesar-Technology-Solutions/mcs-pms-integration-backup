@@ -140,7 +140,7 @@ export function GuestPortalSettingsPanel({
       <div className="surface-card-accent" />
       <div className="surface-card-header">
         <div className="flex items-center gap-2">
-          <Globe className="h-5 w-5 text-[#3C216C]" />
+          <Globe className="h-5 w-5 text-[var(--brand-action)]" />
           <div>
             <h3 className="text-lg font-semibold text-foreground">Guest portal experience</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -222,7 +222,7 @@ export function GuestPortalSettingsPanel({
                 <button
                   type="submit"
                   disabled={pending}
-                  className="rounded-xl bg-[#3C216C] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  className="rounded-xl bg-[var(--brand-action)] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {pending ? 'Saving…' : 'Save property info'}
                 </button>
@@ -255,7 +255,7 @@ export function GuestPortalSettingsPanel({
                             type="button"
                             onClick={() => handleSaveGuide(item.id)}
                             disabled={pending}
-                            className="rounded-lg bg-[#3C216C] px-3 py-1.5 text-xs font-semibold text-white"
+                            className="rounded-lg bg-[var(--brand-action)] px-3 py-1.5 text-xs font-semibold text-white"
                           >
                             Save
                           </button>
@@ -271,7 +271,7 @@ export function GuestPortalSettingsPanel({
                     ) : (
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-sm font-semibold text-[#3C216C]">{item.title}</p>
+                          <p className="text-sm font-semibold text-[var(--brand-action)]">{item.title}</p>
                           <p className="mt-1 text-sm text-foreground">{item.body}</p>
                         </div>
                         {canEdit && (
@@ -283,7 +283,7 @@ export function GuestPortalSettingsPanel({
                                 setEditTitle(item.title)
                                 setEditBody(item.body)
                               }}
-                              className="rounded-lg p-2 text-[#3C216C] hover:bg-[#3C216C]/5"
+                              className="rounded-lg p-2 text-[var(--brand-action)] hover:bg-[var(--brand-action)]/5"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -321,7 +321,7 @@ export function GuestPortalSettingsPanel({
                   <button
                     type="submit"
                     disabled={pending || newGuideTitle.trim().length < 2}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#3C216C] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-action)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" />
                     Add guide section

@@ -98,7 +98,7 @@ export function StaffComplaintModal({ open, onClose, onCreated }: StaffComplaint
   return (
     <CenteredModal open={open} onClose={onClose} aria-label="Log a complaint">
       <ModalHeader onClose={onClose}>
-        <h2 className="font-display text-xl font-semibold text-[#3C216C]">Log a complaint</h2>
+        <h2 className="font-display text-xl font-semibold text-[var(--brand-action)]">Log a complaint</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Record an issue reported by a guest or found during operations.
         </p>

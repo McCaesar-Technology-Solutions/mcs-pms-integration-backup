@@ -7,6 +7,7 @@ import { getVerifiedProfile } from '@/lib/auth/get-profile'
 import { getDashboardData } from '@/lib/data/dashboard'
 import { getStaffData } from '@/lib/data/staff'
 import { getHousekeepingTasks } from '@/lib/data/housekeeping'
+import { getActiveHotelName } from '@/lib/data/settings'
 import { loginPath } from '@/lib/auth/paths'
 
 export default async function MobileHousekeepingPage() {
@@ -21,10 +22,11 @@ export default async function MobileHousekeepingPage() {
     redirect(loginPath())
   }
 
-  const [{ roomOptions }, { staff }, tasks] = await Promise.all([
+  const [{ roomOptions }, { staff }, tasks, hotelName] = await Promise.all([
     getDashboardData(),
     getStaffData(),
     getHousekeepingTasks(),
+    getActiveHotelName(),
   ])
 
   const assignableStaff = staff
@@ -61,6 +63,7 @@ export default async function MobileHousekeepingPage() {
           staff={assignableStaff}
           canManage={['owner', 'manager', 'receptionist'].includes(profile.role)}
           currentUserId={profile.id}
+          hotelName={hotelName}
         />
       </MobileRealtimeShell>
     </div>

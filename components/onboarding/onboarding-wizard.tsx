@@ -158,7 +158,7 @@ export function OnboardingWizard({ step, ownerName, property, compliance }: Onbo
 
       <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-2xl backdrop-blur-md">
         {showLoader && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[#22124C]/85 px-6 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-[var(--brand-menu)]/85 px-6 backdrop-blur-sm animate-in fade-in duration-200">
             <Loader2 className="h-10 w-10 animate-spin text-[#D4A62E]" aria-hidden />
             <p className="text-center text-sm font-medium text-white/90">
               {loadingMessage ?? 'Loading next step…'}
@@ -289,7 +289,7 @@ function StepIndicator({
                 className={cn(
                   'flex h-5 w-5 items-center justify-center rounded-full text-[10px]',
                   done && 'bg-emerald-500 text-white',
-                  active && 'bg-[#D4A62E] text-[#22124C]',
+                  active && 'bg-[#D4A62E] text-[var(--brand-menu)]',
                   !done && !active && 'bg-white/10 text-white/50',
                 )}
               >
@@ -318,7 +318,7 @@ function PrimaryButton({
     <button
       type={type}
       className={cn(
-        'inline-flex h-11 min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4A62E] px-6 text-sm font-semibold text-[#22124C] shadow-lg shadow-[#D4A62E]/30 transition-all hover:bg-[#E8C45A] hover:shadow-[#D4A62E]/45 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex h-11 min-w-[160px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4A62E] px-6 text-sm font-semibold text-[var(--brand-menu)] shadow-lg shadow-[#D4A62E]/30 transition-all hover:bg-[#E8C45A] hover:shadow-[#D4A62E]/45 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60',
         className,
       )}
       disabled={pending || props.disabled}

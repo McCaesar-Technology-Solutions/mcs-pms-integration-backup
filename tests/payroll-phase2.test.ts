@@ -111,11 +111,11 @@ describe('remittance CSV builders', () => {
 
   it('builds PAYE and SSNIT CSVs with staff rows', () => {
     const paye = buildPayeWithholdingCsv({ hotelName: 'MoJo', run, lines })
-    expect(paye.some((row) => row.includes('PAYE withholding'))).toBe(true)
-    expect(paye.some((row) => row[0] === 'Ama')).toBe(true)
+    expect(paye[0][0]).toBe('Hotel')
+    expect(paye[1]).toEqual(expect.arrayContaining(['MoJo', 'Ama', 'C123', '50.00']))
 
     const ssnit = buildSsnitRemittanceCsv({ hotelName: 'MoJo', run, lines })
-    expect(ssnit.some((row) => row.includes('SSNIT remittance'))).toBe(true)
-    expect(ssnit.some((row) => row[0] === 'Ama' && row.includes('SN1'))).toBe(true)
+    expect(ssnit[0][0]).toBe('Hotel')
+    expect(ssnit[1]).toEqual(expect.arrayContaining(['Ama', 'SN1', '370.00']))
   })
 })

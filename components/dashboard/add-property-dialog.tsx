@@ -198,7 +198,7 @@ export function AddPropertyDialog({ open, onClose }: AddPropertyDialogProps) {
             <button
               type="submit"
               disabled={pending || !form.name.trim() || !form.city.trim() || !form.address.trim()}
-              className="flex-1 rounded-lg bg-[#3C216C] py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:bg-[#4c2a85] hover:shadow-elevation-2 disabled:opacity-50"
+              className="flex-1 rounded-lg bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:bg-[var(--brand-action-deep)] hover:shadow-elevation-2 disabled:opacity-50"
             >
               {pending ? 'Adding…' : 'Add property'}
             </button>

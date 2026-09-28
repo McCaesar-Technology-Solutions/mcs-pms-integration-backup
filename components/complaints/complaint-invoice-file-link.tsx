@@ -35,7 +35,7 @@ export function ComplaintInvoiceFileLink({ complaintId, fileName }: ComplaintInv
         Uploaded invoice
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <FileText className="h-4 w-4 shrink-0 text-[#3C216C]" />
+        <FileText className="h-4 w-4 shrink-0 text-[var(--brand-action)]" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
           {fileName}
         </span>
@@ -43,7 +43,7 @@ export function ComplaintInvoiceFileLink({ complaintId, fileName }: ComplaintInv
           type="button"
           onClick={handleDownload}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#3C216C]/10 px-3 py-1.5 text-xs font-semibold text-[#3C216C] hover:bg-[#3C216C]/15 disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-action)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-action)]/15 disabled:opacity-60"
         >
           <Download className="h-3.5 w-3.5" />
           {loading ? 'Opening…' : 'View / download'}

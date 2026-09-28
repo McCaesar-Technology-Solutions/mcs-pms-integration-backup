@@ -104,9 +104,9 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
       <div className="surface-card overflow-hidden p-6">
         <div className="mb-4 flex items-center gap-2">
           {isSms ? (
-            <Smartphone className="h-5 w-5 text-[#3C216C]" />
+            <Smartphone className="h-5 w-5 text-[var(--brand-action)]" />
           ) : (
-            <Mail className="h-5 w-5 text-[#3C216C]" />
+            <Mail className="h-5 w-5 text-[var(--brand-action)]" />
           )}
           <h3 className="text-lg font-semibold text-foreground">
             Set up {MFA_METHOD_LABELS[setupMethod].toLowerCase()} verification
@@ -117,7 +117,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
             ? "We'll send a 6-digit code via SMS when you sign in. Add your number below if needed."
             : "We'll email a 6-digit code to your account address when you sign in. Enter the code we send to finish setup."}
         </p>
-        <div className="rounded-xl bg-[#22124C] p-5">
+        <div className="rounded-xl bg-[var(--brand-menu)] p-5">
           {isSms ? (
             <MfaSmsForm nextPath={nextPath} mode="setup" />
           ) : (
@@ -156,14 +156,14 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
     return (
       <div className="surface-card overflow-hidden p-6">
         <div className="mb-4 flex items-center gap-2">
-          <Shield className="h-5 w-5 text-[#3C216C]" />
+          <Shield className="h-5 w-5 text-[var(--brand-action)]" />
           <h3 className="text-lg font-semibold text-foreground">Verify this sign-in</h3>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
           Two-factor sign-in is enabled. Enter the code we send to your{' '}
           {method === 'sms' ? 'phone' : 'email'} to continue using the app.
         </p>
-        <div className="rounded-xl bg-[#22124C] p-5">
+        <div className="rounded-xl bg-[var(--brand-menu)] p-5">
           <MfaVerifyForm nextPath={nextPath} />
         </div>
       </div>
@@ -174,7 +174,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
     <div className="surface-card overflow-hidden">
       <div className="surface-card-accent" />
       <div className="surface-card-header flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3C216C]/10 text-[#3C216C]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)]/10 text-[var(--brand-action)]">
           {enabled ? <ShieldCheck className="h-5 w-5" /> : <Shield className="h-5 w-5" />}
         </div>
         <div>
@@ -216,7 +216,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
               <button
                 type="button"
                 onClick={() => void startSetup('sms')}
-                className="text-sm font-semibold text-[#3C216C] hover:underline"
+                className="text-sm font-semibold text-[var(--brand-action)] hover:underline"
               >
                 Add phone number
               </button>
@@ -227,7 +227,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
                   <button
                     type="button"
                     onClick={() => void startSetup('email')}
-                    className="text-sm font-semibold text-[#3C216C] hover:underline"
+                    className="text-sm font-semibold text-[var(--brand-action)] hover:underline"
                   >
                     Switch to email
                   </button>
@@ -236,7 +236,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
                   <button
                     type="button"
                     onClick={() => void startSetup('sms')}
-                    className="text-sm font-semibold text-[#3C216C] hover:underline"
+                    className="text-sm font-semibold text-[var(--brand-action)] hover:underline"
                   >
                     Switch to phone (SMS)
                   </button>
@@ -251,7 +251,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
               <button
                 type="button"
                 onClick={() => void startSetup('sms')}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#3C216C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4c2a85]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-action)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-action-deep)]"
               >
                 <Smartphone className="h-4 w-4" />
                 Enable SMS
@@ -260,7 +260,7 @@ export function MfaSettingsCard({ role, returnPath }: MfaSettingsCardProps) {
                 type="button"
                 onClick={() => void startSetup('email')}
                 disabled={!hasEmail}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#3C216C]/30 bg-background px-4 py-2.5 text-sm font-semibold text-[#3C216C] hover:bg-[#3C216C]/5 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--brand-action)]/30 bg-background px-4 py-2.5 text-sm font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-action)]/5 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Mail className="h-4 w-4" />
                 Enable email

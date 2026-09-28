@@ -3,7 +3,7 @@
 import { Copy, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvDate, csvFilename, downloadCsv } from '@/lib/export/download-csv'
 import { complaintRef, copyToClipboard } from '@/lib/export/entity-refs'
 import type { Complaint } from '@/types'
 
@@ -16,6 +16,7 @@ interface ComplaintsBulkBarProps {
   onClear: () => void
   roomNumberOf: (c: Complaint) => string | null
   guestNameOf: (c: Complaint) => string | null
+  hotelName?: string
 }
 
 export function ComplaintsBulkBar({
@@ -23,6 +24,7 @@ export function ComplaintsBulkBar({
   onClear,
   roomNumberOf,
   guestNameOf,
+  hotelName = '',
 }: ComplaintsBulkBarProps) {
   if (selected.length === 0) return null
 
@@ -40,12 +42,12 @@ export function ComplaintsBulkBar({
       formatLabel(c.category),
       roomNumberOf(c) ?? '',
       guestNameOf(c) ?? '',
-      c.status ?? '',
-      c.priority ?? '',
+      formatLabel(c.status ?? ''),
+      formatLabel(c.priority ?? ''),
       c.description,
-      c.submitted_at ?? '',
+      csvDate(c.submitted_at),
     ])
-    downloadCsv(`complaints-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'complaints'), [header, ...rows])
     toast.success(`Exported ${selected.length} complaint${selected.length === 1 ? '' : 's'}`)
   }
 

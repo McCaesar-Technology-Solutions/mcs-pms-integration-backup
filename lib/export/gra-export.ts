@@ -1,29 +1,30 @@
 import { jsPDF } from 'jspdf'
 import type { DbInvoice } from '@/types'
 import type { ExportHotelInfo } from '@/lib/export/types'
+import { csvMoney, csvPeriodFilename, downloadCsv, rowsToCsv } from '@/lib/export/download-csv'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import type { GraReportRow } from '@/lib/data/gra-reports'
 
 function money(value: number): string {
-  return value.toFixed(2)
+  return csvMoney(value)
 }
 
-function csvEscape(value: string): string {
-  if (value.includes(',') || value.includes('"') || value.includes('\n')) {
-    return `"${value.replace(/"/g, '""')}"`
-  }
-  return value
+function labelStatus(value: string | null | undefined): string {
+  if (!value) return ''
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function downloadBlob(filename: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: mime })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
+function graPeriodFile(hotelName: string, yearMonth: string): string {
+  return csvPeriodFilename(hotelName, `GRA-${yearMonth}.csv`)
+}
+
+function sumDisplayedMoney(lineRows: string[][], index: number): string {
+  const cents = lineRows.reduce(
+    (acc, line) => acc + Math.round(Number(line[index] || 0) * 100),
+    0,
+  )
+  return money(cents / 100)
 }
 
 function invoicesForPeriod(invoices: DbInvoice[], yearMonth: string): DbInvoice[] {
@@ -46,9 +47,9 @@ const CSV_HEADER = [
   'Total',
   'Payment Status',
   'Payment Method',
-].join(',')
+]
 
-function invoiceToCsvRow(inv: DbInvoice): string {
+function invoiceToCsvRow(inv: DbInvoice): string[] {
   const num = formatInvoiceNumber(inv)
   const issued = inv.issued_at ? inv.issued_at.slice(0, 10) : ''
   const method = inv.payment_method
@@ -68,67 +69,59 @@ function invoiceToCsvRow(inv: DbInvoice): string {
     money(inv.elevy_amount ?? 0),
     money(inv.tourism_levy_amount ?? 0),
     money(inv.total_amount ?? 0),
-    inv.payment_status ?? '',
+    labelStatus(inv.payment_status),
     method,
   ]
-    .map((v) => csvEscape(String(v)))
-    .join(',')
 }
 
-function summaryCsvRow(report: GraReportRow): string {
-  return [
-    '',
-    'SUMMARY',
-    '',
-    '',
-    report.month,
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    '',
-    money(report.totalRevenue),
-    '',
-    '',
-  ].join(',')
+const MONEY_COLUMNS = [5, 6, 7, 8, 9, 10, 11, 12] as const
+
+function totalsCsvRow(lineRows: string[][]): string[] {
+  const row = Array<string>(CSV_HEADER.length).fill('')
+  row[0] = 'Total'
+  for (const index of MONEY_COLUMNS) {
+    row[index] = sumDisplayedMoney(lineRows, index)
+  }
+  return row
+}
+
+function graCsvRows(report: GraReportRow, invoices: DbInvoice[]): string[][] {
+  const lineRows = invoicesForPeriod(invoices, report.yearMonth).map(invoiceToCsvRow)
+  return [CSV_HEADER, ...lineRows, totalsCsvRow(lineRows)]
 }
 
 export function downloadGraCsv(
   report: GraReportRow,
   invoices: DbInvoice[],
+  hotelName = '',
 ): void {
-  const periodInvoices = invoicesForPeriod(invoices, report.yearMonth)
-  const rows = periodInvoices.map(invoiceToCsvRow)
-  const content = [CSV_HEADER, ...rows, '', summaryCsvRow(report)].join('\n')
-  downloadBlob(`GRA-${report.yearMonth}.csv`, content, 'text/csv;charset=utf-8')
+  downloadCsv(graPeriodFile(hotelName, report.yearMonth), graCsvRows(report, invoices))
 }
 
-function buildGraCsvContent(report: GraReportRow, invoices: DbInvoice[]): string {
-  const periodInvoices = invoicesForPeriod(invoices, report.yearMonth)
-  const rows = periodInvoices.map(invoiceToCsvRow)
-  return [CSV_HEADER, ...rows, '', summaryCsvRow(report)].join('\n')
+export function buildGraCsvContent(report: GraReportRow, invoices: DbInvoice[]): string {
+  return rowsToCsv(graCsvRows(report, invoices))
 }
 
 export async function downloadGraAllZip(
   reports: GraReportRow[],
   invoices: DbInvoice[],
+  filename = `GRA-all-periods-${new Date().getFullYear()}.zip`,
+  hotelName = '',
 ): Promise<void> {
   const JSZip = (await import('jszip')).default
   const zip = new JSZip()
 
   for (const report of reports) {
-    zip.file(`GRA-${report.yearMonth}.csv`, buildGraCsvContent(report, invoices))
+    zip.file(graPeriodFile(hotelName, report.yearMonth), buildGraCsvContent(report, invoices))
   }
 
   const blob = await zip.generateAsync({ type: 'blob' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `GRA-all-periods-${new Date().getFullYear()}.zip`
+  a.download = filename
   a.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 export function downloadGraPdf(

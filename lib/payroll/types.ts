@@ -103,6 +103,8 @@ export interface PayRunLineRow {
   ssnitEmployee: number
   ssnitEmployer: number
   paye: number
+  /** Provident folded into deductions. Omitted on older payloads; treat as 0. */
+  provident?: number
   netPay: number
   status: PayLineStatus
   overrideReason: string | null

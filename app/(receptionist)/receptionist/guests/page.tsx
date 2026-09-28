@@ -4,6 +4,7 @@ import { PropertyPortalQrPanel } from '@/components/guest/property-portal-qr-pan
 import { RegisterInHouseGuestCta } from '@/components/guest/register-in-house-guest'
 import { WalkInCheckInCta } from '@/components/guest/walk-in-check-in-cta'
 import { getGuestsPage, parseGuestDirectoryFilter } from '@/lib/data/guests'
+import { getActiveHotelName } from '@/lib/data/settings'
 import { parsePageParam } from '@/lib/data/pagination'
 
 export default async function ReceptionistGuestsPage({
@@ -14,7 +15,10 @@ export default async function ReceptionistGuestsPage({
   const { q, open, page: pageParam, status: statusParam } = await searchParams
   const page = parsePageParam(pageParam)
   const status = parseGuestDirectoryFilter(statusParam)
-  const guestsPage = await getGuestsPage({ page, search: q, status })
+  const [guestsPage, hotelName] = await Promise.all([
+    getGuestsPage({ page, search: q, status }),
+    getActiveHotelName(),
+  ])
 
   return (
     <div className="page-shell page-content-stack">
@@ -38,6 +42,7 @@ export default async function ReceptionistGuestsPage({
           pageSize: guestsPage.pageSize,
         }}
         initialStatus={status}
+        hotelName={hotelName}
       />
     </div>
   )

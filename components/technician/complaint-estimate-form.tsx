@@ -184,11 +184,11 @@ export function ComplaintEstimateForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-xl bg-white p-4 shadow-elevation-1">
       <div className="flex items-center gap-2">
-        <Receipt className="h-4 w-4 text-[#3C216C]" />
-        <h3 className="text-sm font-semibold text-[#3C216C]">Send invoice to manager</h3>
+        <Receipt className="h-4 w-4 text-[var(--brand-action)]" />
+        <h3 className="text-sm font-semibold text-[var(--brand-action)]">Send invoice to manager</h3>
       </div>
       {(roomNumber || category) && (
-        <p className="text-xs font-semibold text-[#3C216C]">
+        <p className="text-xs font-semibold text-[var(--brand-action)]">
           {[roomNumber ? `Room ${roomNumber}` : null, category ? category.replace(/_/g, ' ') : null]
             .filter(Boolean)
             .join(' · ')}
@@ -229,7 +229,7 @@ export function ComplaintEstimateForm({
             type="button"
             onClick={addRow}
             disabled={disabled || saving}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#3C216C] disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-action)] disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
             Add material row
@@ -284,7 +284,7 @@ export function ComplaintEstimateForm({
                         onChange={(e) => updateRow(row.key, { materialName: e.target.value })}
                         placeholder="e.g. PVC pipe"
                         disabled={disabled || saving}
-                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3C216C]/15"
+                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[var(--brand-action)]/15"
                       />
                     </td>
                     <td className="px-2 py-1.5">
@@ -295,7 +295,7 @@ export function ComplaintEstimateForm({
                         value={row.quantity}
                         onChange={(e) => updateRow(row.key, { quantity: e.target.value })}
                         disabled={disabled || saving}
-                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3C216C]/15"
+                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[var(--brand-action)]/15"
                       />
                     </td>
                     <td className="px-2 py-1.5">
@@ -307,7 +307,7 @@ export function ComplaintEstimateForm({
                         onChange={(e) => updateRow(row.key, { unitCost: e.target.value })}
                         placeholder="0"
                         disabled={disabled || saving}
-                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[#3C216C]/15"
+                        className="w-full rounded-md border-0 bg-[#F7F4FB] px-2 py-1.5 text-sm outline-none focus:ring-2 focus:ring-[var(--brand-action)]/15"
                       />
                     </td>
                     <td className={`px-2 py-1.5 text-right font-semibold text-foreground ${MONEY_CLASS}`}>
@@ -384,7 +384,7 @@ export function ComplaintEstimateForm({
       <button
         type="submit"
         disabled={disabled || saving}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-60"
       >
         <Send className="h-4 w-4" />
         {saving

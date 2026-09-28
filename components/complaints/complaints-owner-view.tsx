@@ -115,7 +115,7 @@ function statusBadge(status: ComplaintStatus | null | undefined) {
     case 'pending_approval':
       return 'bg-[#D85A30]/12 text-[#D85A30]'
     case 'open':
-      return 'bg-[#3C216C]/10 text-[#3C216C]'
+      return 'bg-[var(--brand-action)]/10 text-[var(--brand-action)]'
     case 'assigned':
     case 'in_progress':
       return 'bg-[#D4A62E]/15 text-[#B88D24]'
@@ -133,6 +133,7 @@ interface ComplaintsOwnerViewProps {
   canLog?: boolean
   /** Allow messaging guests on open complaints (receptionist / front desk). */
   canMessage?: boolean
+  hotelName?: string
 }
 
 /** Read-only complaints view: full lifecycle visibility, no assign/approve actions. */
@@ -144,7 +145,11 @@ export function ComplaintsOwnerView(props: ComplaintsOwnerViewProps) {
   )
 }
 
-function ComplaintsOwnerViewContent({ canLog = false, canMessage = false }: ComplaintsOwnerViewProps) {
+function ComplaintsOwnerViewContent({
+  canLog = false,
+  canMessage = false,
+  hotelName = '',
+}: ComplaintsOwnerViewProps) {
   const searchParams = useSearchParams()
   const searchQuery = searchParams.get('q') ?? ''
   const [complaints, setComplaints] = useState<Complaint[]>([])
@@ -238,6 +243,7 @@ function ComplaintsOwnerViewContent({ canLog = false, canMessage = false }: Comp
         onClear={selection.clear}
         roomNumberOf={roomNumberOf}
         guestNameOf={guestNameOf}
+        hotelName={hotelName}
       />
       {canLog && (
         <>
@@ -369,7 +375,7 @@ function ComplaintsOwnerViewContent({ canLog = false, canMessage = false }: Comp
                       </div>
 
                       {!canLog && !canMessage && selected.status !== 'resolved' && (
-                        <div className="rounded-2xl border border-[#3C216C]/10 bg-[#3C216C]/5 p-4 text-sm text-muted-foreground">
+                        <div className="rounded-2xl border border-[var(--brand-action)]/10 bg-[var(--brand-action)]/5 p-4 text-sm text-muted-foreground">
                           Need something done on this issue? Contact your manager to assign a technician or
                           message the guest.
                         </div>
@@ -377,7 +383,7 @@ function ComplaintsOwnerViewContent({ canLog = false, canMessage = false }: Comp
 
                       {(guestPhoneOf(selected) || selected.assignee?.phone) && (
                         <div className={`${staffPanelInset} space-y-3 p-4`}>
-                          <p className="flex items-center gap-2 text-sm font-semibold text-[#3C216C]">
+                          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--brand-action)]">
                             <Phone className="h-4 w-4" />
                             Contact
                           </p>

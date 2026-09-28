@@ -12,7 +12,7 @@ import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
 import { TablePagination } from '@/components/dashboard/table-pagination'
 import { CenteredModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/centered-modal'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, csvMoney, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard } from '@/lib/export/entity-refs'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import { formatGhs, formatGhsCompact, MONEY_CLASS } from '@/lib/format/money'
@@ -248,7 +248,10 @@ export function BillingOverview({
   )
 
   function copyInvoiceRefs() {
-    const refs = selection.selected.map((r) => r.id).join(', ')
+    const refs = selection.selected
+      .map((r) => (r.invoice ? formatInvoiceNumber(r.invoice) : ''))
+      .filter(Boolean)
+      .join(', ')
     void copyToClipboard(
       refs,
       `Copied ${selection.selected.length} invoice ref${selection.selected.length === 1 ? '' : 's'}`,
@@ -256,19 +259,40 @@ export function BillingOverview({
   }
 
   function exportSelectedCsv() {
-    const header = ['Invoice', 'Guest', 'Bill to', 'Room', 'Date', 'Due', 'Status', 'Method', 'Amount']
-    const csvRows = selection.selected.map((r) => [
-      r.id,
-      r.guestName,
-      r.invoice?.bill_to_name?.trim() || r.guestName,
-      String(r.roomNumber),
-      r.date,
-      r.dueDate,
-      r.status,
-      r.paymentMethod,
-      String(r.amount),
-    ])
-    downloadCsv(`invoices-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...csvRows])
+    const header = [
+      'Invoice',
+      'Guest',
+      'Bill to',
+      'Room',
+      'Date',
+      'Due',
+      'Status',
+      'Method',
+      'Total (GHS)',
+      'Amount paid (GHS)',
+      'Balance (GHS)',
+    ]
+    const csvRows = selection.selected.map((r) => {
+      const inv = r.invoice
+      const total = inv?.total_amount ?? 0
+      const paid =
+        inv?.amount_paid ??
+        (r.status === 'paid' ? total : 0)
+      return [
+        inv ? formatInvoiceNumber(inv) : '',
+        r.guestName,
+        inv?.bill_to_name?.trim() || r.guestName,
+        String(r.roomNumber),
+        r.date,
+        r.dueDate,
+        r.status ? r.status.charAt(0).toUpperCase() + r.status.slice(1) : '',
+        r.paymentMethod,
+        csvMoney(total),
+        csvMoney(paid),
+        csvMoney(invoiceBalanceDue(total, paid)),
+      ]
+    })
+    downloadCsv(csvFilename(hotel?.name ?? '', 'invoices'), [header, ...csvRows])
     toast.success(`Exported ${selection.selected.length} invoice${selection.selected.length === 1 ? '' : 's'}`)
   }
 

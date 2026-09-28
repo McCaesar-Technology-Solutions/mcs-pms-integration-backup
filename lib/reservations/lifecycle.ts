@@ -244,6 +244,12 @@ export function reservationStatusLabel(status: string | null | undefined): strin
   return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
+export function reservationPaymentLabel(status: string | null | undefined): string {
+  if (!status) return ''
+  if (status === 'deposit_paid') return 'Pre-arrival paid'
+  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
 export function canUpdateReservationFields(status: string | null | undefined): boolean {
   return EDITABLE_STATUSES.includes(status as ReservationStatus)
 }

@@ -1,5 +1,5 @@
 import { getProfile } from '@/lib/auth/get-profile'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, tryCreateAdminClient } from '@/lib/supabase/admin'
 import { ownerOwnsHotel } from '@/lib/data/properties'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
@@ -82,6 +82,20 @@ export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<Che
   return normalizeCheckInPaymentPolicy(
     data as { check_in_payment_mode?: string | null; check_in_payment_value?: number | null } | null,
   )
+}
+
+/** Active property name for any staff role. Empty when no hotel is selected. */
+export async function getActiveHotelName(): Promise<string> {
+  const demo = demoRead(() => getDemoHotelSettings().name)
+  if (isDemoHit(demo)) return demo
+
+  const profile = await getProfile()
+  if (!profile?.hotel_id) return ''
+
+  const admin = tryCreateAdminClient()
+  if (!admin) return ''
+  const { data } = await admin.from('hotels').select('name').eq('id', profile.hotel_id).maybeSingle()
+  return data?.name?.trim() ?? ''
 }
 
 export async function getActiveHotelSettings(): Promise<HotelSettings | null> {

@@ -124,7 +124,7 @@ function statusBadge(status: ComplaintStatus | null | undefined) {
     case 'pending_approval':
       return 'bg-[#D85A30]/12 text-[#D85A30]'
     case 'open':
-      return 'bg-[#3C216C]/10 text-[#3C216C]'
+      return 'bg-[var(--brand-action)]/10 text-[var(--brand-action)]'
     case 'assigned':
     case 'in_progress':
       return 'bg-[#D4A62E]/15 text-[#B88D24]'
@@ -150,7 +150,7 @@ const timelineLabels: Record<ComplaintEventType, string> = {
   guest_completion_approved: 'Guest confirmed completion',
 }
 
-export function ComplaintsManager() {
+export function ComplaintsManager({ hotelName = '' }: { hotelName?: string }) {
   return (
     <Suspense
       fallback={
@@ -159,12 +159,12 @@ export function ComplaintsManager() {
         </div>
       }
     >
-      <ComplaintsManagerContent />
+      <ComplaintsManagerContent hotelName={hotelName} />
     </Suspense>
   )
 }
 
-function ComplaintsManagerContent() {
+function ComplaintsManagerContent({ hotelName = '' }: { hotelName?: string }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const deepLinkHandled = useRef<string | null>(null)
@@ -343,6 +343,7 @@ function ComplaintsManagerContent() {
         onClear={selection.clear}
         roomNumberOf={roomNumberOf}
         guestNameOf={guestNameOf}
+        hotelName={hotelName}
       />
       <div className="flex justify-end">
         <button
@@ -529,7 +530,7 @@ function ComplaintsManagerContent() {
 
                       {(guestPhoneOf(selected) || selected.assignee?.phone) && (
                         <div className={`${staffPanelInset} space-y-3 p-4`}>
-                          <p className="flex items-center gap-2 text-sm font-semibold text-[#3C216C]">
+                          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--brand-action)]">
                             <Phone className="h-4 w-4" />
                             Contact
                           </p>
@@ -605,7 +606,7 @@ function ComplaintsManagerContent() {
                             type="button"
                             onClick={handleApprove}
                             disabled={loading}
-                            className="mt-4 w-full rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1 disabled:opacity-60"
+                            className="mt-4 w-full rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1 disabled:opacity-60"
                           >
                             {loading ? 'Releasing…' : 'Release to technician'}
                           </button>
@@ -702,8 +703,8 @@ function ComplaintsManagerContent() {
                       {selected.status !== 'pending_approval' && selected.status !== 'resolved' && (
                         <div className={`${staffPanelInset} overflow-hidden`}>
                           <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-                            <UserPlus className="h-4 w-4 text-[#3C216C]" />
-                            <h3 className="text-sm font-semibold text-[#3C216C]">Assign technician</h3>
+                            <UserPlus className="h-4 w-4 text-[var(--brand-action)]" />
+                            <h3 className="text-sm font-semibold text-[var(--brand-action)]">Assign technician</h3>
                           </div>
                           <div className="px-4 pb-4">
                             <FormField label="Technician">

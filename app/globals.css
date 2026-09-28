@@ -13,6 +13,11 @@
   --brand-purple-deep: #4810a8;
   --brand-purple: #5b18c7;
   --brand-purple-bright: #6d28d9;
+  /* Hardcoded action purple (#3C216C) — remapped to Roomtral teal in demo. */
+  --brand-action: #3c216c;
+  --brand-action-deep: #4c2a85;
+  --brand-action-rgb: 60, 33, 108;
+  --brand-menu: #2d215b;
   --brand-purple-soft: #f5f3ff;
   --brand-purple-page: #f5f3ff;
   --brand-gold: #d4a62e;
@@ -92,6 +97,10 @@ html[data-brand='roomtral'] {
   --brand-purple-deep: #054548;
   --brand-purple: #07575b;
   --brand-purple-bright: #0a6a6f;
+  --brand-action: #07575b;
+  --brand-action-deep: #054548;
+  --brand-action-rgb: 7, 87, 91;
+  --brand-menu: #054548;
   --brand-purple-soft: #e5f3ef;
   --brand-purple-page: #f7f9f8;
   --brand-gold: #e5f3ef;
@@ -4813,6 +4822,23 @@ html[data-brand='roomtral'] {
 
   html[data-brand='roomtral'] .sidebar-elevated {
     background: var(--sidebar);
+  }
+
+  html[data-brand='roomtral'] .sidebar-property-menu {
+    border-color: rgba(229, 243, 239, 0.28);
+  }
+
+  html[data-brand='roomtral'] .sidebar-property-menu .text-amber-200,
+  html[data-brand='roomtral'] .sidebar-property-menu .text-amber-300 {
+    color: #e5f3ef;
+  }
+
+  html[data-brand='roomtral'] .bg-violet-100 {
+    background-color: #e5f3ef;
+  }
+
+  html[data-brand='roomtral'] .text-violet-800 {
+    color: #054548;
   }
 
   html[data-brand='roomtral'] .sidebar-brand-row img {

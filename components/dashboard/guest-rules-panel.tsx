@@ -85,7 +85,7 @@ export function GuestRulesPanel({
       <div className="surface-card-accent" />
       <div className="surface-card-header">
         <div className="flex items-center gap-2">
-          <FileText className="h-5 w-5 text-[#3C216C]" />
+          <FileText className="h-5 w-5 text-[var(--brand-action)]" />
           <div>
             <h3 className="text-lg font-semibold text-foreground">Guest rules &amp; regulations</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -107,7 +107,7 @@ export function GuestRulesPanel({
                 className="flex items-start justify-between gap-3 rounded-xl border border-border/60 bg-[#FAFDFF] px-4 py-3"
               >
                 <p className="text-sm text-foreground">
-                  <span className="mr-2 font-semibold text-[#3C216C]">{index + 1}.</span>
+                  <span className="mr-2 font-semibold text-[var(--brand-action)]">{index + 1}.</span>
                   {rule.ruleText}
                 </p>
                 {canEdit && (
@@ -142,7 +142,7 @@ export function GuestRulesPanel({
             <button
               type="submit"
               disabled={pending || newRule.trim().length < 5}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#3C216C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#4c2a85] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-action)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[var(--brand-action-deep)] disabled:opacity-50"
             >
               <Plus className="h-4 w-4" />
               Add rule

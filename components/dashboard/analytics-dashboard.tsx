@@ -47,7 +47,7 @@ function MoMCard({
     emerald: 'from-emerald-500/15 to-emerald-500/5 border-emerald-500/20',
     blue: 'from-blue-500/15 to-blue-500/5 border-blue-500/20',
     amber: 'from-amber-500/15 to-amber-500/5 border-amber-500/20',
-    purple: 'from-[#3C216C]/15 to-[#3C216C]/5 border-[#3C216C]/20',
+    purple: 'from-[var(--brand-action)]/15 to-[var(--brand-action)]/5 border-[var(--brand-action)]/20',
   }
   return (
     <div
@@ -76,8 +76,8 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
       value: money(data.totalRevenue),
       sub: `RevPAR ${money(data.revPar)}`,
       icon: Banknote,
-      tint: 'bg-[#3C216C]/10',
-      iconBg: 'bg-[#3C216C]/15 text-[#3C216C] ring-[#3C216C]/20',
+      tint: 'bg-[var(--brand-action)]/10',
+      iconBg: 'bg-[var(--brand-action)]/15 text-[var(--brand-action)] ring-[var(--brand-action)]/20',
     },
     {
       label: 'Occupancy',
@@ -110,7 +110,7 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
       {/* Hero — revenue spotlight + MoM snapshot */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="kpi-card xl:col-span-7">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#3C216C]/12 via-[#3C216C]/5 to-[#D4A62E]/10" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[var(--brand-action)]/12 via-[var(--brand-action)]/5 to-[#D4A62E]/10" />
           <div className="relative z-10 p-6 sm:p-8">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -214,7 +214,7 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-[#3C216C] to-[#D4A62E]" />
+              <span className="h-2.5 w-6 rounded-full bg-gradient-to-r from-[var(--brand-action)] to-[#D4A62E]" />
               Revenue
             </span>
           </div>
@@ -246,7 +246,7 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
               <h3 className="text-lg font-semibold text-foreground">Check-ins</h3>
               <p className="text-sm text-muted-foreground">Last 7 days — new arrivals</p>
             </div>
-            <div className="rounded-xl bg-[#3C216C]/10 p-2.5 text-[#3C216C]">
+            <div className="rounded-xl bg-[var(--brand-action)]/10 p-2.5 text-[var(--brand-action)]">
               <Calendar className="h-5 w-5" />
             </div>
           </div>
@@ -279,7 +279,7 @@ export function AnalyticsDashboard({ data }: { data: AnalyticsData }) {
               value={Math.round(data.occupancyRate * 100)}
               label="Occupancy"
               sublabel="rooms in use"
-              color="#3C216C"
+              color="var(--brand-action)"
             />
             <RingGauge
               value={data.collectionRatePct ?? 0}

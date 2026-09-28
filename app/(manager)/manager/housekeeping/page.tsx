@@ -6,6 +6,7 @@ import { getProfile } from '@/lib/auth/get-profile'
 import { getDashboardData } from '@/lib/data/dashboard'
 import { getStaffData } from '@/lib/data/staff'
 import { getHousekeepingTasks, groupOpenTasksByRoom } from '@/lib/data/housekeeping'
+import { getActiveHotelName } from '@/lib/data/settings'
 
 export default async function HousekeepingPage({
   searchParams,
@@ -13,11 +14,12 @@ export default async function HousekeepingPage({
   searchParams: Promise<{ task?: string }>
 }) {
   const { task: highlightTaskId } = await searchParams
-  const [profile, { rooms, roomOptions }, { staff }, tasks] = await Promise.all([
+  const [profile, { rooms, roomOptions }, { staff }, tasks, hotelName] = await Promise.all([
     getProfile(),
     getDashboardData(),
     getStaffData(),
     getHousekeepingTasks(),
+    getActiveHotelName(),
   ])
 
   const assignableStaff = staff
@@ -41,6 +43,7 @@ export default async function HousekeepingPage({
         canManage
         currentUserId={profile?.id}
         highlightTaskId={highlightTaskId}
+        hotelName={hotelName}
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

@@ -8,6 +8,7 @@ import {
 import { getProfile } from '@/lib/auth/get-profile'
 import { parseReservationSearchParams } from '@/lib/reservations/search-params'
 import { isPaymentsEnabled } from '@/lib/payments/enabled'
+import { getActiveHotelName } from '@/lib/data/settings'
 
 interface StaffReservationsPageProps {
   badge: string
@@ -38,10 +39,11 @@ export async function StaffReservationsPage({
   const { open, extend, extendDate, guestRequest } = params
   const parsed = parseReservationSearchParams(params)
 
-  const [profile, workspace, reservationsPage] = await Promise.all([
+  const [profile, workspace, reservationsPage, hotelName] = await Promise.all([
     getProfile(),
     getReservationWorkspaceData(),
     getReservationsPage(parsed.filters, { includeReservationId: open }),
+    getActiveHotelName(),
   ])
 
   return (
@@ -73,6 +75,7 @@ export async function StaffReservationsPage({
               pageSize: reservationsPage.pageSize,
             }}
             onlinePaymentsEnabled={isPaymentsEnabled()}
+            hotelName={hotelName}
           />
         </div>
         <div className="order-2 md:order-1">

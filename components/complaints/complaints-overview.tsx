@@ -66,7 +66,7 @@ function statusBadge(status: ComplaintStatus | null | undefined) {
     case 'pending_approval':
       return 'bg-[#D85A30]/12 text-[#D85A30]'
     case 'open':
-      return 'bg-[#3C216C]/10 text-[#3C216C]'
+      return 'bg-[var(--brand-action)]/10 text-[var(--brand-action)]'
     case 'assigned':
     case 'in_progress':
       return 'bg-[#D4A62E]/15 text-[#B88D24]'
@@ -97,13 +97,13 @@ export function ComplaintsOverview({
   if (active.length === 0) {
     return (
       <div className="rounded-2xl bg-white p-8 text-center shadow-elevation-1">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#3C216C]/8">
-          <Sparkles className="h-5 w-5 text-[#3C216C]" />
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand-action)]/8">
+          <Sparkles className="h-5 w-5 text-[var(--brand-action)]" />
         </div>
         <p className="text-sm text-muted-foreground">No active complaints right now.</p>
         <Link
           href={complaintsHref}
-          className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[#3C216C] hover:underline"
+          className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-[var(--brand-action)] hover:underline"
         >
           Open complaints board
           <ArrowRight className="h-4 w-4" />
@@ -138,17 +138,17 @@ export function ComplaintsOverview({
             >
               <div
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  isPending ? 'bg-[#D85A30]/12' : 'bg-[#3C216C]/6'
+                  isPending ? 'bg-[#D85A30]/12' : 'bg-[var(--brand-action)]/6'
                 }`}
               >
-                <Icon className={`h-5 w-5 ${isPending ? 'text-[#D85A30]' : 'text-[#3C216C]'}`} />
+                <Icon className={`h-5 w-5 ${isPending ? 'text-[#D85A30]' : 'text-[var(--brand-action)]'}`} />
               </div>
 
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2">
                   <p className="font-semibold capitalize text-foreground">{c.category}</p>
                   {overviewRoomNumber(c) && (
-                    <span className="rounded-md bg-[#3C216C]/8 px-1.5 py-0.5 text-[10px] font-semibold text-[#3C216C]">
+                    <span className="rounded-md bg-[var(--brand-action)]/8 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-action)]">
                       Room {overviewRoomNumber(c)}
                     </span>
                   )}
@@ -169,7 +169,7 @@ export function ComplaintsOverview({
                 </span>
               </div>
 
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-[#3C216C]" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-action)]" />
             </Link>
           )
         })}
@@ -177,7 +177,7 @@ export function ComplaintsOverview({
 
       <Link
         href={complaintsHref}
-        className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-semibold text-[#3C216C] shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
+        className="flex items-center justify-center gap-2 rounded-2xl bg-white py-3 text-sm font-semibold text-[var(--brand-action)] shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
       >
         View all complaints
         <ArrowRight className="h-4 w-4" />

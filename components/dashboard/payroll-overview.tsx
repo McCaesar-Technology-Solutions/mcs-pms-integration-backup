@@ -46,7 +46,7 @@ import {
   ModalFooter,
   ModalHeader,
 } from '@/components/ui/centered-modal'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, downloadCsv } from '@/lib/export/download-csv'
 import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
 import { applyPayrollLine, isPayLineStatutoryStale, otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
 import { computeChargeableIncome } from '@/lib/payroll/paye'
@@ -68,7 +68,7 @@ import type {
 import type { UserRole } from '@/types'
 
 const ROLE_BADGE: Record<UserRole, { label: string; chip: string }> = {
-  owner: { label: 'Owner', chip: 'bg-[#3C216C] text-white' },
+  owner: { label: 'Owner', chip: 'bg-[var(--brand-action)] text-white' },
   manager: { label: 'Manager', chip: 'bg-[#D4A62E]/20 text-[#9a7615]' },
   receptionist: { label: 'Receptionist', chip: 'bg-teal-100 text-teal-800' },
   technician: { label: 'Technician', chip: 'bg-violet-100 text-violet-800' },
@@ -262,7 +262,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-${period?.periodStart ?? 'export'}`),
       buildPayRunCsv({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('CSV exported')
@@ -278,7 +278,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-momo-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-momo-${period?.periodStart ?? 'export'}`),
       buildMoMoPaymentChecklist({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('Payment checklist exported')
@@ -290,7 +290,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-paye-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-paye-${period?.periodStart ?? 'export'}`),
       buildPayeWithholdingCsv({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('PAYE withholding CSV exported')
@@ -302,7 +302,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-ssnit-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-ssnit-${period?.periodStart ?? 'export'}`),
       buildSsnitRemittanceCsv({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('SSNIT remittance CSV exported')

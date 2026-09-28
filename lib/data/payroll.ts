@@ -8,6 +8,7 @@ import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoPayrollOverview } from '@/lib/demo/payroll'
 import { getDemoOwnPayslips, getDemoCommissionEntriesForLine, getDemoCompensationForProfile } from '@/lib/demo/page-data'
 import { defaultPeriodBounds, formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
+import { computeProvidentContribution } from '@/lib/payroll/ssnit'
 import type {
   CommissionEntryRow,
   CommissionRuleRow,
@@ -391,6 +392,7 @@ export async function loadPayrollOverview(
           ssnitEmployee: Number(l.ssnit_employee ?? 0),
           ssnitEmployer: Number(l.ssnit_employer ?? 0),
           paye: Number(l.paye ?? 0),
+          provident: computeProvidentContribution(Number(l.base_pay), comp?.providentRate ?? 0),
           netPay: Number(l.net_pay),
           status: l.status as PayRunLineRow['status'],
           overrideReason: l.override_reason,

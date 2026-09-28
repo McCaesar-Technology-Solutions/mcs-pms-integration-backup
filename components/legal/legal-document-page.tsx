@@ -16,7 +16,7 @@ interface LegalDocumentPageProps {
 
 export function LegalDocumentPage({ title, intro, sections, lastUpdated }: LegalDocumentPageProps) {
   return (
-    <div className="min-h-dvh bg-[#22124C] text-white">
+    <div className="min-h-dvh bg-[var(--brand-menu)] text-white">
       <header className="border-b border-white/10 px-6 py-8">
         <div className="mx-auto max-w-3xl">
           <Link
