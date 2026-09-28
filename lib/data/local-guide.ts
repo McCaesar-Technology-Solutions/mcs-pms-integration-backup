@@ -1,4 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoLocalGuide } from '@/lib/demo/page-data'
 
 export interface LocalGuideRow {
   id: string
@@ -27,6 +29,10 @@ export const DEFAULT_LOCAL_GUIDE: readonly { title: string; body: string }[] = [
 ]
 
 export async function ensureDefaultLocalGuide(hotelId: string): Promise<void> {
+  {
+    const demo = demoRead(() => undefined)
+    if (isDemoHit(demo)) return
+  }
   const admin = createAdminClient()
   const { count, error } = await admin
     .from('hotel_local_guide')
@@ -55,6 +61,10 @@ function defaultLocalGuideRows(): LocalGuideRow[] {
 }
 
 export async function getHotelLocalGuide(hotelId: string): Promise<LocalGuideRow[]> {
+  {
+    const demo = demoRead(() => getDemoLocalGuide())
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data, error } = await admin
     .from('hotel_local_guide')

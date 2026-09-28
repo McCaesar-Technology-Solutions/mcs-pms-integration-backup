@@ -17,12 +17,23 @@ export async function getDemoStaffRole(): Promise<UserRole | null> {
   return isStaffRole(persona) ? persona : null
 }
 
-export function demoCookieOptions(maxAgeSeconds = 60 * 60 * 8) {
+/** True when `/` should strip query and drop `demo_role` (picker never inherits a leftover persona). */
+export function demoPickerMustReset(
+  pathname: string,
+  searchParams: { get: (key: string) => string | null },
+  hasPersona: boolean,
+): boolean {
+  if (pathname !== '/' && pathname !== '') return false
+  const hasFresh = searchParams.get('fresh') === '1' || searchParams.get('switch') === '1'
+  return hasFresh || hasPersona
+}
+
+/** Session cookie — cleared when the browser closes, and always on `/` entry. */
+export function demoCookieOptions() {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: maxAgeSeconds,
   }
 }

@@ -6,10 +6,10 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const modalCloseButtonClass =
-  'modal-panel-subtle shrink-0 rounded-lg p-2 transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgba(60,33,108,0.35)]'
+  'modal-panel-subtle shrink-0 rounded-lg p-2 transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgba(var(--brand-action-rgb),0.35)]'
 
 export const modalOverlayClass =
-  'absolute inset-0 bg-[#22124C]/60 backdrop-blur-[3px] transition-opacity'
+  'absolute inset-0 bg-[var(--brand-menu)]/60 backdrop-blur-[3px] transition-opacity'
 
 export const modalPanelClass =
   'modal-panel surface-card relative z-10 flex w-full min-h-0 flex-col overflow-hidden rounded-2xl bg-card shadow-elevation-4'

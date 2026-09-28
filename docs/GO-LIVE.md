@@ -32,7 +32,7 @@ Run in order with a test owner account:
 7. Guest portal link → submit request → staff acknowledges
 8. Night audit (owner/manager) if using billing close
 
-Confirm **Owner → Billing → Online payments** shows “Payments disabled” (not a Paystack panel).
+Confirm guest checkout has no Pay-now path and Billing has no Online payments tab.
 
 ### Pilot limitations (accepted for now)
 
@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true` until Phase 1 payment fixes are deployed.
 
 ## 1. Supabase migrations
 
-Apply all **89** migrations in `supabase/migrations/` (`001` → `089`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`.
+Apply all **93** migrations in `supabase/migrations/` (`001` → `093`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`.
 
 **Fresh project:**
 
@@ -121,6 +121,17 @@ ORDER BY column_name;
 -- Expect display_name, job_title, phone, and profile_id nullable (YES).
 -- If missing, apply 089_payroll_off_system_staff.sql.
 
+-- Payroll Phase 0 RLS (090)
+SELECT polname FROM pg_policies
+WHERE tablename IN ('pay_run_lines', 'commission_entries', 'employee_compensation')
+  AND polname IN (
+    'pay_run_lines_owner_insert',
+    'commission_entries_owner_insert',
+    'employee_compensation_owner_select'
+  )
+ORDER BY polname;
+-- Expect 3 rows. If missing, apply 090_payroll_phase0_hardening.sql.
+
 -- Desk payment void status (083)
 SELECT pg_get_constraintdef(c.oid)
 FROM pg_constraint c
@@ -138,7 +149,7 @@ WHERE pubname = 'supabase_realtime' ORDER BY tablename;
 1. `GET https://your-domain/api/health` → `200` `{ "status": "ok" }`
 2. `GET https://your-domain/api/ready` → `200` `{ "status": "ready" }`  
    If `503` `{ "status": "not_ready" }`, open Vercel logs for `[ready]` — missing `MFA_OTP_SECRET` / `GUEST_SESSION_SECRET` / `CRON_SECRET`, no SMS or Resend provider, sandbox `RESEND_FROM`, or WhatsApp channels without Termii keys. Fix env and **redeploy**.  
-   **Deferred:** Termii WhatsApp. Until you set Termii (or remove `whatsapp` from `NOTIFICATION_CHANNELS` / unset `TERMII_API_KEY`), ready may stay `503`. That is accepted for now; SMS/email can still run.
+   Operational WhatsApp (`NOTIFICATION_CHANNELS` includes `whatsapp`) also needs `TERMII_API_KEY`, `TERMII_WHATSAPP_SENDER`, and the four stay template ids: `TERMII_TPL_GUEST_CHECKED_IN`, `TERMII_TPL_RESERVATION_CONFIRMED`, `TERMII_TPL_GUEST_CHECKED_OUT`, `TERMII_TPL_RESERVATION_CANCELLED`. `TERMII_API_KEY` alone (MFA) does not require those ids. SMS and email stay ready when `whatsapp` is not in `NOTIFICATION_CHANNELS`. `TERMII_WHATSAPP_TEMPLATE_ID` (MFA) is a warning, not a ready failure.
 3. Confirm `PAYMENTS_ENABLED` is unset or `false` for the desk-only pilot.
 4. Confirm `DISABLE_PUBLIC_SIGNUP=true` after the first owner exists.
 5. Run the payroll column query above (6 rows) before the next pay period.

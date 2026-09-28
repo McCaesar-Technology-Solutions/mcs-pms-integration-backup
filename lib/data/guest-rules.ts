@@ -1,4 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoGuestRules } from '@/lib/demo/page-data'
+import { DEMO_HOTELS } from '@/lib/demo/profiles'
 
 export interface GuestRuleRow {
   id: string
@@ -44,6 +47,11 @@ export async function ensureDefaultGuestRules(hotelId: string): Promise<void> {
 }
 
 export async function getHotelGuestRules(hotelId: string): Promise<HotelGuestRulesBundle | null> {
+  {
+    const demo = demoRead(() => getDemoGuestRules(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
+
   const admin = createAdminClient()
   await ensureDefaultGuestRules(hotelId)
 
@@ -72,6 +80,14 @@ export async function getHotelGuestRules(hotelId: string): Promise<HotelGuestRul
 }
 
 export async function getGuestRulesBySlug(slug: string): Promise<HotelGuestRulesBundle | null> {
+  {
+    const demo = demoRead(() => {
+      const hotel = DEMO_HOTELS.find((h) => h.guest_portal_slug === slug) ?? DEMO_HOTELS[0]
+      return getDemoGuestRules(hotel.id)
+    })
+    if (isDemoHit(demo)) return demo
+  }
+
   const admin = createAdminClient()
   const { data: hotel } = await admin
     .from('hotels')

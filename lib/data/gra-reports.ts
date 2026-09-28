@@ -40,6 +40,13 @@ function filingDeadline(yearMonth: string): string {
   return deadline.toISOString().split('T')[0]
 }
 
+export function graInvoiceTotals(invoices: DbInvoice[]): { revenue: number; tax: number } {
+  return {
+    revenue: invoices.reduce((sum, inv) => sum + (inv.total_amount ?? 0), 0),
+    tax: invoices.reduce((sum, inv) => sum + invoiceTax(inv), 0),
+  }
+}
+
 export function computeGraReports(invoices: DbInvoice[]): GraReportRow[] {
   const byMonth = new Map<string, DbInvoice[]>()
 
@@ -55,8 +62,7 @@ export function computeGraReports(invoices: DbInvoice[]): GraReportRow[] {
   return [...byMonth.entries()]
     .sort(([a], [b]) => b.localeCompare(a))
     .map(([yearMonth, monthInvoices]) => {
-      const totalRevenue = monthInvoices.reduce((sum, inv) => sum + (inv.total_amount ?? 0), 0)
-      const taxAmount = monthInvoices.reduce((sum, inv) => sum + invoiceTax(inv), 0)
+      const { revenue: totalRevenue, tax: taxAmount } = graInvoiceTotals(monthInvoices)
       const invoicesPaid = monthInvoices.filter((inv) => inv.payment_status === 'paid').length
 
       return {

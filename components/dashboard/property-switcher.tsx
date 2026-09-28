@@ -138,7 +138,7 @@ export function PropertySwitcher({ collapsed = false, compact = false }: Propert
           anchorRef={triggerRef}
           preferSide={collapsed}
           onClose={() => setOpen(false)}
-          className="sidebar-property-menu overflow-hidden rounded-xl border border-[rgba(212,166,46,0.22)] bg-[#2D215B] shadow-elevation-3"
+          className="sidebar-property-menu overflow-hidden rounded-xl border border-[rgba(212,166,46,0.22)] bg-[var(--brand-menu)] shadow-elevation-3"
         >
           <div
             role="listbox"

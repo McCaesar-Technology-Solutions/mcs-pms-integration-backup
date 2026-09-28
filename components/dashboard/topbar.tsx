@@ -16,6 +16,7 @@ import {
 } from '@/components/dashboard/account-profile-photo-dialog'
 import { MessengerAvatar } from '@/components/messaging/messenger-avatar'
 import { TopbarSearch } from '@/components/dashboard/topbar-search'
+import { DemoModeBanner } from '@/components/demo/demo-mode-banner'
 import { signOut } from '@/app/actions/auth'
 import { getDashboardPrimaryAction } from '@/lib/dashboard/primary-actions'
 import { hasPhoneNumber } from '@/lib/phone'
@@ -24,6 +25,7 @@ import type { Profile } from '@/types'
 interface TopbarProps {
   onMenuOpen?: () => void
   profile?: Profile | null
+  demoMode?: boolean
 }
 
 function roleLabel(role?: Profile['role']): string {
@@ -38,7 +40,7 @@ function shortPrimaryLabel(label: string): string {
   return label
 }
 
-export default function Topbar({ onMenuOpen, profile }: TopbarProps) {
+export default function Topbar({ onMenuOpen, profile, demoMode = false }: TopbarProps) {
   const user = profile
     ? { name: profile.name, email: profile.email }
     : { name: 'User', email: '' }
@@ -87,6 +89,7 @@ export default function Topbar({ onMenuOpen, profile }: TopbarProps) {
           <TopbarSearch profile={profile} />
 
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
+            {demoMode ? <DemoModeBanner /> : null}
             {primaryAction && (
               <Link
                 href={primaryAction.href}

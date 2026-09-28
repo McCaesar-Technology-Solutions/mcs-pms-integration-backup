@@ -93,6 +93,7 @@ interface GuestsTableProps {
   staffRole?: UserRole
   serverPagination?: GuestsServerPagination
   initialStatus?: GuestDirectoryFilter | null
+  hotelName?: string
 }
 
 function occupancyClass(occupancy: GuestOccupancy) {
@@ -117,7 +118,7 @@ function occupancyClass(occupancy: GuestOccupancy) {
 function loyaltyClass(loyalty: GuestLoyalty) {
   switch (loyalty) {
     case 'vip':
-      return 'bg-[#3C216C] text-white'
+      return 'bg-[var(--brand-action)] text-white'
     case 'returning':
       return 'bg-blue-600 text-blue-50'
     default:
@@ -182,6 +183,7 @@ export function GuestsTable({
   staffRole,
   serverPagination,
   initialStatus = null,
+  hotelName = '',
 }: GuestsTableProps) {
   const canErase = canEraseGuestData(staffRole)
   const router = useRouter()
@@ -343,7 +345,11 @@ export function GuestsTable({
 
   return (
     <>
-      <GuestsBulkBar selected={bulkSelected} onClear={() => setSelectedIds(new Set())} />
+      <GuestsBulkBar
+        selected={bulkSelected}
+        onClear={() => setSelectedIds(new Set())}
+        hotelName={hotelName}
+      />
       <div className="surface-card">
         <div className="surface-card-header flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
@@ -1409,7 +1415,7 @@ function GuestCheckoutPanel({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
       >
         <LogOut className="h-4 w-4" />
         Check out guest
@@ -1480,7 +1486,7 @@ function GuestCheckoutPanel({
           type="button"
           disabled={pending || !markAsPaid || (!billToSameAsGuest && billToName.trim().length < 2)}
           onClick={submit}
-          className="flex-[2] rounded-lg bg-[#3C216C] py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="flex-[2] rounded-lg bg-[var(--brand-action)] py-2 text-sm font-semibold text-white disabled:opacity-50"
         >
           {pending ? 'Processing…' : 'Confirm check-out'}
         </button>

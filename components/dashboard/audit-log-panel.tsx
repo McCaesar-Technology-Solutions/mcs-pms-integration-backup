@@ -11,7 +11,7 @@ import {
   actionLabel,
   actorDisplay,
   actorLine,
-  auditAmountText,
+  auditAmountNumber,
   auditEntityHref,
   auditReasonText,
   detailLines,
@@ -20,7 +20,7 @@ import {
   isMoneyOrException,
   type AuditViewerRole,
 } from '@/lib/audit/present'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvDate, csvFilename, csvMoney, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard, logRef } from '@/lib/export/entity-refs'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import { useRowSelection } from '@/lib/hooks/use-row-selection'
@@ -42,9 +42,15 @@ interface AuditLogPanelProps {
   entries: AuditLogEntry[]
   viewerRole: AuditViewerRole
   compact?: boolean
+  hotelName?: string
 }
 
-export function AuditLogPanel({ entries, viewerRole, compact = false }: AuditLogPanelProps) {
+export function AuditLogPanel({
+  entries,
+  viewerRole,
+  compact = false,
+  hotelName = '',
+}: AuditLogPanelProps) {
   const [personId, setPersonId] = useState('all')
   const [fromDay, setFromDay] = useState('')
   const [toDay, setToDay] = useState('')
@@ -86,27 +92,28 @@ export function AuditLogPanel({ entries, viewerRole, compact = false }: AuditLog
       'Role',
       'Type',
       'Action',
-      'Amount',
+      'Amount (GHS)',
       'Reason',
       'Summary',
       'Details',
     ]
     const rows = rowsToExport.map((entry) => {
       const actor = actorDisplay(entry)
+      const amount = auditAmountNumber(entry.details)
       return [
         logRef(entry.id, 'AUD'),
-        entry.createdAt,
+        csvDate(entry.createdAt),
         actor.name,
         actor.role ?? '',
         entityLabel(entry.entityType),
         actionLabel(entry.action),
-        auditAmountText(entry.details),
+        amount == null ? '' : csvMoney(amount),
         auditReasonText(entry.details),
         entry.summary,
-        detailLines(entry.details).join('; '),
+        detailLines(entry.details, { omitMoney: true }).join('; '),
       ]
     })
-    downloadCsv(`activity-log-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'activity-log'), [header, ...rows])
     toast.success(`Exported ${rowsToExport.length} ${label}`)
   }
 
@@ -136,7 +143,7 @@ export function AuditLogPanel({ entries, viewerRole, compact = false }: AuditLog
         <div className="surface-card-header flex flex-col gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <ClipboardList className="h-5 w-5 text-[#3C216C]" />
+              <ClipboardList className="h-5 w-5 text-[var(--brand-action)]" />
               <div>
                 <h3 className="text-lg font-semibold text-foreground">Activity log</h3>
                 <p className="mt-0.5 text-sm text-muted-foreground">

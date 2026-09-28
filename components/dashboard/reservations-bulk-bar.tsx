@@ -3,7 +3,12 @@
 import { useTransition } from 'react'
 import { toast } from 'sonner'
 import { cancelReservation } from '@/app/actions/reservations'
-import { canCancelReservationStatus } from '@/lib/reservations/lifecycle'
+import { csvDate, csvFilename, csvMoney, downloadCsv } from '@/lib/export/download-csv'
+import {
+  canCancelReservationStatus,
+  reservationPaymentLabel,
+  reservationStatusLabel,
+} from '@/lib/reservations/lifecycle'
 import { Copy, Download, Trash2, X } from 'lucide-react'
 import type { Reservation } from '@/types'
 
@@ -11,11 +16,15 @@ interface ReservationsBulkBarProps {
   selected: Reservation[]
   onClear: () => void
   onMutated: () => void
+  hotelName?: string
 }
 
-import { downloadCsv } from '@/lib/export/download-csv'
-
-export function ReservationsBulkBar({ selected, onClear, onMutated }: ReservationsBulkBarProps) {
+export function ReservationsBulkBar({
+  selected,
+  onClear,
+  onMutated,
+  hotelName = '',
+}: ReservationsBulkBarProps) {
   const [pending, startTransition] = useTransition()
 
   if (selected.length === 0) return null
@@ -30,17 +39,29 @@ export function ReservationsBulkBar({ selected, onClear, onMutated }: Reservatio
   }
 
   function exportCsv() {
-    const header = ['Reference', 'Guest', 'Room', 'Check-in', 'Check-out', 'Status', 'Amount']
+    const header = [
+      'Reference',
+      'Guest',
+      'Room',
+      'Check-in',
+      'Check-out',
+      'Status',
+      'Payment',
+      'Source',
+      'Amount (GHS)',
+    ]
     const rows = selected.map((r) => [
       r.bookingRef,
       r.guestName,
       r.roomNumber,
-      r.checkInDate,
-      r.checkOutDate,
-      r.status,
-      String(r.totalPrice),
+      csvDate(r.checkInDate),
+      csvDate(r.checkOutDate),
+      reservationStatusLabel(r.status),
+      reservationPaymentLabel(r.paymentStatus),
+      reservationStatusLabel(r.source),
+      csvMoney(r.totalPrice),
     ])
-    downloadCsv(`reservations-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'reservations'), [header, ...rows])
     toast.success(`Exported ${selected.length} reservation${selected.length === 1 ? '' : 's'}`)
   }
 

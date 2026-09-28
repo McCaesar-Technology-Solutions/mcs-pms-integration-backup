@@ -1,13 +1,16 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { resolveHotelTenantAccess } from '@/lib/data/tenant-guard'
-import { isDemoMode } from '@/lib/demo/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { DEMO_EXPENSES } from '@/lib/demo/fixtures'
 import type { ExpenseRow } from '@/lib/expenses/summary'
 
 export type { ExpenseRow }
 
 export async function loadExpenses(hotelId: string): Promise<ExpenseRow[]> {
-  if (isDemoMode()) return DEMO_EXPENSES
+  {
+    const demo = demoRead(() => DEMO_EXPENSES)
+    if (isDemoHit(demo)) return demo
+  }
 
   const access = await resolveHotelTenantAccess(hotelId, { roles: ['owner', 'manager'] })
   if (!access) return []

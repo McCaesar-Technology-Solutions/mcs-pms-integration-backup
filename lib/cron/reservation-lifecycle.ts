@@ -13,9 +13,8 @@ import {
   shouldAutoCheckoutPrompt,
   shouldMarkOverstay,
 } from '@/lib/cron/reservation-lifecycle-guards'
-import { notifyManagers } from '@/lib/notifications/manager-notify'
+import { dispatchNotification } from '@/lib/notifications/dispatch'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
-import { appUrl } from '@/lib/notifications/app-url'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -275,16 +274,13 @@ export async function processOverstayReservations(): Promise<{ processed: number
       if (result.success) {
         processed++
         runNotifyTask(
-          notifyManagers({
+          dispatchNotification({
+            event: 'reservation_overstay',
             hotelId: hotel.id,
-            templateKey: 'reservation_overstay',
-            smsBody: `MOJO: Overstay — ${row.guest_name} (departure ${row.check_out}). Front desk follow-up needed.`,
-            email: {
-              subject: `Overstay alert · ${row.guest_name}`,
-              preview: 'A guest has passed checkout time without departing.',
-              lines: [`Guest: ${row.guest_name}`, `Scheduled departure: ${row.check_out}`],
-              actionUrl: appUrl('/manager/reservations'),
-              actionLabel: 'View reservations',
+            entityId: row.id,
+            payload: {
+              guestName: row.guest_name,
+              checkOut: row.check_out,
             },
           }),
           {

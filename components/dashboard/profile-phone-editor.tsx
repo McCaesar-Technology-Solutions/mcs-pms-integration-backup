@@ -57,7 +57,7 @@ export function ProfilePhoneEditor({
             setEditing(true)
             setError(null)
           }}
-          className="text-xs font-semibold text-[#3C216C] hover:underline"
+          className="text-xs font-semibold text-[var(--brand-action)] hover:underline"
         >
           Edit
         </button>
@@ -70,7 +70,7 @@ export function ProfilePhoneEditor({
       <div className="surface-card p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3C216C]/10 text-[#3C216C]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)]/10 text-[var(--brand-action)]">
               <Phone className="h-5 w-5" />
             </div>
             <div>
@@ -156,8 +156,8 @@ export function ProfilePhoneEditor({
             disabled={pending || !phone.trim()}
             className={
               variant === 'banner'
-                ? 'rounded-lg bg-[#3C216C] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
-                : 'rounded-lg bg-[#3C216C] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
+                ? 'rounded-lg bg-[var(--brand-action)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
+                : 'rounded-lg bg-[var(--brand-action)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50'
             }
           >
             {pending ? 'Saving…' : 'Save'}

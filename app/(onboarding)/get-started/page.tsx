@@ -8,7 +8,7 @@ export default async function GetStartedPage() {
   if (!data) redirect('/owner/dashboard')
 
   return (
-    <div className="min-h-dvh bg-[#22124C] px-4 py-10">
+    <div className="min-h-dvh bg-[var(--brand-menu)] px-4 py-10">
       <div className="mx-auto mb-10 max-w-3xl text-center">
         <p
           className="inline-flex items-center justify-center gap-2.5 text-2xl font-semibold tracking-wide text-[#D4A62E]"

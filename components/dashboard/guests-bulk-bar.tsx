@@ -3,7 +3,7 @@
 import { toast } from 'sonner'
 import { Copy, Download } from 'lucide-react'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvDate, csvFilename, csvMoney, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard } from '@/lib/export/entity-refs'
 import { guestRef } from '@/lib/guests/guest-ref'
 import {
@@ -17,9 +17,10 @@ import { GUEST_ID_DOCUMENT_LABEL } from '@/lib/guests/id-document'
 interface GuestsBulkBarProps {
   selected: GuestRow[]
   onClear: () => void
+  hotelName?: string
 }
 
-export function GuestsBulkBar({ selected, onClear }: GuestsBulkBarProps) {
+export function GuestsBulkBar({ selected, onClear, hotelName = '' }: GuestsBulkBarProps) {
   if (selected.length === 0) return null
 
   const withPhone = selected.filter((g) => g.phone?.trim()).length
@@ -56,7 +57,7 @@ export function GuestsBulkBar({ selected, onClear }: GuestsBulkBarProps) {
       'ID number',
       'ID country',
       'Stays',
-      'Total stay value',
+      'Total stay value (GHS)',
       'Last stay',
       'Check-in',
       'Check-out',
@@ -73,12 +74,12 @@ export function GuestsBulkBar({ selected, onClear }: GuestsBulkBarProps) {
       g.idDocumentNumber ?? '',
       g.idDocumentCountry ?? '',
       String(g.totalStays),
-      String(g.totalSpent),
-      g.lastStay ?? '',
-      g.checkIn ?? '',
-      g.checkOut ?? '',
+      csvMoney(g.totalSpent),
+      csvDate(g.lastStay),
+      csvDate(g.checkIn),
+      csvDate(g.checkOut),
     ])
-    downloadCsv(`guests-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'guests'), [header, ...rows])
     toast.success(`Exported ${selected.length} guest${selected.length === 1 ? '' : 's'}`)
   }
 

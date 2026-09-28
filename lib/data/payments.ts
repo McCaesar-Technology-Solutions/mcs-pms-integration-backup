@@ -5,6 +5,8 @@ import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billin
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { clampLimit } from '@/lib/data/pagination'
 import { invoiceBalanceDue } from '@/lib/billing/invoice-payments'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoPaymentRecords, getDemoPaymentReconciliation } from '@/lib/demo/page-data'
 
 export interface PaymentRecordRow {
   id: string
@@ -27,6 +29,11 @@ export interface PaymentReconciliationSummary {
 }
 
 export async function getPaymentRecordsData(limit?: number): Promise<PaymentRecordRow[]> {
+  {
+    const demo = demoRead(() => getDemoPaymentRecords(limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id || profile.role !== 'owner') return []
 
@@ -63,6 +70,11 @@ export async function getPaymentRecordsData(limit?: number): Promise<PaymentReco
 }
 
 export async function getPaymentReconciliationSummary(): Promise<PaymentReconciliationSummary | null> {
+  {
+    const demo = demoRead(() => getDemoPaymentReconciliation())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id || profile.role !== 'owner') return null
 

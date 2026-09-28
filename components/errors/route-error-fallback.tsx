@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import { AlertTriangle } from 'lucide-react'
 import { captureException } from '@/lib/monitoring/sentry'
+import { loginPath, loginPathFresh, loginLabel } from '@/lib/auth/paths'
+import { isDemoMode } from '@/lib/demo/enabled'
 
 interface RouteErrorFallbackProps {
   error: Error & { digest?: string }
@@ -17,9 +19,13 @@ export function RouteErrorFallback({
   error,
   reset,
   boundary,
-  homeHref = '/login',
-  homeLabel = 'Sign in',
+  homeHref,
+  homeLabel,
 }: RouteErrorFallbackProps) {
+  const demo = isDemoMode()
+  const resolvedHomeHref = demo ? loginPathFresh() : (homeHref ?? loginPath())
+  const resolvedHomeLabel = demo ? loginLabel() : (homeLabel ?? loginLabel())
+
   useEffect(() => {
     console.error(error)
     captureException(error, { digest: error.digest, boundary })
@@ -29,9 +35,11 @@ export function RouteErrorFallback({
     error.message.includes('Missing Supabase admin credentials') ||
     error.message.includes('Service misconfigured')
 
-  const description = isConfigError
-    ? 'Server configuration is incomplete. Ask your administrator to set SUPABASE_SERVICE_ROLE_KEY in the deployment environment (e.g. Vercel project settings).'
-    : 'An unexpected error occurred. Try again, or contact support if the problem continues.'
+  const description = demo
+    ? 'Something went wrong in the demo. Choose a role again to continue.'
+    : isConfigError
+      ? 'Server configuration is incomplete. Ask your administrator to set SUPABASE_SERVICE_ROLE_KEY in the deployment environment (e.g. Vercel project settings).'
+      : 'An unexpected error occurred. Try again, or contact support if the problem continues.'
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center bg-[var(--brand-purple-ink)] px-6 text-center text-white">
@@ -61,10 +69,10 @@ export function RouteErrorFallback({
             Try again
           </button>
           <Link
-            href={homeHref}
+            href={resolvedHomeHref}
             className="guest-btn guest-btn-ghost px-6 py-3 text-sm ring-1 ring-white/15"
           >
-            {homeLabel}
+            {resolvedHomeLabel}
           </Link>
         </div>
       </div>

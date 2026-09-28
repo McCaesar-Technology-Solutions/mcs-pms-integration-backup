@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -180,6 +182,8 @@ function revalidateAll() {
 }
 
 export async function goToOnboardingStep(targetStep: unknown): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = resumeStepSchema.safeParse(targetStep)
   if (!parsed.success || !parsed.data) {
     return { success: false, error: 'Invalid step.' }
@@ -199,6 +203,8 @@ export async function goToOnboardingStep(targetStep: unknown): Promise<Onboardin
 }
 
 export async function completeWelcomeStep(resumeStep?: unknown): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const ctx = await requireOnboardingOwner()
   if (!ctx) return { success: false, error: 'Setup is not available.' }
 
@@ -213,6 +219,8 @@ export async function completePropertyStep(
   input: unknown,
   resumeStep?: unknown,
 ): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = propertyStepSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid property details.' }
@@ -315,6 +323,8 @@ export async function completeComplianceStep(
   input: unknown,
   resumeStep?: unknown,
 ): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = complianceStepSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid compliance details.' }
@@ -347,6 +357,8 @@ export async function completeTeamStep(
   input: unknown,
   resumeStep?: unknown,
 ): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = teamStepSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -374,6 +386,8 @@ export async function completeTeamStep(
 }
 
 export async function finishOnboarding(): Promise<OnboardingActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const ctx = await requireOnboardingOwner()
   if (!ctx) return { success: false, error: 'Setup is not available.' }
 

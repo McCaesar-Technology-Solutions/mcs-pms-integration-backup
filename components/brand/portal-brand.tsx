@@ -1,4 +1,7 @@
+'use client'
+
 import { BrandMark } from '@/components/brand/brand-mark'
+import { getDemoProductName, isDemoMode } from '@/lib/demo/enabled'
 
 interface PortalBrandProps {
   variant?: 'guest' | 'technician'
@@ -6,6 +9,15 @@ interface PortalBrandProps {
 }
 
 export function PortalBrand({ variant = 'guest', className = '' }: PortalBrandProps) {
+  if (isDemoMode()) {
+    return (
+      <div className={`portal-brand portal-brand--${variant} ${className}`.trim()}>
+        <BrandMark variant="brand" />
+        <span className="sr-only">{getDemoProductName()}</span>
+      </div>
+    )
+  }
+
   return (
     <div className={`portal-brand portal-brand--${variant} ${className}`.trim()}>
       <BrandMark variant="brand" />

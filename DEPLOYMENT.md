@@ -93,6 +93,10 @@ CRON_SECRET=long-random-string-for-vercel-cron
 4. Click "Save"
 5. Redeploy to apply changes
 
+### Roomtral demo project (separate Vercel app)
+
+Same git repo, **not** Mojo production. Set `DEMO_MODE=true` and `NEXT_PUBLIC_DEMO_MODE=true`. **Do not** set Mojo Supabase URLs or `SUPABASE_SERVICE_ROLE_KEY`. Deploy with `vercel.demo.json` (empty crons). Operator runbook: [docs/DEMO.md](docs/DEMO.md). Contract: [ADR 0007](docs/adr/0007-demo-as-backend-adapter.md).
+
 ## Supabase Setup
 
 ### 1. Create project

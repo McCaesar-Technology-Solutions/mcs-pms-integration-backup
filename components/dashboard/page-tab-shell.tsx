@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 export interface PageTab {
   id: string
@@ -22,6 +23,17 @@ interface PageTabShellProps {
   className?: string
 }
 
+function QueryTabReader({ onChange }: { onChange: (tab: string | null) => void }) {
+  const searchParams = useSearchParams()
+  const queryTab = searchParams.get('tab')
+
+  useEffect(() => {
+    onChange(queryTab)
+  }, [onChange, queryTab])
+
+  return null
+}
+
 export function PageTabShell({
   tabs,
   defaultTab,
@@ -32,34 +44,74 @@ export function PageTabShell({
   className,
 }: PageTabShellProps) {
   const fallback = defaultTab ?? tabs[0]?.id ?? 'overview'
+  const router = useRouter()
+  const pathname = usePathname()
+  const skipQuerySync = useRef(false)
+  const [queryTab, setQueryTab] = useState<string | null>(null)
+  const onQueryTab = useCallback((tab: string | null) => {
+    setQueryTab(tab)
+  }, [])
+
+  const resolveNamedTab = useCallback(
+    (key: string | null) => {
+      if (!key) return null
+      if (tabs.some((t) => t.id === key)) return key
+      return hashToTab[key] ?? null
+    },
+    [hashToTab, tabs],
+  )
 
   const resolveTab = useCallback(
     (hash: string) => {
       const key = hash.replace(/^#/, '').split('?')[0]
       if (!key) return fallback
-      if (tabs.some((t) => t.id === key)) return key
-      return hashToTab[key] ?? fallback
+      return resolveNamedTab(key) ?? fallback
     },
-    [fallback, hashToTab, tabs],
+    [fallback, resolveNamedTab],
   )
 
   const [active, setActive] = useState(fallback)
   const [scrollToId, setScrollToId] = useState<string | null>(null)
+  const resolveNamedTabRef = useRef(resolveNamedTab)
+  resolveNamedTabRef.current = resolveNamedTab
+
+  const syncFromHash = useCallback(() => {
+    const hash = window.location.hash
+    const tab = resolveTab(hash)
+    setActive(tab)
+
+    const anchor = hash.replace(/^#/, '').split('?')[0]
+    setScrollToId(anchor && anchor !== tab ? anchor : null)
+  }, [resolveTab])
+
+  const syncFromHashRef = useRef(syncFromHash)
+  syncFromHashRef.current = syncFromHash
 
   useEffect(() => {
-    const sync = () => {
-      const hash = window.location.hash
-      const tab = resolveTab(hash)
-      setActive(tab)
-
-      const anchor = hash.replace(/^#/, '').split('?')[0]
-      setScrollToId(anchor && anchor !== tab ? anchor : null)
+    if (skipQuerySync.current) {
+      skipQuerySync.current = false
+      return
     }
 
-    sync()
-    window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
-  }, [resolveTab])
+    const fromQuery = resolveNamedTabRef.current(queryTab)
+    if (fromQuery) {
+      setActive(fromQuery)
+      setScrollToId(null)
+      return
+    }
+
+    syncFromHashRef.current()
+  }, [queryTab])
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (new URLSearchParams(window.location.search).get('tab')) return
+      syncFromHash()
+    }
+
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [syncFromHash])
 
   useEffect(() => {
     if (!scrollToId) return
@@ -82,7 +134,15 @@ export function PageTabShell({
 
   function selectTab(id: string) {
     setActive(id)
-    window.history.replaceState(null, '', `#${id}`)
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('tab')) {
+      params.delete('tab')
+      const qs = params.toString()
+      skipQuerySync.current = true
+      router.replace(`${pathname}${qs ? `?${qs}` : ''}#${id}`, { scroll: false })
+    } else {
+      window.history.replaceState(null, '', `#${id}`)
+    }
     const reduceMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -91,6 +151,9 @@ export function PageTabShell({
 
   return (
     <div className={className}>
+      <Suspense fallback={null}>
+        <QueryTabReader onChange={onQueryTab} />
+      </Suspense>
       <nav
         className={[
           'page-tab-nav',

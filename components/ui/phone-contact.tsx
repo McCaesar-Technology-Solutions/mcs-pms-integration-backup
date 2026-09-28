@@ -37,7 +37,7 @@ export function PhoneContact({
   }`
 
   const iconClass = `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-    isDark ? 'bg-[#D4A62E]/20 text-[#D4A62E]' : 'bg-[#3C216C]/8 text-[#3C216C]'
+    isDark ? 'bg-[#D4A62E]/20 text-[#D4A62E]' : 'bg-[var(--brand-action)]/8 text-[var(--brand-action)]'
   }`
 
   return (

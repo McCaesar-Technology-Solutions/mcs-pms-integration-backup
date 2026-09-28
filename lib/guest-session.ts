@@ -1,8 +1,6 @@
 import { cookies } from 'next/headers'
 import { getGuestSessionSecret } from '@/lib/env'
-import { isDemoMode } from '@/lib/demo/enabled'
-import { DEMO_GUEST_ID } from '@/lib/demo/constants'
-import { getDemoPersona } from '@/lib/demo/session'
+import { isDemoSession, loadDemoGuestId } from '@/lib/demo/identity'
 
 export const GUEST_SESSION_COOKIE = 'guest_session'
 
@@ -63,10 +61,8 @@ export async function parseGuestSessionToken(
 }
 
 export async function getGuestSessionId(): Promise<string | null> {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    if (persona === 'guest') return DEMO_GUEST_ID
-    return null
+  if (isDemoSession()) {
+    return loadDemoGuestId()
   }
 
   const cookieStore = await cookies()

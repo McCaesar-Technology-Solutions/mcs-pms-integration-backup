@@ -1,4 +1,5 @@
 import { getProfile } from '@/lib/auth/get-profile'
+import { getActiveHotelName } from '@/lib/data/settings'
 import { parseOpsDate } from '@/lib/dates/ops-date'
 import { countUnreadGuestConversations } from '@/lib/data/guest-conversations'
 import { countUnreadStaffConversations } from '@/lib/data/staff-conversations'
@@ -20,6 +21,7 @@ export interface RoomsPageData {
   filter: 'dirty' | 'maintenance' | 'all'
   routePrefix: StaffRoutePrefix
   initialSearch: string
+  hotelName: string
 }
 
 export async function loadRoomsPageData(
@@ -31,9 +33,10 @@ export async function loadRoomsPageData(
     opsDate?: string
   },
 ): Promise<RoomsPageData> {
-  const [{ dbRooms, reservations }, categories] = await Promise.all([
+  const [{ dbRooms, reservations }, categories, hotelName] = await Promise.all([
     getDashboardData(),
     getRoomCategories(),
+    getActiveHotelName(),
   ])
 
   const profile = await getProfile()
@@ -75,5 +78,6 @@ export async function loadRoomsPageData(
     filter,
     routePrefix,
     initialSearch: searchParams.q ?? '',
+    hotelName,
   }
 }

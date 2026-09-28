@@ -27,7 +27,6 @@ export function SidebarNavLink({
     <Link
       href={href}
       title={title}
-      prefetch
       onClick={() => onNavigate?.()}
       className={cn(
         'sidebar-nav-link',

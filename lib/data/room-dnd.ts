@@ -1,8 +1,14 @@
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { todayISO } from '@/lib/stays/helpers'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoActiveDndRoomIds } from '@/lib/demo/page-data'
 
 /** Room IDs where an in-house guest currently has Do Not Disturb enabled. */
 export async function loadActiveDndRoomIds(hotelId: string): Promise<Set<string>> {
+  {
+    const demo = demoRead(() => getDemoActiveDndRoomIds())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return new Set()

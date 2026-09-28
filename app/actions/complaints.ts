@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { loadVerifiedStaffProfile, requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -135,6 +137,8 @@ export async function getComplaintFormOptions(): Promise<
 
 /** Lets an owner/manager/receptionist log a complaint on behalf of a guest or room. */
 export async function createStaffComplaint(input: unknown): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -265,6 +269,8 @@ export async function assignComplaint(
   technicianId: string,
   priority?: ComplaintPriority,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile || !profile.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -349,6 +355,8 @@ export async function approveComplaint(
   complaintId: string,
   roomStatus?: DbRoomStatus,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile || !profile.hotel_id || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -442,6 +450,37 @@ export async function approveComplaint(
         return { success: false, error: deduct.error }
       }
     }
+
+    if (complaint.assigned_to && complaint.hotel_id) {
+      const admin = createAdminClient()
+      const [{ data: estimate }, { data: roomRow }] = await Promise.all([
+        admin
+          .from('complaint_estimates')
+          .select('labour_cost')
+          .eq('complaint_id', complaintId)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        complaint.room_id
+          ? admin.from('rooms').select('number').eq('id', complaint.room_id).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ])
+      const { data: tech } = await admin
+        .from('profiles')
+        .select('role')
+        .eq('id', complaint.assigned_to)
+        .maybeSingle()
+      void import('@/lib/payroll/commissions').then(({ accrueComplaintCommissions }) =>
+        accrueComplaintCommissions(admin, {
+          hotelId: complaint.hotel_id!,
+          complaintId,
+          earnerProfileId: complaint.assigned_to,
+          earnerRole: (tech?.role as 'technician' | 'manager' | 'receptionist') ?? 'technician',
+          labourCost: Number(estimate?.labour_cost ?? 0) || null,
+          roomLabel: roomRow?.number ?? null,
+        }).catch((err) => console.error('[payroll] complaint commission failed', err)),
+      )
+    }
   }
 
   revalidatePath('/manager/complaints')
@@ -455,6 +494,8 @@ export async function approveComplaint(
 export async function scheduleTechnicianComplaintVisit(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -519,6 +560,8 @@ export async function rejectComplaint(
   complaintId: string,
   rejectionNote: string,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!rejectionNote.trim()) {
     return { success: false, error: 'Rejection note is required.' }
   }
@@ -574,6 +617,8 @@ export async function rejectComplaint(
 }
 
 export async function startTechnicianComplaint(complaintId: string): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -609,6 +654,8 @@ export async function startTechnicianComplaint(complaintId: string): Promise<Com
 }
 
 export async function markComplaintComplete(complaintId: string): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireTechnician()
   if (!auth) return { success: false, error: 'Not authorized.' }
 
@@ -666,6 +713,8 @@ export async function updateTechnicianComplaintStatus(
   complaintId: string,
   status: 'in_progress' | 'pending_approval',
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (status === 'in_progress') return startTechnicianComplaint(complaintId)
   return markComplaintComplete(complaintId)
 }
@@ -816,6 +865,8 @@ export async function getStaffComplaintMessages(
 export async function postStaffComplaintMessage(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -853,6 +904,8 @@ export async function postStaffComplaintMessage(
 export async function editStaffComplaintMessage(
   input: unknown,
 ): Promise<ComplaintActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 

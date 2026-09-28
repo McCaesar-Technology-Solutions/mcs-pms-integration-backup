@@ -1,5 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isOccupyingReservationStatus } from '@/lib/reservations/lifecycle'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoGuestConversationContext } from '@/lib/demo/page-data'
 
 export interface GuestConversationContext {
   guestId: string
@@ -19,6 +21,10 @@ export interface GuestConversationContext {
 export async function loadGuestConversationContext(
   conversationId: string,
 ): Promise<GuestConversationContext | null> {
+  {
+    const demo = demoRead(() => getDemoGuestConversationContext(conversationId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data: conv } = await admin
     .from('guest_conversations')

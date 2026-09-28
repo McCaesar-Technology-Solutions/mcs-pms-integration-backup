@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Sparkles, Wrench } from 'lucide-react'
 import { WayfindingTip } from '@/components/dashboard/wayfinding-tip'
@@ -19,11 +19,28 @@ export function TechnicianWorkspace({
   assignedTasks,
   unassignedTasks,
 }: TechnicianWorkspaceProps) {
-  const [tab, setTab] = useState<WorkTab>('maintenance')
-  const [jobDetailOpen, setJobDetailOpen] = useState(false)
   const searchParams = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [tab, setTab] = useState<WorkTab>(tabParam === 'housekeeping' ? 'housekeeping' : 'maintenance')
+  const [jobDetailOpen, setJobDetailOpen] = useState(false)
   const taskSearch = searchParams.get('q') ?? ''
   const openJobId = searchParams.get('open') ?? undefined
+  const highlightTaskId = searchParams.get('task') ?? undefined
+
+  useEffect(() => {
+    if (openJobId) {
+      setTab('maintenance')
+      return
+    }
+    if (tabParam === 'housekeeping') setTab('housekeeping')
+  }, [openJobId, tabParam])
+
+  useEffect(() => {
+    if (tab !== 'housekeeping' || !highlightTaskId) return
+    const el = document.getElementById(`hk-task-${highlightTaskId}`)
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [tab, highlightTaskId])
 
   const housekeepingOpenCount = useMemo(() => {
     const assignedOpen = assignedTasks.filter((t) => t.status !== 'done').length
@@ -99,6 +116,7 @@ export function TechnicianWorkspace({
           <TechnicianHousekeeping
             assignedTasks={assignedTasks}
             unassignedTasks={unassignedTasks}
+            highlightTaskId={highlightTaskId}
           />
         </div>
       )}

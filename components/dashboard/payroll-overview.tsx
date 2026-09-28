@@ -16,18 +16,27 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
+  addManualCommission,
+  addPayrollAdvance,
   approvePayRun,
   createOrRegeneratePayRun,
   deleteCommissionRule,
   deletePayrollOnlyEmployee,
   getCommissionEntriesForLine,
+  getPayslipExtras,
   markPayRunPaid,
+  reopenPayPeriod,
+  setPayRunLineExcluded,
   submitPayRunForApproval,
+  unapprovePayRun,
   updatePayRunLine,
+  updatePayrollSettings,
   upsertCommissionRule,
+  voidPayRun,
+  voidPayrollAdvance,
 } from '@/app/actions/payroll'
-import { PayrollHistoryChart } from '@/components/dashboard/payroll-history-chart'
 import { PayrollOnlyStaffDialog } from '@/components/dashboard/payroll-only-staff-dialog'
+import { StaffPayProfileDialog } from '@/components/dashboard/staff-pay-profile-dialog'
 import { DataEmptyState } from '@/components/dashboard/data-empty-state'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
 import { FormField, APP_FIELD_CLASS } from '@/components/ui/form-field'
@@ -37,24 +46,29 @@ import {
   ModalFooter,
   ModalHeader,
 } from '@/components/ui/centered-modal'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, downloadCsv } from '@/lib/export/download-csv'
 import { formatPeriodLabel, percentChange, roundMoney } from '@/lib/payroll/calculate'
 import { applyPayrollLine, isPayLineStatutoryStale, otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
 import { computeChargeableIncome } from '@/lib/payroll/paye'
-import { buildMoMoPaymentChecklist, buildPayRunCsv } from '@/lib/payroll/exports'
+import { buildMoMoPaymentChecklist, buildPayRunCsv, buildPayeWithholdingCsv, buildSsnitRemittanceCsv } from '@/lib/payroll/exports'
 import { downloadPayRunSummaryPdf, downloadPayslipPdf } from '@/lib/payroll/payslip'
 import { formatGhs, MONEY_CLASS } from '@/lib/format/money'
+import { PAY_TYPE_LABELS } from '@/lib/payroll/types'
 import type {
+  CommissionPercentSource,
   CommissionRuleRow,
+  CommissionTrigger,
   EmployeeCompensationRow,
   PayCycle,
+  PayeMode,
   PayRunLineRow,
   PayrollOverviewData,
+  SsnitMode,
 } from '@/lib/payroll/types'
 import type { UserRole } from '@/types'
 
 const ROLE_BADGE: Record<UserRole, { label: string; chip: string }> = {
-  owner: { label: 'Owner', chip: 'bg-[#3C216C] text-white' },
+  owner: { label: 'Owner', chip: 'bg-[var(--brand-action)] text-white' },
   manager: { label: 'Manager', chip: 'bg-[#D4A62E]/20 text-[#9a7615]' },
   receptionist: { label: 'Receptionist', chip: 'bg-teal-100 text-teal-800' },
   technician: { label: 'Technician', chip: 'bg-violet-100 text-violet-800' },
@@ -118,8 +132,19 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
   const [editingRule, setEditingRule] = useState<CommissionRuleRow | null>(null)
   const [payrollOnlyOpen, setPayrollOnlyOpen] = useState(false)
   const [editingPayrollOnly, setEditingPayrollOnly] = useState<EmployeeCompensationRow | null>(null)
+  const [editingLoginPay, setEditingLoginPay] = useState<EmployeeCompensationRow | null>(null)
+  const [manualCommissionOpen, setManualCommissionOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [advanceOpen, setAdvanceOpen] = useState(false)
+  const [payslipExtras, setPayslipExtras] = useState<{
+    momoLast4: string | null
+    bankName: string | null
+    bankLast4: string | null
+    ytdNet: number
+  } | null>(null)
 
   const offSystemStaff = data.compensation.filter((row) => row.offSystem)
+  const loginPayStaff = data.compensation.filter((row) => Boolean(row.profileId))
 
   const canManageRates = role === 'owner'
   const canApprove = role === 'owner'
@@ -171,15 +196,6 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
           data.lines.some((line) => isPayLineStatutoryStale(line, payCycle)),
       ),
     [run, data.lines, payCycle],
-  )
-
-  const year = new Date().getFullYear()
-  const paidYtdNet = useMemo(
-    () =>
-      data.history
-        .filter((h) => h.status === 'paid' && h.periodStart.startsWith(String(year)))
-        .reduce((s, h) => s + h.net, 0),
-    [data.history, year],
   )
 
   const periodSelectValue = searchParams.get('periodId')
@@ -246,7 +262,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-${period?.periodStart ?? 'export'}`),
       buildPayRunCsv({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('CSV exported')
@@ -262,10 +278,34 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       return
     }
     downloadCsv(
-      `payroll-momo-${period?.periodStart ?? 'export'}.csv`,
+      csvFilename(data.hotelName, `payroll-momo-${period?.periodStart ?? 'export'}`),
       buildMoMoPaymentChecklist({ hotelName: data.hotelName, run, lines: data.lines }),
     )
     toast.success('Payment checklist exported')
+  }
+
+  function handleExportPaye() {
+    if (!canExportDisbursement || !run) {
+      toast.error('Only owners can export PAYE for a paid run.')
+      return
+    }
+    downloadCsv(
+      csvFilename(data.hotelName, `payroll-paye-${period?.periodStart ?? 'export'}`),
+      buildPayeWithholdingCsv({ hotelName: data.hotelName, run, lines: data.lines }),
+    )
+    toast.success('PAYE withholding CSV exported')
+  }
+
+  function handleExportSsnit() {
+    if (!canExportDisbursement || !run) {
+      toast.error('Only owners can export SSNIT remittance.')
+      return
+    }
+    downloadCsv(
+      csvFilename(data.hotelName, `payroll-ssnit-${period?.periodStart ?? 'export'}`),
+      buildSsnitRemittanceCsv({ hotelName: data.hotelName, run, lines: data.lines }),
+    )
+    toast.success('SSNIT remittance CSV exported')
   }
 
   function handleExportPdf() {
@@ -273,21 +313,29 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
       toast.error('Create a pay run first.')
       return
     }
-    downloadPayRunSummaryPdf({ hotelName: data.hotelName, run, lines: data.lines })
+    downloadPayRunSummaryPdf({ hotel: data.hotel, hotelName: data.hotelName, run, lines: data.lines })
   }
 
   async function openView(line: PayRunLineRow) {
     setViewLine(line)
     setCommissionDetail([])
-    const result = await getCommissionEntriesForLine(line.id)
-    if (result.success && result.data) {
-      setCommissionDetail(result.data)
+    setPayslipExtras(null)
+    const [commResult, extrasResult] = await Promise.all([
+      getCommissionEntriesForLine(line.id),
+      getPayslipExtras(line.id),
+    ])
+    if (commResult.success && commResult.data) {
+      setCommissionDetail(commResult.data)
+    }
+    if (extrasResult.success && extrasResult.data) {
+      setPayslipExtras(extrasResult.data)
     }
   }
 
   function handlePayslip(line: PayRunLineRow) {
     if (!run) return
-    downloadPayslipPdf({
+    void downloadPayslipPdf({
+      hotel: data.hotel,
       hotelName: data.hotelName,
       run,
       line,
@@ -305,6 +353,10 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
         payRunLineId: line.id,
         status: 'included' as const,
       })),
+      momoLast4: payslipExtras?.momoLast4,
+      bankName: payslipExtras?.bankName,
+      bankLast4: payslipExtras?.bankLast4,
+      ytdNet: payslipExtras?.ytdNet ?? null,
     })
   }
 
@@ -374,65 +426,47 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
         </div>
       </div>
 
-      {/* Metric cards + history */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="grid grid-cols-2 gap-3 lg:col-span-5 lg:grid-cols-2">
-          <div className="surface-card flex flex-col p-4">
-            <p className="text-xs font-medium text-muted-foreground">Total employees</p>
-            <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
-              {data.payrollActiveCount} / {data.activeStaffCount}
-            </p>
-            <Link
-              href={staffInviteHref}
-              className="mt-auto pt-3 text-xs font-semibold text-primary hover:underline"
-            >
-              {data.exceptionsCount > 0
-                ? `${data.exceptionsCount} missing pay profiles →`
-                : 'Manage staff pay →'}
-            </Link>
-          </div>
-          <div className="surface-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Period payroll</p>
-            <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
-              {formatGhs(run?.totalNet ?? 0)}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">Staff take-home after SSNIT and PAYE</p>
-            <div className="mt-2">
-              <TrendPill value={netDelta} />
-            </div>
-          </div>
-          <div className="surface-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Commission</p>
-            <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
-              {formatGhs(run?.totalCommission ?? 0)}
-            </p>
-            <div className="mt-2">
-              <TrendPill value={commissionDelta} />
-            </div>
-          </div>
-          <div className="surface-card p-4">
-            <p className="text-xs font-medium text-muted-foreground">Upcoming payouts</p>
-            <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
-              {formatGhs(data.unpaidNet)}
-            </p>
-            <div className="mt-2">
-              <TrendPill value={unpaidDelta} />
-            </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="surface-card flex flex-col p-4">
+          <p className="text-xs font-medium text-muted-foreground">Total employees</p>
+          <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
+            {data.payrollActiveCount} / {data.activeStaffCount}
+          </p>
+          <Link
+            href={staffInviteHref}
+            className="mt-auto pt-3 text-xs font-semibold text-primary hover:underline"
+          >
+            {data.exceptionsCount > 0
+              ? `${data.exceptionsCount} missing pay profiles →`
+              : 'Manage staff pay →'}
+          </Link>
+        </div>
+        <div className="surface-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">Period payroll</p>
+          <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
+            {formatGhs(run?.totalNet ?? 0)}
+          </p>
+          <p className="mt-1 text-[11px] text-muted-foreground">Staff take-home after SSNIT and PAYE</p>
+          <div className="mt-2">
+            <TrendPill value={netDelta} />
           </div>
         </div>
-
-        <div className="surface-card p-4 lg:col-span-7">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-foreground">Payroll history</p>
-              <p className={`mt-1 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
-                {formatGhs(paidYtdNet)}
-              </p>
-              <p className="text-xs text-muted-foreground">Paid YTD {year}</p>
-            </div>
-          </div>
+        <div className="surface-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">Commission</p>
+          <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
+            {formatGhs(run?.totalCommission ?? 0)}
+          </p>
           <div className="mt-2">
-            <PayrollHistoryChart data={data.history} />
+            <TrendPill value={commissionDelta} />
+          </div>
+        </div>
+        <div className="surface-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">Upcoming payouts</p>
+          <p className={`mt-2 text-2xl font-bold text-foreground ${MONEY_CLASS}`}>
+            {formatGhs(data.unpaidNet)}
+          </p>
+          <div className="mt-2">
+            <TrendPill value={unpaidDelta} />
           </div>
         </div>
       </div>
@@ -510,6 +544,16 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
               Approve
             </button>
           )}
+          {canApprove && run.status === 'approved' && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => runAction(() => unapprovePayRun(run.id), 'Returned to draft')}
+              className="app-btn app-btn-secondary text-xs"
+            >
+              Unapprove
+            </button>
+          )}
           {canApprove && run.status !== 'paid' && run.status !== 'void' && (
             <button
               type="button"
@@ -518,6 +562,25 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
               className="app-btn app-btn-primary text-xs"
             >
               Mark paid
+            </button>
+          )}
+          {canApprove && run.status !== 'paid' && run.status !== 'void' && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Void this pay run? Commissions go back to accrued so you can include them in a new draft.',
+                  )
+                ) {
+                  return
+                }
+                runAction(() => voidPayRun(run.id), 'Pay run voided')
+              }}
+              className="app-btn app-btn-secondary text-xs text-rose-700"
+            >
+              Void run
             </button>
           )}
           {canExportDisbursement && (
@@ -529,6 +592,135 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
               MoMo / bank checklist
             </button>
           )}
+          {canExportDisbursement && run?.status === 'paid' && (
+            <>
+              <button
+                type="button"
+                onClick={handleExportPaye}
+                className="app-btn app-btn-secondary text-xs"
+              >
+                PAYE CSV
+              </button>
+              <button
+                type="button"
+                onClick={handleExportSsnit}
+                className="app-btn app-btn-secondary text-xs"
+              >
+                SSNIT CSV
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Commission rules (owner) */}
+      {canManageRates && (
+        <div className="surface-card">
+          <div className="surface-card-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Payroll settings</h3>
+              <p className="text-xs text-muted-foreground">
+                Default cycle, SSNIT rates, and when to apply SSNIT / PAYE.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="app-btn app-btn-secondary text-xs"
+            >
+              Edit settings
+            </button>
+          </div>
+          <div className="grid gap-3 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="text-xs text-muted-foreground">Default cycle</p>
+              <p className="text-sm font-medium capitalize text-foreground">
+                {data.settings.defaultCycle}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">SSNIT staff / employer</p>
+              <p className="text-sm font-medium text-foreground">
+                {(data.settings.ssnitEmployeeRate * 100).toFixed(1)}% /{' '}
+                {(data.settings.ssnitEmployerRate * 100).toFixed(1)}%
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">SSNIT when</p>
+              <p className="text-sm font-medium text-foreground">
+                {data.settings.ssnitMode === 'when_number'
+                  ? 'Has SSNIT number'
+                  : data.settings.ssnitMode}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">PAYE when</p>
+              <p className="text-sm font-medium text-foreground">
+                {data.settings.payeMode === 'when_tin' ? 'Has TIN' : data.settings.payeMode}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {canManageRates && (
+        <div className="surface-card">
+          <div className="surface-card-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Salary advances</h3>
+              <p className="text-xs text-muted-foreground">
+                Open advances recover as deductions on the next draft regenerate.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {period?.id && period.status === 'closed' && run?.status !== 'paid' && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    runAction(() => reopenPayPeriod(period.id), 'Pay period reopened')
+                  }
+                  className="app-btn app-btn-secondary text-xs"
+                >
+                  Reopen period
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAdvanceOpen(true)}
+                className="app-btn app-btn-primary text-xs"
+              >
+                Add advance
+              </button>
+            </div>
+          </div>
+          {data.openAdvances.length === 0 ? (
+            <p className="px-4 py-6 text-sm text-muted-foreground">No open advances.</p>
+          ) : (
+            <ul className="soft-list px-4 pb-4">
+              {data.openAdvances.map((adv) => (
+                <li
+                  key={adv.id}
+                  className="soft-list-item flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      {adv.workerName} · {formatGhs(adv.amount)}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {adv.issuedOn} · {adv.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-destructive hover:underline"
+                    onClick={() => runAction(() => voidPayrollAdvance(adv.id), 'Advance voided')}
+                  >
+                    Void
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
@@ -539,20 +731,30 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             <div>
               <h3 className="text-sm font-semibold text-foreground">Commission rules</h3>
               <p className="text-xs text-muted-foreground">
-                Accrue when housekeeping tasks are completed
+                Accrue on housekeeping, booking, or maintenance. Add a one-off bonus below.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingRule(null)
-                setRuleOpen(true)
-              }}
-              className="app-btn app-btn-primary inline-flex items-center gap-1.5 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add rule
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setManualCommissionOpen(true)}
+                className="app-btn app-btn-secondary inline-flex items-center gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Manual commission
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingRule(null)
+                  setRuleOpen(true)
+                }}
+                className="app-btn app-btn-primary inline-flex items-center gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add rule
+              </button>
+            </div>
           </div>
           {data.commissionRules.length === 0 ? (
             <p className="px-4 py-6 text-sm text-muted-foreground">
@@ -570,7 +772,9 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                     <p className="text-xs text-muted-foreground">
                       {rule.rateType === 'flat'
                         ? `${formatGhs(rule.rateValue)} flat`
-                        : `${rule.rateValue}% of ${formatGhs(rule.percentBaseAmount)}`}
+                        : rule.percentSource === 'room_nightly'
+                          ? `${rule.rateValue}% of room nightly rate`
+                          : `${rule.rateValue}% of ${formatGhs(rule.percentBaseAmount)}`}
                       {rule.taskType ? ` · ${rule.taskType}` : ''}
                       {rule.roleFilter ? ` · ${rule.roleFilter}` : ''}
                       {!rule.active ? ' · inactive' : ''}
@@ -601,6 +805,54 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {loginPayStaff.length > 0 && (
+        <div className="surface-card">
+          <div className="surface-card-header">
+            <h3 className="text-sm font-semibold text-foreground">Staff pay profiles</h3>
+            <p className="text-xs text-muted-foreground">
+              {canManageRates
+                ? 'Owner can edit pay, MoMo/bank, TIN, and SSNIT here. Run or regenerate payroll to refresh the period sheet.'
+                : 'Saved from Staff → Set pay. Ask the owner to change rates. Run payroll to add them to the period table.'}
+            </p>
+          </div>
+          <ul className="soft-list px-4 pb-4">
+            {loginPayStaff.map((person) => (
+              <li
+                key={person.id}
+                className="soft-list-item flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    {person.staffName ?? 'Staff'}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {person.staffSpecialty || person.staffRole}
+                    {!person.payrollActive ? ' · not in runs' : ''}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <p className={`text-sm font-semibold text-foreground ${MONEY_CLASS}`}>
+                    {formatGhs(person.baseAmount)}
+                    <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+                      {PAY_TYPE_LABELS[person.payType]}
+                    </span>
+                  </p>
+                  {canManageRates && person.profileId && (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-primary hover:underline"
+                      onClick={() => setEditingLoginPay(person)}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -745,7 +997,9 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
             message={
               run
                 ? 'Try a different search or status filter.'
-                : 'Create a pay run to calculate base pay and accrued commissions for this period.'
+                : loginPayStaff.length > 0 || offSystemStaff.length > 0
+                  ? 'Pay profiles are saved. Run payroll to put them on this period’s sheet.'
+                  : 'Create a pay run to calculate base pay and accrued commissions for this period.'
             }
             action={
               !run ? (
@@ -828,14 +1082,34 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                             className={
                               line.status === 'paid'
                                 ? 'font-semibold text-emerald-600'
-                                : 'font-semibold text-rose-500'
+                                : line.status === 'excluded'
+                                  ? 'font-semibold text-muted-foreground'
+                                  : 'font-semibold text-rose-500'
                             }
                           >
-                            {line.status === 'paid' ? 'Paid' : 'Unpaid'}
+                            {line.status === 'paid'
+                              ? 'Paid'
+                              : line.status === 'excluded'
+                                ? 'Excluded'
+                                : 'Unpaid'}
                           </span>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5">
+                            {canManageRates && line.profileId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const profile = data.compensation.find(
+                                    (row) => row.profileId === line.profileId,
+                                  )
+                                  if (profile) setEditingLoginPay(profile)
+                                }}
+                                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
+                              >
+                                Pay
+                              </button>
+                            )}
                             {canEditLines &&
                               (run.status === 'draft' || run.status === 'pending_approval') && (
                               <button
@@ -845,6 +1119,25 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                                 aria-label="Edit"
                               >
                                 <Pencil className="h-4 w-4" />
+                              </button>
+                            )}
+                            {canEditLines &&
+                              (run.status === 'draft' || run.status === 'pending_approval') && (
+                              <button
+                                type="button"
+                                disabled={pending}
+                                onClick={() =>
+                                  runAction(
+                                    () =>
+                                      setPayRunLineExcluded(line.id, line.status !== 'excluded'),
+                                    line.status === 'excluded'
+                                      ? 'Line included'
+                                      : 'Line excluded',
+                                  )
+                                }
+                                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground"
+                              >
+                                {line.status === 'excluded' ? 'Include' : 'Exclude'}
                               </button>
                             )}
                             <button
@@ -883,10 +1176,16 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                       className={
                         line.status === 'paid'
                           ? 'text-xs font-semibold text-emerald-600'
-                          : 'text-xs font-semibold text-rose-500'
+                          : line.status === 'excluded'
+                            ? 'text-xs font-semibold text-muted-foreground'
+                            : 'text-xs font-semibold text-rose-500'
                       }
                     >
-                      {line.status === 'paid' ? 'Paid' : 'Unpaid'}
+                      {line.status === 'paid'
+                        ? 'Paid'
+                        : line.status === 'excluded'
+                          ? 'Excluded'
+                          : 'Unpaid'}
                     </span>
                   </div>
                   <div className={`mt-3 grid grid-cols-3 gap-2 text-xs ${MONEY_CLASS}`}>
@@ -913,6 +1212,20 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                     </div>
                   </div>
                   <div className="mt-3 flex gap-2">
+                    {canManageRates && line.profileId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const profile = data.compensation.find(
+                            (row) => row.profileId === line.profileId,
+                          )
+                          if (profile) setEditingLoginPay(profile)
+                        }}
+                        className="app-btn app-btn-secondary flex-1 text-xs"
+                      >
+                        Pay
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void openView(line)}
@@ -930,6 +1243,22 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                         Edit
                       </button>
                     )}
+                    {canEditLines &&
+                      (run.status === 'draft' || run.status === 'pending_approval') && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() =>
+                          runAction(
+                            () => setPayRunLineExcluded(line.id, line.status !== 'excluded'),
+                            line.status === 'excluded' ? 'Line included' : 'Line excluded',
+                          )
+                        }
+                        className="app-btn app-btn-secondary flex-1 text-xs"
+                      >
+                        {line.status === 'excluded' ? 'Include' : 'Exclude'}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -943,6 +1272,7 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
         <EditLineModal
           line={editLine}
           cycle={payCycle}
+          settings={data.settings}
           pending={pending}
           onClose={() => setEditLine(null)}
           onSave={(values) => {
@@ -1044,6 +1374,32 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
                 </ul>
               </div>
             )}
+            {payslipExtras && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {payslipExtras.momoLast4 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">MoMo</p>
+                    <p className="text-sm font-medium text-foreground">{payslipExtras.momoLast4}</p>
+                  </div>
+                )}
+                {payslipExtras.bankLast4 && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Bank</p>
+                    <p className="text-sm font-medium text-foreground">
+                      {payslipExtras.bankName
+                        ? `${payslipExtras.bankName} ${payslipExtras.bankLast4}`
+                        : payslipExtras.bankLast4}
+                    </p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-xs text-muted-foreground">YTD net (calendar year)</p>
+                  <p className={`text-sm font-semibold ${MONEY_CLASS}`}>
+                    {formatGhs(payslipExtras.ytdNet)}
+                  </p>
+                </div>
+              </div>
+            )}
             {viewLine.overrideReason && (
               <p className="text-xs text-muted-foreground">
                 Override: {viewLine.overrideReason}
@@ -1081,6 +1437,19 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
         />
       )}
 
+      {editingLoginPay?.profileId && (
+        <StaffPayProfileDialog
+          key={editingLoginPay.id}
+          open
+          member={{
+            id: editingLoginPay.profileId,
+            name: editingLoginPay.staffName ?? 'Staff',
+          }}
+          initial={editingLoginPay}
+          onClose={() => setEditingLoginPay(null)}
+        />
+      )}
+
       {ruleOpen && (
         <CommissionRuleModal
           rule={editingRule}
@@ -1099,6 +1468,45 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
           }}
         />
       )}
+
+      {manualCommissionOpen && (
+        <ManualCommissionModal
+          staff={data.compensation.filter((c) => Boolean(c.profileId) && c.staffActive !== false)}
+          pending={pending}
+          onClose={() => setManualCommissionOpen(false)}
+          onSave={(values) => {
+            runAction(
+              () => addManualCommission(values),
+              'Manual commission added — regenerate the draft to include it',
+            )
+            setManualCommissionOpen(false)
+          }}
+        />
+      )}
+
+      {settingsOpen && (
+        <PayrollSettingsModal
+          settings={data.settings}
+          pending={pending}
+          onClose={() => setSettingsOpen(false)}
+          onSave={(values) => {
+            runAction(() => updatePayrollSettings(values), 'Payroll settings saved')
+            setSettingsOpen(false)
+          }}
+        />
+      )}
+
+      {advanceOpen && (
+        <AdvanceModal
+          staff={data.compensation.filter((c) => c.payrollActive)}
+          pending={pending}
+          onClose={() => setAdvanceOpen(false)}
+          onSave={(values) => {
+            runAction(() => addPayrollAdvance(values), 'Advance recorded')
+            setAdvanceOpen(false)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -1106,12 +1514,14 @@ export function PayrollOverview({ data, role, staffInviteHref }: PayrollOverview
 function EditLineModal({
   line,
   cycle,
+  settings,
   pending,
   onClose,
   onSave,
 }: {
   line: PayRunLineRow
   cycle: PayCycle
+  settings: PayrollOverviewData['settings']
   pending: boolean
   onClose: () => void
   onSave: (v: {
@@ -1131,12 +1541,28 @@ function EditLineModal({
   )
   const [reason, setReason] = useState(line.overrideReason ?? '')
   const [notes, setNotes] = useState(line.notes ?? '')
+  const applySsnit =
+    settings.ssnitMode === 'never'
+      ? false
+      : settings.ssnitMode === 'always'
+        ? true
+        : Boolean(line.ssnitNumber?.trim())
+  const applyPaye =
+    settings.payeMode === 'never'
+      ? false
+      : settings.payeMode === 'always'
+        ? true
+        : Boolean(line.tin?.trim())
   const preview = applyPayrollLine({
     basePay: Number(basePay) || 0,
     commission: Number(commission) || 0,
     allowances: Number(allowances) || 0,
     otherDeductions: Number(deductions) || 0,
     cycle,
+    applySsnit,
+    applyPaye,
+    ssnitEmployeeRate: settings.ssnitEmployeeRate,
+    ssnitEmployerRate: settings.ssnitEmployerRate,
   })
 
   return (
@@ -1273,15 +1699,23 @@ function CommissionRuleModal({
     rateType: 'flat' | 'percent'
     rateValue: number
     percentBaseAmount: number
+    percentSource: CommissionPercentSource
+    trigger: CommissionTrigger
     taskType: 'clean' | 'inspect' | 'maintenance' | 'restock' | null
     roleFilter: 'manager' | 'technician' | 'receptionist' | null
     active: boolean
   }) => void
 }) {
   const [name, setName] = useState(rule?.name ?? 'Housekeeping clean')
+  const [trigger, setTrigger] = useState<CommissionTrigger>(
+    rule?.trigger ?? 'housekeeping_complete',
+  )
   const [rateType, setRateType] = useState<'flat' | 'percent'>(rule?.rateType ?? 'flat')
   const [rateValue, setRateValue] = useState(String(rule?.rateValue ?? 20))
   const [percentBase, setPercentBase] = useState(String(rule?.percentBaseAmount ?? 100))
+  const [percentSource, setPercentSource] = useState<CommissionPercentSource>(
+    rule?.percentSource ?? 'fixed',
+  )
   const [taskType, setTaskType] = useState(rule?.taskType ?? 'clean')
   const [roleFilter, setRoleFilter] = useState(rule?.roleFilter ?? '')
   const [active, setActive] = useState(rule?.active ?? true)
@@ -1297,6 +1731,18 @@ function CommissionRuleModal({
         <FormField label="Name">
           <input className={APP_FIELD_CLASS} value={name} onChange={(e) => setName(e.target.value)} />
         </FormField>
+        <FormField label="When to accrue">
+          <select
+            className={APP_FIELD_CLASS}
+            value={trigger}
+            onChange={(e) => setTrigger(e.target.value as CommissionTrigger)}
+          >
+            <option value="housekeeping_complete">Housekeeping task complete</option>
+            <option value="reservation_created">Reservation created (booking)</option>
+            <option value="complaint_resolved">Complaint resolved (maintenance)</option>
+            <option value="manual">Manual only</option>
+          </select>
+        </FormField>
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Rate type">
             <select
@@ -1305,7 +1751,7 @@ function CommissionRuleModal({
               onChange={(e) => setRateType(e.target.value as 'flat' | 'percent')}
             >
               <option value="flat">Flat (GHS)</option>
-              <option value="percent">Percent of base</option>
+              <option value="percent">Percent</option>
             </select>
           </FormField>
           <FormField label={rateType === 'flat' ? 'Amount (GHS)' : 'Percent'}>
@@ -1320,16 +1766,30 @@ function CommissionRuleModal({
           </FormField>
         </div>
         {rateType === 'percent' && (
-          <FormField label="Percent base amount (GHS)">
-            <input
-              type="number"
-              min={0}
-              step="0.01"
-              className={APP_FIELD_CLASS}
-              value={percentBase}
-              onChange={(e) => setPercentBase(e.target.value)}
-            />
-          </FormField>
+          <>
+            <FormField label="Percent of">
+              <select
+                className={APP_FIELD_CLASS}
+                value={percentSource}
+                onChange={(e) => setPercentSource(e.target.value as CommissionPercentSource)}
+              >
+                <option value="fixed">Fixed base amount</option>
+                <option value="room_nightly">Room nightly rate</option>
+              </select>
+            </FormField>
+            {percentSource === 'fixed' && (
+              <FormField label="Percent base amount (GHS)">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  className={APP_FIELD_CLASS}
+                  value={percentBase}
+                  onChange={(e) => setPercentBase(e.target.value)}
+                />
+              </FormField>
+            )}
+          </>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Task type">
@@ -1381,6 +1841,8 @@ function CommissionRuleModal({
               rateType,
               rateValue: Number(rateValue) || 0,
               percentBaseAmount: Number(percentBase) || 0,
+              percentSource,
+              trigger,
               taskType: taskType || 'clean',
               roleFilter: (roleFilter || null) as
                 | 'manager'
@@ -1392,6 +1854,380 @@ function CommissionRuleModal({
           }
         >
           Save rule
+        </button>
+      </ModalFooter>
+    </CenteredModal>
+  )
+}
+
+function PayrollSettingsModal({
+  settings,
+  pending,
+  onClose,
+  onSave,
+}: {
+  settings: PayrollOverviewData['settings']
+  pending: boolean
+  onClose: () => void
+  onSave: (v: {
+    defaultCycle: PayCycle
+    postExpenseOnPaid: boolean
+    ssnitEmployeeRate: number
+    ssnitEmployerRate: number
+    ssnitMode: SsnitMode
+    payeMode: PayeMode
+    ssnitMaxInsurable: number
+    ssnitMinInsurable: number
+    requireSubmitBeforeApprove: boolean
+  }) => void
+}) {
+  const [defaultCycle, setDefaultCycle] = useState<PayCycle>(settings.defaultCycle)
+  const [postExpenseOnPaid, setPostExpenseOnPaid] = useState(settings.postExpenseOnPaid)
+  const [ssnitEmployeePct, setSsnitEmployeePct] = useState(
+    String(roundMoney(settings.ssnitEmployeeRate * 100)),
+  )
+  const [ssnitEmployerPct, setSsnitEmployerPct] = useState(
+    String(roundMoney(settings.ssnitEmployerRate * 100)),
+  )
+  const [ssnitMode, setSsnitMode] = useState<SsnitMode>(settings.ssnitMode)
+  const [payeMode, setPayeMode] = useState<PayeMode>(settings.payeMode)
+  const [ssnitMax, setSsnitMax] = useState(String(settings.ssnitMaxInsurable ?? 69000))
+  const [ssnitMin, setSsnitMin] = useState(String(settings.ssnitMinInsurable ?? 587.8))
+  const [requireSubmit, setRequireSubmit] = useState(
+    settings.requireSubmitBeforeApprove ?? false,
+  )
+
+  return (
+    <CenteredModal open onClose={onClose} className="max-w-md" aria-label="Payroll settings">
+      <ModalHeader onClose={onClose}>
+        <h3 className="text-lg font-semibold text-foreground">Payroll settings</h3>
+      </ModalHeader>
+      <ModalBody className="space-y-3">
+        <FormField label="Default pay cycle">
+          <select
+            className={APP_FIELD_CLASS}
+            value={defaultCycle}
+            onChange={(e) => setDefaultCycle(e.target.value as PayCycle)}
+          >
+            <option value="monthly">Monthly</option>
+            <option value="biweekly">Biweekly</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </FormField>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="SSNIT staff (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.1"
+              className={APP_FIELD_CLASS}
+              value={ssnitEmployeePct}
+              onChange={(e) => setSsnitEmployeePct(e.target.value)}
+            />
+          </FormField>
+          <FormField label="SSNIT employer (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.1"
+              className={APP_FIELD_CLASS}
+              value={ssnitEmployerPct}
+              onChange={(e) => setSsnitEmployerPct(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <FormField label="Apply SSNIT">
+          <select
+            className={APP_FIELD_CLASS}
+            value={ssnitMode}
+            onChange={(e) => setSsnitMode(e.target.value as SsnitMode)}
+          >
+            <option value="always">Always</option>
+            <option value="when_number">Only when SSNIT number on file</option>
+            <option value="never">Never</option>
+          </select>
+        </FormField>
+        <FormField label="Apply PAYE">
+          <select
+            className={APP_FIELD_CLASS}
+            value={payeMode}
+            onChange={(e) => setPayeMode(e.target.value as PayeMode)}
+          >
+            <option value="always">Always</option>
+            <option value="when_tin">Only when TIN on file</option>
+            <option value="never">Never</option>
+          </select>
+        </FormField>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="SSNIT max insurable (monthly GHS)">
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              className={APP_FIELD_CLASS}
+              value={ssnitMax}
+              onChange={(e) => setSsnitMax(e.target.value)}
+            />
+          </FormField>
+          <FormField label="SSNIT min insurable (monthly GHS)">
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              className={APP_FIELD_CLASS}
+              value={ssnitMin}
+              onChange={(e) => setSsnitMin(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={postExpenseOnPaid}
+            onChange={(e) => setPostExpenseOnPaid(e.target.checked)}
+            className="rounded border-border"
+          />
+          Post labour expense when marked paid
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={requireSubmit}
+            onChange={(e) => setRequireSubmit(e.target.checked)}
+            className="rounded border-border"
+          />
+          Require submit before approve (dual approval)
+        </label>
+        <p className="text-xs text-muted-foreground">
+          PAYE bands stay at 2026 GRA rates in code. Overlapping pay periods are rejected.
+        </p>
+      </ModalBody>
+      <ModalFooter>
+        <button type="button" className="app-btn app-btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          className="app-btn app-btn-primary disabled:opacity-50"
+          onClick={() =>
+            onSave({
+              defaultCycle,
+              postExpenseOnPaid,
+              ssnitEmployeeRate: Math.min(1, Math.max(0, (Number(ssnitEmployeePct) || 0) / 100)),
+              ssnitEmployerRate: Math.min(1, Math.max(0, (Number(ssnitEmployerPct) || 0) / 100)),
+              ssnitMode,
+              payeMode,
+              ssnitMaxInsurable: Math.max(0, Number(ssnitMax) || 69000),
+              ssnitMinInsurable: Math.max(0, Number(ssnitMin) || 587.8),
+              requireSubmitBeforeApprove: requireSubmit,
+            })
+          }
+        >
+          Save settings
+        </button>
+      </ModalFooter>
+    </CenteredModal>
+  )
+}
+
+function ManualCommissionModal({
+  staff,
+  pending,
+  onClose,
+  onSave,
+}: {
+  staff: EmployeeCompensationRow[]
+  pending: boolean
+  onClose: () => void
+  onSave: (v: {
+    profileId: string
+    amount: number
+    description: string
+    accruedOn?: string
+  }) => void
+}) {
+  const eligible = staff.filter((s) => s.profileId && s.staffRole !== 'owner')
+  const [profileId, setProfileId] = useState(eligible[0]?.profileId ?? '')
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [accruedOn, setAccruedOn] = useState(new Date().toISOString().slice(0, 10))
+
+  return (
+    <CenteredModal open onClose={onClose} className="max-w-md" aria-label="Manual commission">
+      <ModalHeader onClose={onClose}>
+        <h3 className="text-lg font-semibold text-foreground">Manual commission</h3>
+      </ModalHeader>
+      <ModalBody className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          One-off bonus for a software account. Regenerate the draft pay run to include it.
+        </p>
+        {eligible.length === 0 ? (
+          <p className="text-sm text-rose-600">No staff with a login and pay profile yet.</p>
+        ) : (
+          <>
+            <FormField label="Staff">
+              <select
+                className={APP_FIELD_CLASS}
+                value={profileId}
+                onChange={(e) => setProfileId(e.target.value)}
+              >
+                {eligible.map((s) => (
+                  <option key={s.profileId!} value={s.profileId!}>
+                    {s.staffName ?? 'Staff'}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Amount (GHS)">
+              <input
+                type="number"
+                min={0.01}
+                step="0.01"
+                className={APP_FIELD_CLASS}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Description">
+              <input
+                className={APP_FIELD_CLASS}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g. Extra clean weekend"
+                maxLength={200}
+              />
+            </FormField>
+            <FormField label="Accrued on">
+              <input
+                type="date"
+                className={APP_FIELD_CLASS}
+                value={accruedOn}
+                onChange={(e) => setAccruedOn(e.target.value)}
+              />
+            </FormField>
+          </>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <button type="button" className="app-btn app-btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={
+            pending ||
+            !profileId ||
+            !description.trim() ||
+            !(Number(amount) > 0) ||
+            eligible.length === 0
+          }
+          className="app-btn app-btn-primary disabled:opacity-50"
+          onClick={() =>
+            onSave({
+              profileId,
+              amount: Number(amount),
+              description: description.trim(),
+              accruedOn: accruedOn || undefined,
+            })
+          }
+        >
+          Add commission
+        </button>
+      </ModalFooter>
+    </CenteredModal>
+  )
+}
+
+function AdvanceModal({
+  staff,
+  pending,
+  onClose,
+  onSave,
+}: {
+  staff: EmployeeCompensationRow[]
+  pending: boolean
+  onClose: () => void
+  onSave: (v: {
+    profileId?: string | null
+    compensationId?: string | null
+    amount: number
+    description: string
+    issuedOn?: string
+  }) => void
+}) {
+  const [selected, setSelected] = useState(staff[0]?.id ?? '')
+  const [amount, setAmount] = useState('100')
+  const [description, setDescription] = useState('Salary advance')
+  const [issuedOn, setIssuedOn] = useState(new Date().toISOString().slice(0, 10))
+  const row = staff.find((c) => c.id === selected)
+
+  return (
+    <CenteredModal open onClose={onClose} className="max-w-md" aria-label="Salary advance">
+      <ModalHeader onClose={onClose}>
+        <h3 className="text-lg font-semibold text-foreground">Record salary advance</h3>
+      </ModalHeader>
+      <ModalBody className="space-y-3">
+        <FormField label="Staff">
+          <select
+            className={APP_FIELD_CLASS}
+            value={selected}
+            onChange={(e) => setSelected(e.target.value)}
+          >
+            {staff.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.staffName ?? c.jobTitle ?? 'Staff'}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Amount (GHS)">
+          <input
+            type="number"
+            min={0.01}
+            step="0.01"
+            className={APP_FIELD_CLASS}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Description">
+          <input
+            className={APP_FIELD_CLASS}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Issued on">
+          <input
+            type="date"
+            className={APP_FIELD_CLASS}
+            value={issuedOn}
+            onChange={(e) => setIssuedOn(e.target.value)}
+          />
+        </FormField>
+      </ModalBody>
+      <ModalFooter>
+        <button type="button" className="app-btn app-btn-secondary" onClick={onClose}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={pending || !selected || !(Number(amount) > 0) || !description.trim()}
+          className="app-btn app-btn-primary disabled:opacity-50"
+          onClick={() =>
+            onSave({
+              profileId: row?.profileId ?? null,
+              compensationId: row?.profileId ? null : row?.id ?? null,
+              amount: Number(amount),
+              description: description.trim(),
+              issuedOn: issuedOn || undefined,
+            })
+          }
+        >
+          Save advance
         </button>
       </ModalFooter>
     </CenteredModal>

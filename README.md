@@ -10,7 +10,7 @@ The app is a **working PMS** with real persistence, role-based access, and live 
 
 | Area | Status |
 |------|--------|
-| Supabase schema + RLS (migrations `001`–`089`) | Done |
+| Supabase schema + RLS (migrations `001`–`093`) | Done |
 | Auth: owner signup, staff invites, password reset, MFA | Done |
 | Roles: owner, manager, receptionist, technician, guest | Done |
 | Reservations, lifecycle v2, check-in/out, walk-ins, discounts, guest portal | Done |
@@ -35,13 +35,15 @@ npm run dev
 
 Open [http://localhost:3000/login](http://localhost:3000/login).
 
+**Roomtral demo (fixtures, no Mojo DB):** [docs/DEMO.md](docs/DEMO.md). Same repo, separate Vercel project — do not fork the App Router.
+
 **Owner:** sign up at `/signup` when public registration is enabled (`DISABLE_PUBLIC_SIGNUP` unset).  
 **Staff:** accept invite at `/accept-invite?token=...`.  
 **Guest:** portal link from front desk — `/guest/enter?token=...`.
 
 ### Database
 
-Apply migrations `001`–`089` in `supabase/migrations/`. See [DEPLOYMENT.md](DEPLOYMENT.md) and [docs/GO-LIVE.md](docs/GO-LIVE.md).
+Apply migrations `001`–`093` in `supabase/migrations/`. See [DEPLOYMENT.md](DEPLOYMENT.md) and [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
 Optional seed:
 
@@ -98,9 +100,10 @@ components/
   realtime/         hotel + technician live channels
 lib/
   data/             server-side data loaders
+  demo/             demo adapter (fixtures, persona, stub client)
   supabase/         client, server, middleware, admin
   notifications/    SMS/WhatsApp (Arkesel, Twilio, Hubtel)
-supabase/migrations/  SQL schema (001–089)
+supabase/migrations/  SQL schema (001–093)
 docs/               role guides + GO-LIVE checklist
 ```
 
@@ -120,6 +123,7 @@ docs/               role guides + GO-LIVE checklist
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System design |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Vercel, Supabase, env vars, migrations |
 | [docs/GO-LIVE.md](docs/GO-LIVE.md) | Production go-live checklist |
+| [docs/DEMO.md](docs/DEMO.md) | Roomtral demo deploy (fixtures; ADR 0007) |
 | [FEATURES.md](FEATURES.md) | Feature reference |
 | [SECURITY.md](SECURITY.md) | Auth, RLS, compliance |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues |

@@ -41,6 +41,9 @@ jobs:
       - name: Check migrations
         run: npm run check:migrations
 
+      - name: Check demo isDemoMode sites
+        run: npm run check:demo-mode-sites
+
       - name: Test
         run: npm run test
 
@@ -55,3 +58,32 @@ jobs:
         env:
           CI: true
           DISABLE_PUBLIC_SIGNUP: "false"
+
+  demo-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check demo isDemoMode sites
+        run: npm run check:demo-mode-sites
+
+      - name: Production build with DEMO_MODE and no Supabase keys
+        env:
+          DEMO_MODE: "true"
+          NEXT_PUBLIC_DEMO_MODE: "true"
+          NEXT_PUBLIC_APP_URL: https://roomstral-demo.example
+          DEMO_PRODUCT_NAME: Roomtral
+        run: |
+          unset NEXT_PUBLIC_SUPABASE_URL
+          unset NEXT_PUBLIC_SUPABASE_ANON_KEY
+          unset SUPABASE_SERVICE_ROLE_KEY
+          npm run build

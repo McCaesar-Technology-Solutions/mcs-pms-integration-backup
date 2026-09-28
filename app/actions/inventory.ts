@@ -1,10 +1,11 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { after } from 'next/server'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
-import { isDemoMode } from '@/lib/demo/enabled'
 import { tryCreateAdminClient } from '@/lib/supabase/admin'
 import { normalizeInventoryCategory } from '@/lib/inventory/categories'
 import {
@@ -125,6 +126,8 @@ const updateItemSchema = itemSchema.partial()
 export async function createInventoryItem(
   input: z.infer<typeof itemSchema>,
 ): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('createInventoryItem', async () => {
     const parsed = itemSchema.safeParse(input)
     if (!parsed.success) {
@@ -199,6 +202,8 @@ export async function updateInventoryItem(
   id: string,
   input: Partial<z.infer<typeof itemSchema>>,
 ): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('updateInventoryItem', async () => {
     const parsed = updateItemSchema.safeParse(input)
     if (!parsed.success) {
@@ -279,6 +284,8 @@ export async function updateInventoryItem(
 export async function receiveInventoryStock(
   input: z.infer<typeof receiveStockSchema>,
 ): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('receiveInventoryStock', async () => {
     const parsed = receiveStockSchema.safeParse(input)
     if (!parsed.success) {
@@ -302,9 +309,6 @@ export async function receiveInventoryStock(
 
     let expenseId: string | undefined
     if (parsed.data.createExpense) {
-      if (isDemoMode()) {
-        return { success: false, error: 'Demo mode — sample data only.' }
-      }
       if (parsed.data.unitCost == null) {
         return { success: false, error: 'Enter a unit cost to create an expense.' }
       }
@@ -359,6 +363,8 @@ export async function receiveInventoryStock(
 export async function issueInventoryStock(
   input: z.infer<typeof issueStockSchema>,
 ): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('issueInventoryStock', async () => {
     const parsed = issueStockSchema.safeParse(input)
     if (!parsed.success) {
@@ -390,6 +396,8 @@ export async function issueInventoryStock(
 export async function adjustInventoryStock(
   input: z.infer<typeof adjustStockSchema>,
 ): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('adjustInventoryStock', async () => {
     const parsed = adjustStockSchema.safeParse(input)
     if (!parsed.success) {
@@ -450,6 +458,8 @@ export async function fetchInventoryMovements(itemId?: string) {
 }
 
 export async function deleteInventoryItem(id: string): Promise<InventoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   return safeInventoryAction('deleteInventoryItem', async () => {
     const profile = await requireInventoryStaff()
     if (!profile || profile.role !== 'owner') {

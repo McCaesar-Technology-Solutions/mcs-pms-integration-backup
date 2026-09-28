@@ -6,6 +6,8 @@ import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
 import { roomImagePublicUrl } from '@/lib/rooms/image-storage'
 import { summarizeStayInvoices, stayInvoiceDisplayDates } from '@/lib/billing/stay-periods'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoGuestPortalContext, getDemoHotelGuestRequests } from '@/lib/demo/page-data'
 import type { Guest } from '@/types'
 
 export interface GuestPortalPropertyInfo {
@@ -96,6 +98,10 @@ async function loadHotelPortalExtras(hotelId: string): Promise<HotelPortalExtras
 }
 
 export async function loadGuestPortalContext(guest: Guest): Promise<GuestPortalContext | null> {
+  {
+    const demo = demoRead(() => getDemoGuestPortalContext())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return null
@@ -270,6 +276,10 @@ export function mapGuestPortalStayInvoices(
 }
 
 export async function loadHotelGuestRequests(hotelId: string): Promise<GuestRequestPanelRow[]> {
+  {
+    const demo = demoRead(() => getDemoHotelGuestRequests())
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const admin = tryCreateAdminClient()
     if (!admin) return []

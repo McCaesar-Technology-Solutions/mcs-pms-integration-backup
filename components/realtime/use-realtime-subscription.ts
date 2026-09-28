@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { shouldUseStubBrowserClient } from '@/lib/demo/enabled'
 import { createClient } from '@/lib/supabase/client'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 
@@ -30,6 +31,10 @@ export function useRealtimeSubscription(setup: SetupChannels, deps: readonly unk
   }, [])
 
   useEffect(() => {
+    if (shouldUseStubBrowserClient()) {
+      return
+    }
+
     cancelledRef.current = false
     const supabase = createClient()
     let retryTimer: ReturnType<typeof setTimeout> | null = null

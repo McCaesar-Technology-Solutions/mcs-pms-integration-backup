@@ -2,7 +2,9 @@
  * Runtime environment validation. Fail fast in production when required secrets are missing.
  */
 
+import { missingWhatsAppStayTemplateEnv } from '@/lib/notifications/whatsapp-templates'
 import { isResendSandboxFrom, resolveEmailFromEnv } from '@/lib/notifications/email-provider'
+import { validateDemoEnv } from '@/lib/demo/enabled'
 
 const isProduction = process.env.NODE_ENV === 'production'
 
@@ -90,21 +92,19 @@ export function validateProductionEnv(): { ok: true } | { ok: false; errors: str
     }
   }
 
+  if (notificationChannels.includes('whatsapp')) {
+    for (const name of missingWhatsAppStayTemplateEnv()) {
+      errors.push(`${name} is required when NOTIFICATION_CHANNELS includes whatsapp`)
+    }
+  }
+
   const paymentsEnabled = process.env.PAYMENTS_ENABLED?.trim().toLowerCase() === 'true'
   if (paymentsEnabled && !process.env.PAYSTACK_SECRET_KEY?.trim()) {
     errors.push('PAYSTACK_SECRET_KEY is required when PAYMENTS_ENABLED=true')
   }
 
-  if (process.env.DEMO_MODE?.trim().toLowerCase() === 'true') {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().toLowerCase() ?? ''
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().toLowerCase() ?? ''
-    if (appUrl.includes('mojo')) {
-      errors.push('DEMO_MODE cannot use a Mojo NEXT_PUBLIC_APP_URL')
-    }
-    if (supabaseUrl.includes('mojo')) {
-      errors.push('DEMO_MODE cannot use a Mojo Supabase project URL')
-    }
-  }
+  const demo = validateDemoEnv()
+  if (!demo.ok) errors.push(...demo.errors)
 
   if (errors.length) return { ok: false, errors }
   return { ok: true }
@@ -144,8 +144,21 @@ export function getCronSecret(): string {
   return process.env.CRON_SECRET?.trim() ?? 'dev-cron-secret'
 }
 
-/** Shared secret for the public website → PMS booking ingest. Empty = ingest disabled. */
+/** Shared secret for the public website ↔ PMS booking / occupancy sync. Empty = sync disabled. */
 export function getWebsiteSyncSecret(): string | null {
   const value = process.env.WEBSITE_SYNC_SECRET?.trim()
   return value && value.length >= 16 ? value : null
+}
+
+/** Public website origin for PMS → site occupancy push (no trailing slash). */
+export function getWebsiteAppUrl(): string | null {
+  const raw = process.env.WEBSITE_APP_URL?.trim()
+  if (!raw) return null
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+  try {
+    const url = new URL(withProtocol)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return withProtocol.replace(/\/$/, '') || null
+  }
 }

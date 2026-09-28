@@ -1,11 +1,31 @@
+import type { ExportHotelInfo } from '@/lib/export/types'
+
 export type PayType = 'salary' | 'daily' | 'hourly'
+export type CommissionPercentSource = 'fixed' | 'room_nightly'
+export type SsnitMode = 'always' | 'when_number' | 'never'
+export type PayeMode = 'always' | 'when_tin' | 'never'
+export type CommissionTrigger =
+  | 'housekeeping_complete'
+  | 'manual'
+  | 'reservation_created'
+  | 'complaint_resolved'
+
+/** UI labels for compensation pay types. */
+export const PAY_TYPE_LABELS: Record<PayType, string> = {
+  salary: 'Salary (prorated if hired mid-period)',
+  daily: 'Daily rate × days worked',
+  hourly: 'Hourly rate × attendance hours',
+}
+
+export const PAY_TYPE_AMOUNT_HINT =
+  'Salary: full period amount (prorated from hire date). Daily: rate per day worked. Hourly: rate per attendance hour (falls back to a period lump if there are no punches).'
 export type PayCycle = 'monthly' | 'biweekly' | 'weekly'
 export type PayPeriodStatus = 'open' | 'closed'
 export type PayRunStatus = 'draft' | 'pending_approval' | 'approved' | 'paid' | 'void'
 export type PayLineStatus = 'unpaid' | 'paid' | 'excluded'
 export type CommissionRateType = 'flat' | 'percent'
-export type CommissionTrigger = 'housekeeping_complete' | 'manual'
 export type CommissionEntryStatus = 'accrued' | 'included' | 'void'
+export type PayrollAdvanceStatus = 'open' | 'recovered' | 'void'
 
 export interface EmployeeCompensationRow {
   id: string
@@ -23,6 +43,8 @@ export interface EmployeeCompensationRow {
   hireDate: string | null
   payrollActive: boolean
   notes: string | null
+  /** Employee provident rate 0–0.165 of basic (PAYE relief). */
+  providentRate: number
   /** Payroll-only identity. Software accounts use the joined profile. */
   phone: string | null
   jobTitle: string | null
@@ -81,6 +103,8 @@ export interface PayRunLineRow {
   ssnitEmployee: number
   ssnitEmployer: number
   paye: number
+  /** Provident folded into deductions. Omitted on older payloads; treat as 0. */
+  provident?: number
   netPay: number
   status: PayLineStatus
   overrideReason: string | null
@@ -104,6 +128,7 @@ export interface CommissionRuleRow {
   rateType: CommissionRateType
   rateValue: number
   percentBaseAmount: number
+  percentSource: CommissionPercentSource
   taskType: 'clean' | 'inspect' | 'maintenance' | 'restock' | null
   roleFilter: 'manager' | 'technician' | 'receptionist' | null
   active: boolean
@@ -114,7 +139,7 @@ export interface CommissionEntryRow {
   hotelId: string
   profileId: string
   ruleId: string | null
-  sourceType: 'housekeeping_task' | 'manual'
+  sourceType: 'housekeeping_task' | 'manual' | 'reservation' | 'complaint'
   sourceId: string | null
   description: string
   amount: number
@@ -129,6 +154,25 @@ export interface PayrollSettingsRow {
   hotelId: string
   defaultCycle: PayCycle
   postExpenseOnPaid: boolean
+  ssnitEmployeeRate: number
+  ssnitEmployerRate: number
+  ssnitMode: SsnitMode
+  payeMode: PayeMode
+  ssnitMaxInsurable: number
+  ssnitMinInsurable: number
+  requireSubmitBeforeApprove: boolean
+}
+
+export interface PayrollAdvanceRow {
+  id: string
+  hotelId: string
+  profileId: string | null
+  compensationId: string | null
+  amount: number
+  description: string
+  issuedOn: string
+  status: PayrollAdvanceStatus
+  workerName?: string
 }
 
 export interface PayrollHistoryPoint {
@@ -143,6 +187,7 @@ export interface PayrollHistoryPoint {
 
 export interface PayrollOverviewData {
   hotelName: string
+  hotel: ExportHotelInfo
   settings: PayrollSettingsRow
   compensation: EmployeeCompensationRow[]
   activeStaffCount: number
@@ -153,6 +198,7 @@ export interface PayrollOverviewData {
   lines: PayRunLineRow[]
   history: PayrollHistoryPoint[]
   commissionRules: CommissionRuleRow[]
+  openAdvances: PayrollAdvanceRow[]
   previousRun: PayRunRow | null
   unpaidNet: number
   exceptionsCount: number

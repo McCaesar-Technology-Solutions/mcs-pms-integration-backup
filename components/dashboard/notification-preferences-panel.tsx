@@ -58,7 +58,7 @@ export function NotificationPreferencesPanel({
       <div className="surface-card-accent" />
       <div className="surface-card-header">
         <div className="flex items-center gap-2">
-          <Bell className="h-5 w-5 text-[#3C216C]" />
+          <Bell className="h-5 w-5 text-[var(--brand-action)]" />
           <div>
             <h3 className="text-lg font-semibold text-foreground">SMS notifications</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -108,7 +108,7 @@ export function NotificationPreferencesPanel({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <MessageSquare className="h-3.5 w-3.5" />
-            Delivery history appears in the SMS log below.
+            Recent delivery for this property is listed below.
           </p>
           <button
             type="button"

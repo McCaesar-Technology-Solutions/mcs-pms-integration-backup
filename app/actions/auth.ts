@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
@@ -24,6 +26,7 @@ import { resolveSignInEmail } from '@/lib/auth/resolve-sign-in'
 import { recordManagerAssignment } from '@/lib/data/staff-assignments'
 import { isDemoMode } from '@/lib/demo/enabled'
 import { DEMO_ROLE_COOKIE } from '@/lib/demo/constants'
+import { loginPath, loginPathFresh } from '@/lib/auth/paths'
 import type { UserRole } from '@/types'
 
 export type AuthActionResult =
@@ -60,6 +63,8 @@ export async function signIn(
   identifier: string,
   password: string,
 ): Promise<AuthActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = signInSchema.safeParse({ identifier, password })
   if (!parsed.success) {
     return { success: false, error: 'Invalid email or password.' }
@@ -132,6 +137,8 @@ export async function signIn(
  * reveals whether an email is registered.
  */
 export async function requestPasswordReset(email: string): Promise<SimpleActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = requestResetSchema.safeParse({ email })
   if (!parsed.success) {
     return { success: false, error: 'Enter a valid email address.' }
@@ -165,6 +172,8 @@ export async function updatePassword(
   password: string,
   confirm: string,
 ): Promise<SimpleActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = resetPasswordSchema.safeParse({ password, confirm })
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid password.' }
@@ -194,6 +203,8 @@ export async function signUpOwner(input: {
   password: string
   confirmPassword: string
 }): Promise<AuthActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!isPublicSignupAllowed()) {
     return {
       success: false,
@@ -281,11 +292,11 @@ export async function signOut(): Promise<void> {
   if (isDemoMode()) {
     const store = await cookies()
     store.delete(DEMO_ROLE_COOKIE)
-    redirect('/')
+    redirect(loginPathFresh())
   }
   const supabase = await createClient()
   await supabase.auth.signOut()
-  redirect('/login')
+  redirect(loginPath())
 }
 
 export async function acceptInvite(
@@ -295,6 +306,8 @@ export async function acceptInvite(
   confirmPassword: string,
   phone: string,
 ): Promise<AuthActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = acceptInviteSchema.safeParse({ token, name, password, confirmPassword, phone })
   if (!parsed.success) {
     return { success: false, error: 'Please check your details and try again.' }

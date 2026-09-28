@@ -7,6 +7,7 @@ import { StaffAccessPanel } from '@/components/dashboard/staff-access-panel'
 import { AttendancePanel } from '@/components/dashboard/attendance-panel'
 import { ACCESS_HASH_TO_TAB, accessTabsForRole } from '@/lib/access/access-page-tabs'
 import { getProfile } from '@/lib/auth/get-profile'
+import { loginPath } from '@/lib/auth/paths'
 import {
   getAccessCredentials,
   getAccessDevices,
@@ -32,7 +33,7 @@ function openJobBadge(jobs: { status: string }[]) {
 export default async function ManagerAccessPage() {
   const profile = await getProfile()
   if (!profile || !['manager', 'owner'].includes(profile.role) || !profile.hotel_id) {
-    redirect('/login')
+    redirect(loginPath())
   }
 
   const hotelId = profile.hotel_id

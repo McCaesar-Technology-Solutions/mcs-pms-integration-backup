@@ -1,6 +1,6 @@
 # MOJO APARTMENTS — Documentation Index
 
-Quick map of all documentation. **Last updated:** 30 August 2026.
+Quick map of all documentation. **Last updated:** 26 September 2026.
 
 ---
 
@@ -42,6 +42,8 @@ In-app: the **Help** bubble shows the same topics for the signed-in role.
 | [AGENTS.md](AGENTS.md) | Constitution for humans and coding agents |
 | [docs/adr/README.md](docs/adr/README.md) | Architecture decision records |
 | [docs/specs/README.md](docs/specs/README.md) | Feature spec template (full loop) |
+| [docs/DEMO.md](docs/DEMO.md) | Roomtral demo operator runbook |
+| [docs/specs/2026-09-demo-adapter.md](docs/specs/2026-09-demo-adapter.md) | Demo backend adapter (Implemented) |
 | [docs/access-control.md](docs/access-control.md) | Hikvision agent, doors, attendance |
 | [docs/airbnb-sync.md](docs/airbnb-sync.md) | Airbnb iCal import/export |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes; tag `main` to match |
@@ -61,6 +63,7 @@ In-app: the **Help** bubble shows the same topics for the signed-in role.
 | Access control / door PINs | [docs/access-control.md](docs/access-control.md) |
 | Add a feature | [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), [docs/specs/README.md](docs/specs/README.md) |
 | Why we chose X | [docs/adr/README.md](docs/adr/README.md) |
+| Run / ship the investor demo | [docs/DEMO.md](docs/DEMO.md), [ADR 0007](docs/adr/0007-demo-as-backend-adapter.md) |
 | Fix `db push` / realtime | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) |
 
 ---

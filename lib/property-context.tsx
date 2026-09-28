@@ -17,9 +17,12 @@ import {
   switchActiveProperty,
   uploadPropertyProfileImage,
 } from '@/app/actions/properties'
+import { loadDemoPropertyContext } from '@/app/actions/demo'
+import { isDemoMode } from '@/lib/demo/enabled'
 import { createClient } from '@/lib/supabase/client'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
 import type { Profile, Property } from '@/types'
+import { loginPath } from '@/lib/auth/paths'
 
 export type NewPropertyInput = Omit<Property, 'id' | 'code' | 'imageUrl'> & {
   code?: string
@@ -60,6 +63,7 @@ const emptyProperty: Property = {
 /** Skip property fetches on auth/MFA routes — avoids racing server actions on the same page URL. */
 function isAuthOrMfaPath(pathname: string): boolean {
   return (
+    pathname === loginPath() ||
     pathname === '/login' ||
     pathname === '/signup' ||
     pathname === '/forgot-password' ||
@@ -138,6 +142,25 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    if (isDemoMode()) {
+      let cancelled = false
+      void loadDemoPropertyContext()
+        .then((ctx) => {
+          if (cancelled || !ctx.ok) return
+          setProfile(ctx.profile)
+          applyPropertyList(ctx.properties, ctx.activeHotelId)
+        })
+        .catch((err) => {
+          console.error('[property-context] demo load failed:', err)
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
       setLoading(false)
       return
@@ -166,7 +189,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
         console.error('[property-context] initial load failed:', err)
         setLoading(false)
       })
-  }, [loadProperties, skipPropertyLoad])
+  }, [applyPropertyList, loadProperties, skipPropertyLoad])
 
   const activeProperty = useMemo(() => {
     return propertiesList.find((p) => p.id === activePropertyId) ?? propertiesList[0] ?? emptyProperty
@@ -186,6 +209,13 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
       if (!canSwitchProperty || !profile) return false
       if (id === activePropertyId) return true
 
+      if (isDemoMode()) {
+        if (!propertiesList.some((p) => p.id === id)) return false
+        setActivePropertyIdState(id)
+        setProfile({ ...profile, hotel_id: id })
+        return true
+      }
+
       try {
         const result = await switchActiveProperty(id)
         if (!result.success) return false
@@ -199,7 +229,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
         return false
       }
     },
-    [canSwitchProperty, activePropertyId, profile, refreshSwitchableProperties],
+    [canSwitchProperty, activePropertyId, profile, propertiesList, refreshSwitchableProperties],
   )
 
   const reloadProperties = useCallback(async () => {
@@ -209,6 +239,7 @@ export function PropertyProvider({ children }: { children: ReactNode }) {
   const addProperty = useCallback(
     async (input: NewPropertyInput): Promise<Property | null> => {
       if (!canAddProperty || !profile) return null
+      if (isDemoMode()) return null
 
       const result = await createProperty({
         name: input.name,

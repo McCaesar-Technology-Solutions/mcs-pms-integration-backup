@@ -1,5 +1,6 @@
 import type { UserRole } from '@/types'
 import { isProd } from '@/lib/env'
+import { loginPath } from '@/lib/auth/paths'
 
 export type MfaMethod = 'sms' | 'email'
 
@@ -47,7 +48,7 @@ export function mfaSettingsPathForRole(role: UserRole): string {
   if (role === 'manager' || role === 'receptionist' || role === 'technician') {
     return `/${role}/staff`
   }
-  return '/login'
+  return loginPath()
 }
 
 export function isMfaSettingsPath(pathname: string, role: UserRole): boolean {
@@ -70,6 +71,7 @@ export function isMfaPath(pathname: string): boolean {
 }
 
 function isBlockedMfaNext(pathname: string): boolean {
+  if (pathname === loginPath() || pathname === '/') return true
   return MFA_BLOCKED_NEXT_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
 

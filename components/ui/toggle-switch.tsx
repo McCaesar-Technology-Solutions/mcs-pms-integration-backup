@@ -26,7 +26,7 @@ export function ToggleSwitch({
           className={cn(
             'min-w-[2rem] text-right text-xs',
             disabled && 'opacity-60',
-            checked ? 'text-[#3C216C]' : 'text-[#6B6578]',
+            checked ? 'text-[var(--brand-action)]' : 'text-[#6B6578]',
           )}
           aria-hidden
         >
@@ -43,10 +43,10 @@ export function ToggleSwitch({
         onClick={() => onChange(!checked)}
         className={cn(
           'relative inline-flex h-8 w-[3.25rem] shrink-0 items-center rounded-full border-2 p-0.5 transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3C216C]/35 focus-visible:ring-offset-2',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-action)]/35 focus-visible:ring-offset-2',
           disabled && 'cursor-not-allowed opacity-50',
           checked
-            ? 'border-[#3C216C] bg-[#3C216C]'
+            ? 'border-[var(--brand-action)] bg-[var(--brand-action)]'
             : 'border-[#8E89A0] bg-[#D4D0DC]',
         )}
       >

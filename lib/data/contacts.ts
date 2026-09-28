@@ -3,6 +3,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { loadAssignedManagerProfiles } from '@/lib/data/staff-assignments'
 import { mergeStaffForHotel } from '@/lib/staff-assignments/rules'
 import { phoneDigits } from '@/lib/phone'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoStaffContacts } from '@/lib/demo/page-data'
 import type { UserRole } from '@/types'
 
 export interface StaffContact {
@@ -16,6 +18,11 @@ export async function getStaffContacts(
   hotelId: string,
   roles: UserRole[] = ['manager'],
 ): Promise<StaffContact[]> {
+  {
+    const demo = demoRead(() => getDemoStaffContacts(roles))
+    if (isDemoHit(demo)) return demo
+  }
+
   const supabase = await createClient()
   const [{ data, error }, assigned] = await Promise.all([
     supabase
@@ -50,6 +57,11 @@ export async function getStaffContacts(
 
 /** Guest portal — managers and front desk (owner contact is not exposed to guests). */
 export async function getGuestPropertyContacts(hotelId: string): Promise<StaffContact[]> {
+  {
+    const demo = demoRead(() => getDemoStaffContacts(['manager', 'receptionist']))
+    if (isDemoHit(demo)) return demo
+  }
+
   const admin = createAdminClient()
   const [{ data, error }, assigned] = await Promise.all([
     admin

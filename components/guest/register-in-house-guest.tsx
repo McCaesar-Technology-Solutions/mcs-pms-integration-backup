@@ -61,7 +61,7 @@ export function RegisterInHouseGuestCta() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#3C216C] px-5 py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
+            className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-action)] px-5 py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
           >
             <UserPlus className="h-4 w-4" />
             Register in-house guest
@@ -493,7 +493,7 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
           type="button"
           disabled={!canSubmit}
           onClick={submit}
-          className="rounded-xl bg-[#3C216C] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-xl bg-[var(--brand-action)] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
         >
           {pending ? 'Registering…' : 'Register guest'}
         </button>

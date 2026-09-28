@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -146,6 +148,8 @@ export async function createProperty(input: {
   region: string
   totalRooms: number
 }): Promise<PropertyActionResult<Property>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createPropertySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -221,6 +225,8 @@ export async function uploadPropertyProfileImage(
   hotelId: string,
   formData: FormData,
 ): Promise<PropertyActionResult<{ imageUrl: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireOwner()
   if (!profile || !userId) return { success: false, error: 'Only owners can upload property images.' }
 
@@ -288,6 +294,8 @@ export async function uploadPropertyProfileImage(
 export async function clearPropertyProfileImage(
   hotelId: string,
 ): Promise<PropertyActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireOwner()
   if (!profile || !userId) return { success: false, error: 'Only owners can update property images.' }
 
@@ -318,6 +326,8 @@ export async function clearPropertyProfileImage(
 }
 
 export async function switchActiveProperty(hotelId: string): Promise<PropertyActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireVerifiedStaff({ roles: ['owner', 'manager'] })
   if (!auth.ok) return { success: false, error: auth.error ?? 'Not authorized.' }
 

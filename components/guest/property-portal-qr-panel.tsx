@@ -54,8 +54,8 @@ export function PropertyPortalQrPanel() {
   return (
     <section className="rounded-2xl bg-white p-5 shadow-elevation-1">
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3C216C]/10">
-          <QrCode className="h-5 w-5 text-[#3C216C]" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)]/10">
+          <QrCode className="h-5 w-5 text-[var(--brand-action)]" />
         </div>
         <div>
           <h2 className="text-lg font-semibold text-foreground">Property guest portal QR</h2>
@@ -87,14 +87,14 @@ export function PropertyPortalQrPanel() {
             <p className="text-xs font-medium text-muted-foreground">
               Join link
             </p>
-            <p className="break-all rounded-xl bg-[#F7F4FB] px-3 py-2.5 text-sm font-medium text-[#3C216C]">
+            <p className="break-all rounded-xl bg-[#F7F4FB] px-3 py-2.5 text-sm font-medium text-[var(--brand-action)]">
               {joinUrl}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={copyLink}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#3C216C] px-4 py-2.5 text-sm font-semibold text-white shadow-elevation-1 hover:shadow-elevation-2"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-action)] px-4 py-2.5 text-sm font-semibold text-white shadow-elevation-1 hover:shadow-elevation-2"
               >
                 <Copy className="h-4 w-4" />
                 {copied ? 'Copied' : 'Copy link'}

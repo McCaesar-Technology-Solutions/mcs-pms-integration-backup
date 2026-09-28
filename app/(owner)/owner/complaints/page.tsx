@@ -1,7 +1,9 @@
 import { ComplaintsOwnerView } from '@/components/complaints/complaints-owner-view'
 import { PageHeader } from '@/components/dashboard/page-header'
+import { getActiveHotelName } from '@/lib/data/settings'
 
-export default function OwnerComplaintsPage() {
+export default async function OwnerComplaintsPage() {
+  const hotelName = await getActiveHotelName()
   return (
     <div className="page-shell page-content-stack">
       <PageHeader
@@ -9,7 +11,7 @@ export default function OwnerComplaintsPage() {
         title="Complaints"
         description="Full visibility into guest issues, technician invoices, and resolution progress."
       />
-      <ComplaintsOwnerView />
+      <ComplaintsOwnerView hotelName={hotelName} />
     </div>
   )
 }

@@ -1,5 +1,9 @@
+'use client'
+
 import Link from 'next/link'
 import { BrandMark } from '@/components/brand/brand-mark'
+import { getDemoProductName, isDemoMode } from '@/lib/demo/enabled'
+import { loginPath } from '@/lib/auth/paths'
 
 interface AuthBrandProps {
   /** Optional subtitle under the wordmark (e.g. "Staff sign in"). */
@@ -9,17 +13,18 @@ interface AuthBrandProps {
   href?: string
 }
 
-/** Gold mark + wordmark for dark auth / MFA / invite shells. */
+/** Brand mark + wordmark for dark auth / MFA / invite shells. */
 export function AuthBrand({
   subtitle,
   className = '',
   asLink = false,
-  href = '/login',
+  href = loginPath(),
 }: AuthBrandProps) {
+  const wordmark = isDemoMode() ? getDemoProductName() : 'MOJO APARTMENTS'
   const title = (
     <span className="auth-brand-title">
       <BrandMark variant="gold" className="!h-9 !w-auto" />
-      <span>MOJO APARTMENTS</span>
+      {isDemoMode() ? <span className="sr-only">{wordmark}</span> : <span>{wordmark}</span>}
     </span>
   )
 

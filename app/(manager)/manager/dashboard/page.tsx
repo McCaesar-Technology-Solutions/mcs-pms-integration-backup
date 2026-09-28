@@ -93,6 +93,7 @@ export default async function ManagerDashboardPage({
   const lowStockCount = hotelId ? await countLowStockForHotel(hotelId) : 0
 
   let propertyName = 'Property'
+  let activityHotelName = ''
   let guestRequests: Awaited<ReturnType<typeof loadHotelGuestRequests>> = []
   let opsInbox: Awaited<ReturnType<typeof loadOpsInbox>> = []
   let smsPrefs: Record<string, boolean> | null = null
@@ -121,6 +122,7 @@ export default async function ManagerDashboardPage({
           loadOpsCalendarEvents(hotelId, fromIso, toIso),
         ])
       propertyName = hotel?.name ?? propertyName
+      activityHotelName = hotel?.name?.trim() ?? ''
       guestRequests = requests
       opsInbox = inbox
       guestFeedback = feedback
@@ -253,7 +255,9 @@ export default async function ManagerDashboardPage({
                 />
               </section>
             ),
-            activity: <AuditLogPanel entries={auditLog} viewerRole="manager" />,
+            activity: (
+              <AuditLogPanel entries={auditLog} viewerRole="manager" hotelName={activityHotelName} />
+            ),
         }}
       />
       </div>

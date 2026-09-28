@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
@@ -101,6 +103,8 @@ export async function inviteStaff(
   contact: string,
   role: 'manager' | 'technician' | 'receptionist',
 ): Promise<StaffActionResult<InviteStaffResult>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const payload =
     role === 'technician'
       ? { role, phone: contact.trim() }
@@ -289,6 +293,8 @@ export async function inviteStaff(
 }
 
 export async function revokeInvite(inviteId: string): Promise<StaffActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireStaffProfile()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
   if (profile.role !== 'owner' && profile.role !== 'manager') {
@@ -314,6 +320,8 @@ export async function setStaffActive(
   profileId: string,
   isActive: boolean,
 ): Promise<StaffActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const actor = await requireStaffProfile()
   if (!actor?.hotel_id) return { success: false, error: 'Not authorized.' }
 
@@ -352,6 +360,8 @@ export async function updateStaffPhone(
   profileId: string,
   phone: string,
 ): Promise<StaffActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = phoneSchema.safeParse(phone)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid phone number.' }
@@ -394,6 +404,8 @@ export async function assignManagerToProperty(
   managerId: string,
   hotelId: string,
 ): Promise<StaffActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const actor = await requireStaffProfile()
   if (!actor || actor.role !== 'owner') {
     return { success: false, error: 'Only the owner can assign managers to properties.' }
@@ -430,6 +442,8 @@ export async function unassignManagerFromProperty(
   managerId: string,
   hotelId: string,
 ): Promise<StaffActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const actor = await requireStaffProfile()
   if (!actor || actor.role !== 'owner') {
     return { success: false, error: 'Only the owner can unassign managers.' }

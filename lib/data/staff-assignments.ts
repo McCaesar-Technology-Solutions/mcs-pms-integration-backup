@@ -6,6 +6,7 @@ import {
   decideManagerUnassignment,
 } from '@/lib/staff-assignments/rules'
 import type { HotelStaffAssignment, Profile } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 
 function mapRow(row: {
   id: string
@@ -30,6 +31,10 @@ function mapRow(row: {
 export async function listAssignmentsForHotel(
   hotelId: string,
 ): Promise<HotelStaffAssignment[]> {
+  {
+    const demo = demoRead((): HotelStaffAssignment[] => [])
+    if (isDemoHit(demo)) return demo
+  }
   const admin = tryCreateAdminClient()
   if (!admin) return []
   const { data } = await admin
@@ -44,6 +49,10 @@ export async function listAssignmentsForHotel(
 export async function listAssignmentsForProfile(
   profileId: string,
 ): Promise<HotelStaffAssignment[]> {
+  {
+    const demo = demoRead((): HotelStaffAssignment[] => [])
+    if (isDemoHit(demo)) return demo
+  }
   const admin = tryCreateAdminClient()
   if (!admin) return []
   const { data } = await admin
@@ -60,6 +69,10 @@ export async function managerAssignedToHotel(
   profileId: string,
   hotelId: string,
 ): Promise<boolean> {
+  {
+    const demo = demoRead(() => false)
+    if (isDemoHit(demo)) return demo
+  }
   const admin = tryCreateAdminClient()
   if (!admin) return false
   const { data } = await admin
@@ -249,6 +262,10 @@ export async function loadAssignedManagerProfiles(
   hotelId: string,
   opts?: { activeOnly?: boolean },
 ): Promise<Profile[]> {
+  {
+    const demo = demoRead((): Profile[] => [])
+    if (isDemoHit(demo)) return demo
+  }
   const admin = tryCreateAdminClient()
   if (!admin) return []
   const assignments = await listAssignmentsForHotel(hotelId)

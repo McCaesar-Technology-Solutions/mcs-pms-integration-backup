@@ -8,7 +8,7 @@ import { DataEmptyState } from '@/components/dashboard/data-empty-state'
 import { GuestDndBadge } from '@/components/ui/guest-dnd-badge'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvDate, csvFilename, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard, taskRef } from '@/lib/export/entity-refs'
 import { useRowSelection } from '@/lib/hooks/use-row-selection'
 import {
@@ -60,13 +60,19 @@ const TASK_TYPE_CONFIG: Record<HousekeepingTaskType, { label: string; icon: Luci
 const COLUMNS = [
   { id: 'todo', title: 'To Do', icon: AlertCircle, iconClass: 'text-red-600', headerTint: 'bg-red-500/8' },
   { id: 'in_progress', title: 'In Progress', icon: Clock, iconClass: 'text-amber-600', headerTint: 'bg-amber-500/8' },
-  { id: 'done', title: 'Done', icon: CheckCircle, iconClass: 'text-[#3C216C]', headerTint: 'bg-[#3C216C]/8' },
+  { id: 'done', title: 'Done', icon: CheckCircle, iconClass: 'text-[var(--brand-action)]', headerTint: 'bg-[var(--brand-action)]/8' },
 ] as const
 
 const STATUS_LABEL: Record<TaskStatus, string> = {
   todo: 'To do',
   in_progress: 'In progress',
   done: 'Done',
+}
+
+const PRIORITY_LABEL: Record<TaskPriority, string> = {
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
 }
 
 function formatDueDate(dateStr: string) {
@@ -89,6 +95,7 @@ interface HousekeepingKanbanProps {
   canManage?: boolean
   currentUserId?: string
   highlightTaskId?: string
+  hotelName?: string
 }
 
 export function HousekeepingKanban({
@@ -98,6 +105,7 @@ export function HousekeepingKanban({
   canManage,
   currentUserId,
   highlightTaskId,
+  hotelName = '',
 }: HousekeepingKanbanProps) {
   if (tasks.length === 0 && !canManage) {
     return <DataEmptyState message="No housekeeping tasks assigned yet." />
@@ -111,6 +119,7 @@ export function HousekeepingKanban({
       canManage={canManage}
       currentUserId={currentUserId}
       highlightTaskId={highlightTaskId}
+      hotelName={hotelName}
     />
   )
 }
@@ -145,7 +154,7 @@ function TaskStatusControls({
           <button
             type="button"
             onClick={() => setOverrideOpen(true)}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[#3C216C] hover:bg-[#3C216C]/5"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-[var(--brand-action)] hover:bg-[var(--brand-action)]/5"
           >
             <ShieldAlert className="h-3.5 w-3.5" />
             Override
@@ -195,6 +204,7 @@ function DbKanban({
   canManage,
   currentUserId,
   highlightTaskId,
+  hotelName = '',
 }: {
   tasks: HousekeepingTaskView[]
   rooms: { id: string; number: string }[]
@@ -202,6 +212,7 @@ function DbKanban({
   canManage?: boolean
   currentUserId?: string
   highlightTaskId?: string
+  hotelName?: string
 }) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -234,12 +245,12 @@ function DbKanban({
       t.roomNumber ?? '',
       TASK_TYPE_CONFIG[t.taskType].label,
       STATUS_LABEL[t.status],
-      t.priority,
+      PRIORITY_LABEL[t.priority],
       t.assignedTo ? staffById.get(t.assignedTo) ?? '' : '',
-      t.dueDate ?? '',
+      csvDate(t.dueDate),
       t.notes ?? '',
     ])
-    downloadCsv(`housekeeping-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'housekeeping'), [header, ...rows])
     toast.success(`Exported ${selection.selected.length} task${selection.selected.length === 1 ? '' : 's'}`)
   }
 
@@ -323,7 +334,7 @@ function DbKanban({
             </span>
           )}
           {inspectCount > 0 && (
-            <span className="rounded-full bg-[#3C216C]/10 px-3 py-1 text-xs font-semibold text-[#3C216C]">
+            <span className="rounded-full bg-[var(--brand-action)]/10 px-3 py-1 text-xs font-semibold text-[var(--brand-action)]">
               {inspectCount} awaiting inspection
             </span>
           )}
@@ -406,7 +417,7 @@ function DbKanban({
                             </div>
                           </div>
                           <span className={`kanban-priority-pill kanban-priority-pill--${task.priority}`}>
-                            {task.priority}
+                            {PRIORITY_LABEL[task.priority]}
                           </span>
                         </div>
 

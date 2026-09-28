@@ -61,11 +61,13 @@ function runAction(
 function TaskCard({
   task,
   isPending,
+  highlighted,
   onStart,
   onComplete,
 }: {
   task: HousekeepingTaskView
   isPending: boolean
+  highlighted?: boolean
   onStart: () => void
   onComplete: () => void
 }) {
@@ -73,7 +75,10 @@ function TaskCard({
   const TaskIcon = typeConfig.icon
 
   return (
-    <article className={`technician-job-card technician-job-card--row ${task.isOverdue ? 'technician-job-card--alert' : ''}`}>
+    <article
+      id={`hk-task-${task.id}`}
+      className={`technician-job-card technician-job-card--row ${task.isOverdue ? 'technician-job-card--alert' : ''} ${highlighted ? 'hk-task--highlight' : ''}`}
+    >
       <div className="technician-job-card__row-btn pointer-events-none">
         <div className="technician-job-card__icon">
           <TaskIcon className="h-5 w-5" />
@@ -157,17 +162,22 @@ function priorityPillClass(priority: string) {
 function ClaimCard({
   task,
   isPending,
+  highlighted,
   onClaim,
 }: {
   task: HousekeepingTaskView
   isPending: boolean
+  highlighted?: boolean
   onClaim: () => void
 }) {
   const typeConfig = TASK_TYPE_CONFIG[task.taskType]
   const TaskIcon = typeConfig.icon
 
   return (
-    <article className="technician-job-card technician-job-card--row technician-job-card--claim">
+    <article
+      id={`hk-task-${task.id}`}
+      className={`technician-job-card technician-job-card--row technician-job-card--claim ${highlighted ? 'hk-task--highlight' : ''}`}
+    >
       <div className="technician-job-card__row-btn pointer-events-none">
         <div className="technician-job-card__icon">
           <TaskIcon className="h-5 w-5" />
@@ -201,11 +211,13 @@ function ClaimCard({
 interface TechnicianTaskCardsProps {
   assignedTasks: HousekeepingTaskView[]
   unassignedTasks?: HousekeepingTaskView[]
+  highlightTaskId?: string
 }
 
 export function TechnicianTaskCards({
   assignedTasks,
   unassignedTasks = [],
+  highlightTaskId,
 }: TechnicianTaskCardsProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -236,6 +248,7 @@ export function TechnicianTaskCards({
               <TaskCard
                 key={task.id}
                 task={task}
+                highlighted={highlightTaskId === task.id}
                 isPending={isPending}
                 onStart={() =>
                   run(() => setHousekeepingTaskStatus(task.id, 'in_progress'), 'Job started')
@@ -262,6 +275,7 @@ export function TechnicianTaskCards({
               <ClaimCard
                 key={task.id}
                 task={task}
+                highlighted={highlightTaskId === task.id}
                 isPending={isPending}
                 onClaim={() =>
                   run(() => claimHousekeepingTask(task.id), 'Task claimed — good luck!')

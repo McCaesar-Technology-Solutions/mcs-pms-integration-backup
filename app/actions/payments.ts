@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { getVerifiedProfile } from '@/lib/auth/get-profile'
@@ -66,6 +68,8 @@ function paymentsDisabledError(): PaymentActionResult {
  * Amount is always capped to the server-side invoice balance — never trust client prices alone.
  */
 export async function initiateStaffPayment(input: unknown): Promise<PaymentActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!isPaymentsEnabled()) return paymentsDisabledError()
 
   const parsed = initiateSchema.safeParse(input)
@@ -131,6 +135,8 @@ export async function initiateStaffPayment(input: unknown): Promise<PaymentActio
  * Amount is validated against the reservation balance server-side.
  */
 export async function initiateStaffDepositPayment(input: unknown): Promise<PaymentActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!isPaymentsEnabled()) return paymentsDisabledError()
 
   const parsed = initiateDepositSchema.safeParse(input)
@@ -194,6 +200,8 @@ export async function initiateStaffDepositPayment(input: unknown): Promise<Payme
  * (session cookie + rules acceptance), not staff profiles.
  */
 export async function initiateGuestPortalPayment(input: unknown): Promise<PaymentActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!isPaymentsEnabled()) return paymentsDisabledError()
 
   const parsed = initiateSchema.safeParse(input)
@@ -278,6 +286,8 @@ const PENDING_ABANDON_MIN_MS = 30 * 60 * 1000
  * Only allowed after 30 minutes — no silent auto-expiry.
  */
 export async function markPaymentAbandoned(input: unknown): Promise<PaymentStatusActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   if (!isPaymentsEnabled()) {
     return { success: false, error: 'Online payments are not enabled for this property.' }
   }

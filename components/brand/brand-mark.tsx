@@ -1,14 +1,16 @@
 'use client'
 
+import Image from 'next/image'
 import { useId } from 'react'
+import { getDemoLogoSrc, getDemoProductName, isDemoMode } from '@/lib/demo/enabled'
 
-/** Shared MOJO mark — paths match public/logo.svg (viewBox 0 0 1203 944). */
+/** Shared product mark — Mojo SVG in production; roomtral logo in DEMO_MODE. */
 
 type BrandMarkVariant = 'gold' | 'brand'
 
 interface BrandMarkProps {
   compact?: boolean
-  /** gold: dark chrome (sidebar/auth). brand: purple gradient for light surfaces. */
+  /** gold: dark chrome (sidebar/auth). brand: purple/teal gradient for light surfaces. */
   variant?: BrandMarkVariant
   className?: string
 }
@@ -24,6 +26,22 @@ export function BrandMark({
     ? 'h-[1.375rem] w-[1.375rem] shrink-0'
     : 'h-[30px] w-auto shrink-0'
   const fill = variant === 'gold' ? '#D4A62E' : `url(#${gradientId})`
+
+  if (isDemoMode()) {
+    const logoClass = compact
+      ? 'h-7 w-auto max-w-[7rem] object-contain object-left'
+      : 'h-8 w-auto max-w-[9rem] object-contain object-left'
+    return (
+      <Image
+        src={getDemoLogoSrc()}
+        alt={getDemoProductName()}
+        width={300}
+        height={81}
+        className={className ? `${logoClass} ${className}` : logoClass}
+        priority
+      />
+    )
+  }
 
   return (
     <svg

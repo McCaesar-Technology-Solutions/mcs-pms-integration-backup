@@ -60,9 +60,9 @@ export function ScheduleVisitForm({
     <form onSubmit={handleSubmit} className="space-y-2">
       <div className="flex items-center gap-2">
         <CalendarClock
-          className={`h-4 w-4 ${isDark ? 'text-[#D4A62E]' : 'text-[#3C216C]'}`}
+          className={`h-4 w-4 ${isDark ? 'text-[#D4A62E]' : 'text-[var(--brand-action)]'}`}
         />
-        <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-[#3C216C]'}`}>
+        <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-[var(--brand-action)]'}`}>
           {title}
         </p>
       </div>
@@ -95,8 +95,8 @@ export function ScheduleVisitForm({
         disabled={disabled || loading || !visitAt}
         className={
           isDark
-            ? 'w-full rounded-xl bg-[#3C216C] py-2.5 text-sm font-semibold text-white disabled:opacity-50'
-            : 'w-full rounded-xl bg-[#3C216C] py-2.5 text-sm font-semibold text-white shadow-elevation-1 disabled:opacity-50'
+            ? 'w-full rounded-xl bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white disabled:opacity-50'
+            : 'w-full rounded-xl bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white shadow-elevation-1 disabled:opacity-50'
         }
       >
         {loading ? 'Saving…' : buttonText}
@@ -121,7 +121,7 @@ export function ScheduledVisitDisplay({
     return (
       <div className="flex items-start gap-2">
         <CalendarClock
-          className={`mt-0.5 h-4 w-4 shrink-0 ${isDark ? 'text-[#D4A62E]' : 'text-[#3C216C]'}`}
+          className={`mt-0.5 h-4 w-4 shrink-0 ${isDark ? 'text-[#D4A62E]' : 'text-[var(--brand-action)]'}`}
         />
         <div>
           <p

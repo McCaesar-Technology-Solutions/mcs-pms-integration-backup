@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, type ReactNode } from 'react'
+import { shouldUseStubBrowserClient } from '@/lib/demo/enabled'
 import { createClient } from '@/lib/supabase/client'
 import { RealtimeReconnectBanner } from '@/components/realtime/reconnect-banner'
 import {
@@ -205,6 +206,10 @@ function HotelRealtimeChannel({ hotelId, currentUserId, children }: HotelRealtim
 }
 
 export function HotelRealtimeProvider({ hotelId, currentUserId, children }: HotelRealtimeProviderProps) {
+  if (shouldUseStubBrowserClient()) {
+    return <RealtimeRefreshProvider>{children}</RealtimeRefreshProvider>
+  }
+
   return (
     <RealtimeRefreshProvider>
       <HotelRealtimeChannel hotelId={hotelId} currentUserId={currentUserId}>

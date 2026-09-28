@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -13,6 +15,8 @@ import {
   periodAuditLabel,
   type PeriodAuditType,
 } from '@/lib/audits/period'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoPeriodAudits } from '@/lib/demo/page-data'
 
 export type PeriodAuditResult =
   | { success: true; data?: { id: string } }
@@ -126,6 +130,8 @@ async function insertPeriodAudit(input: {
 }
 
 export async function runMonthlyAudit(notes?: string): Promise<PeriodAuditResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireAuditProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -145,6 +151,8 @@ export async function runMonthlyAudit(notes?: string): Promise<PeriodAuditResult
 }
 
 export async function runYearlyAudit(notes?: string): Promise<PeriodAuditResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireAuditProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -167,6 +175,10 @@ export async function getPeriodAudits(
   periodType: PeriodAuditType,
   limit = 24,
 ): Promise<PeriodAuditRow[]> {
+  {
+    const demo = demoRead(() => getDemoPeriodAudits(periodType, limit))
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await requireAuditProfile()
   if (!profile) return []
 
@@ -183,6 +195,10 @@ export async function getPeriodAudits(
 }
 
 export async function isCurrentMonthAuditClosed(): Promise<boolean> {
+  {
+    const demo = demoRead(() => false)
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await requireAuditProfile()
   if (!profile) return false
   const month = currentCalendarMonth()
@@ -198,6 +214,10 @@ export async function isCurrentMonthAuditClosed(): Promise<boolean> {
 }
 
 export async function isCurrentYearAuditClosed(): Promise<boolean> {
+  {
+    const demo = demoRead(() => false)
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await requireAuditProfile()
   if (!profile) return false
   const year = currentCalendarYear()

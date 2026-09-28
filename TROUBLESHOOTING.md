@@ -167,6 +167,10 @@ setTasks(tasks)
 4. Inspect server action / loader errors in the terminal running Next.js.
 5. Run missing migrations — see [DEPLOYMENT.md](DEPLOYMENT.md#schema-and-migrations).
 
+#### Demo (Roomtral) shows “Something went wrong” or Sign in
+
+You are on the fixture deploy, not Mojo. Persona cookie, missing browser stub, or an unstubbed loader. See [docs/DEMO.md](docs/DEMO.md) troubleshooting and [docs/specs/2026-09-demo-adapter.md](docs/specs/2026-09-demo-adapter.md). Do not point demo at the live Supabase project.
+
 #### `supabase db push` fails — "relation already exists"
 
 **Error:** `relation "hotels" already exists` on migration `001`

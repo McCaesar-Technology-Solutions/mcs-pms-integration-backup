@@ -5,6 +5,8 @@ import { loadGuestConversations } from '@/lib/data/guest-conversations'
 import { loadGuestRequestHousekeepingTasks } from '@/lib/housekeeping/guest-task'
 import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import type { Complaint } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOpsInbox } from '@/lib/demo/page-data'
 
 export type OpsInboxKind =
   | 'complaint'
@@ -39,6 +41,10 @@ function complaintPriority(c: Complaint): number {
 }
 
 export async function loadOpsInbox(hotelId: string, limit = 12): Promise<OpsInboxItem[]> {
+  {
+    const demo = demoRead(() => getDemoOpsInbox(hotelId, limit))
+    if (isDemoHit(demo)) return demo
+  }
   try {
     const access = await resolveHotelTenantAccess(hotelId, {
       roles: ['owner', 'manager', 'receptionist'],

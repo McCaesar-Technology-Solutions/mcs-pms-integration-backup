@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { buildAvailabilityIcs, ICAL_EXPORT_STATUSES } from '@/lib/ical/export'
 import { addDaysISO, hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
@@ -22,6 +23,8 @@ export async function GET(
   context: { params: Promise<{ token: string }> },
 ) {
   const { token: rawToken } = await context.params
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return new NextResponse('Not found', { status: 404 })
   const token = normalizeToken(rawToken)
   if (!token || token.length < 16 || token.length > 128) {
     return new NextResponse('Not found', { status: 404 })

@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { computeInvoiceTaxes, noTaxInvoice, taxSnapshotFromRates } from '@/lib/tax'
@@ -350,6 +352,8 @@ export async function checkInStay(
     invoiceError?: string
   }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = checkInStaySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -653,6 +657,8 @@ export async function walkInCheckIn(input: unknown): Promise<
     portalPin: string
   }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = walkInCheckInSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -1037,16 +1043,18 @@ async function executeStayCheckout(
     }
   }
 
-  if (guestPhone && !isWalkout) {
+  if ((guestPhone || reservation.guest_id) && !isWalkout) {
     void import('@/lib/notifications/stays').then(({ notifyGuestCheckedOut }) =>
       runNotifyTask(
         notifyGuestCheckedOut({
-        hotelId: reservation.hotel_id,
-        phone: guestPhone,
-        guestName: reservation.guest_name,
-        totalGhs: taxesTotal,
-        paid: !isWalkout && settleBalance,
-      }),
+          hotelId: reservation.hotel_id,
+          reservationId: reservation.id,
+          guestId: reservation.guest_id,
+          phone: guestPhone,
+          guestName: reservation.guest_name,
+          totalGhs: taxesTotal,
+          paid: !isWalkout && settleBalance,
+        }),
         {
           templateKey: 'guest_checked_out',
           hotelId: reservation.hotel_id,
@@ -1074,6 +1082,8 @@ async function executeStayCheckout(
 }
 
 export async function beginCheckoutStay(reservationId: string): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -1130,6 +1140,8 @@ export async function completeCheckoutStay(input: {
   paymentAmount?: number
   payFullBalance?: boolean
 }): Promise<StayActionResult<{ invoiceId: string | null; invoicePreview?: InvoiceExportRow }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -1180,6 +1192,8 @@ export async function checkOutStay(input: {
   billToSameAsGuest?: boolean
   billToName?: string | null
 }): Promise<StayActionResult<{ invoiceId: string | null; invoicePreview?: InvoiceExportRow }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -1479,6 +1493,8 @@ export async function recordWalkoutStay(
     billToName?: string | null
   },
 ): Promise<StayActionResult<{ invoiceId: string | null }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -1533,6 +1549,8 @@ export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
     portalPin: string
   }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = emergencyCheckoutGapSchema.safeParse(input)
   if (!parsed.success) {
     return {
@@ -1727,6 +1745,8 @@ export async function approveLateCheckout(
   reservationId: string,
   input?: { approvedUntil?: string; note?: string },
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -1797,6 +1817,8 @@ export async function extendStay(
     invoiceError?: string
   }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile } = await requireManager()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2031,6 +2053,8 @@ export async function requestStayReduction(
   reservationId: string,
   newCheckOut: string,
 ): Promise<StayActionResult<{ requestEventId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayShortenRequestInputSchema.safeParse({ reservationId, newCheckOut })
   if (!parsed.success) return { success: false, error: 'Enter a valid reservation and check-out date.' }
   if (!isIsoDateString(parsed.data.newCheckOut)) {
@@ -2143,6 +2167,8 @@ export async function cancelStayReductionRequest(
   reservationId: string,
   requestEventId: string,
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayShortenDecisionInputSchema.safeParse({ reservationId, requestEventId })
   if (!parsed.success) return { success: false, error: 'Invalid stay-shortening request.' }
 
@@ -2180,6 +2206,8 @@ export async function approveStayReductionRequest(
   creditAmount: number
   invoiceError?: string
 }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayShortenDecisionInputSchema.safeParse({ reservationId, requestEventId })
   if (!parsed.success) return { success: false, error: 'Invalid stay-shortening request.' }
   const { profile } = await requireManager()
@@ -2243,6 +2271,8 @@ export async function rejectStayReductionRequest(
   requestEventId: string,
   reason: string,
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayShortenRejectionInputSchema.safeParse({ reservationId, requestEventId, reason })
   if (!parsed.success) return { success: false, error: 'Provide a rejection reason of at least 3 characters.' }
   const { profile } = await requireManager()
@@ -2286,6 +2316,8 @@ export async function reduceStay(
     invoiceError?: string
   }>
 > {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = stayShortenRequestInputSchema.safeParse({ reservationId, newCheckOut })
   if (!parsed.success) return { success: false, error: 'Enter a valid reservation and check-out date.' }
   reservationId = parsed.data.reservationId
@@ -2542,6 +2574,8 @@ export async function moveStayRoom(
   reservationId: string,
   newRoomId: string,
 ): Promise<StayActionResult<{ invoiceError?: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2752,6 +2786,8 @@ export async function markNoShow(
     reason?: string
   },
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireManager()
   if (!profile?.hotel_id || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2872,6 +2908,8 @@ export async function beginDisputeHold(
   reservationId: string,
   note: string,
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2931,6 +2969,8 @@ export async function releaseDisputeHold(
   reservationId: string,
   note: string,
 ): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }
@@ -2998,6 +3038,8 @@ export async function releaseDisputeHold(
 }
 
 export async function releaseNoShowRoomHold(reservationId: string): Promise<StayActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { profile, userId } = await requireManager()
   if (!profile?.hotel_id || !userId || !['owner', 'manager', 'receptionist'].includes(profile.role)) {
     return { success: false, error: 'Not authorized.' }

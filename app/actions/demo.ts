@@ -9,7 +9,8 @@ import {
   isDemoPersona,
 } from '@/lib/demo/constants'
 import { isDemoMode } from '@/lib/demo/enabled'
-import { demoCookieOptions } from '@/lib/demo/session'
+import { demoPropertySnapshot } from '@/lib/demo/browser-property'
+import { demoCookieOptions, getDemoPersona } from '@/lib/demo/session'
 
 export async function enterDemoPersona(
   persona: DemoPersona,
@@ -36,5 +37,15 @@ export async function exitDemoPersona(): Promise<void> {
   if (!isDemoMode()) return
   const store = await cookies()
   store.delete(DEMO_ROLE_COOKIE)
-  redirect('/')
+  redirect('/?fresh=1')
+}
+
+/** HttpOnly persona → fixture hotels for client PropertyProvider. */
+export async function loadDemoPropertyContext() {
+  if (!isDemoMode()) {
+    return { ok: false as const }
+  }
+  const persona = await getDemoPersona()
+  const snapshot = demoPropertySnapshot(persona)
+  return { ok: true as const, persona, ...snapshot }
 }

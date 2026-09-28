@@ -5,6 +5,8 @@ import { floorLabel } from '@/lib/data/front-desk-ops'
 import { OCCUPANCY_BLOCKING_STATUSES, OCCUPYING_STATUSES, isOccupyingReservationStatus } from '@/lib/reservations/lifecycle'
 import type { Reservation } from '@/types'
 import { REDACTED_GUEST_NAME } from '@/lib/guests/guest-directory'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOccupancyTimeline } from '@/lib/demo/page-data'
 
 type Client = SupabaseClient<Database>
 
@@ -82,6 +84,10 @@ export async function getOccupancyTimelineBars(
   client: Client,
   hotelId: string,
 ): Promise<{ rooms: RoomRef[]; bars: OccupancyTimelineBar[] }> {
+  {
+    const demo = demoRead(() => getDemoOccupancyTimeline())
+    if (isDemoHit(demo)) return demo
+  }
   const today = todayISO()
 
   const [roomsRes, datedRes, occupyingRes, guestsRes] = await Promise.all([

@@ -1,9 +1,13 @@
 import { PageHeader } from '@/components/dashboard/page-header'
 import { StaffManager } from '@/components/dashboard/staff-manager'
 import { getOwnerStaffAssignmentUi, getStaffData } from '@/lib/data/staff'
+import { getActiveHotelName } from '@/lib/data/settings'
 
 export default async function OwnerStaffPage() {
-  const { profile, staff, invites, compensationByProfileId } = await getStaffData()
+  const [{ profile, staff, invites, compensationByProfileId }, hotelName] = await Promise.all([
+    getStaffData(),
+    getActiveHotelName(),
+  ])
   const assignmentUi =
     profile?.role === 'owner' && profile.hotel_id
       ? await getOwnerStaffAssignmentUi(profile.id, profile.hotel_id)
@@ -23,6 +27,7 @@ export default async function OwnerStaffPage() {
           invites={invites}
           compensationByProfileId={compensationByProfileId}
           assignmentUi={assignmentUi}
+          hotelName={hotelName}
         />
       ) : (
         <p className="text-sm text-muted-foreground">Unable to load your team right now.</p>

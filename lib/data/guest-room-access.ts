@@ -9,6 +9,7 @@ import {
 import { normalizeRoomNumber } from '@/lib/guest-portal'
 import { todayISO } from '@/lib/stays/helpers'
 import type { Guest } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 
 export interface ActiveGuestRoomMatch {
   guest: Guest
@@ -30,6 +31,11 @@ export async function findActiveGuestForRoom(
 
   const pin = normalizePortalPin(portalPin)
   if (!pin) return null
+
+  {
+    const demo = demoRead((): ActiveGuestRoomMatch | null => null)
+    if (isDemoHit(demo)) return demo
+  }
 
   const admin = createAdminClient()
   const { data: rooms } = await admin.from('rooms').select('id, number').eq('hotel_id', hotelId)
@@ -80,6 +86,10 @@ export async function findActiveGuestForRoom(
 
 /** Persist a newly issued portal PIN (hash for verify + sealed copy for staff UI). */
 export async function storeGuestPortalPin(guestId: string, pin: string): Promise<void> {
+  {
+    const demo = demoRead(() => undefined)
+    if (isDemoHit(demo)) return
+  }
   const admin = createAdminClient()
   const portal_pin_hash = await hashPortalPin(guestId, pin)
   const portal_pin = await sealPortalPin(pin)

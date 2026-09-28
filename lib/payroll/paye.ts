@@ -22,8 +22,17 @@ export function payeBandScale(cycle: PayCycle): number {
   return 1
 }
 
-export function computeChargeableIncome(gross: number, ssnitEmployee: number): number {
-  return roundMoney(Math.max(0, roundMoney(gross) - Math.max(0, ssnitEmployee)))
+export function computeChargeableIncome(
+  gross: number,
+  ssnitEmployee: number,
+  provident = 0,
+): number {
+  return roundMoney(
+    Math.max(
+      0,
+      roundMoney(gross) - Math.max(0, ssnitEmployee) - Math.max(0, provident),
+    ),
+  )
 }
 
 function applyMonthlyBands(chargeable: number): number {

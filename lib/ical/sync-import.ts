@@ -550,6 +550,7 @@ export async function syncImportFeed(
     let skippedUnchanged = 0
     const conflictNotes: string[] = []
     const createdNotify: {
+      reservationId: string
       guestName: string
       checkIn: string
       checkOut: string
@@ -574,6 +575,7 @@ export async function syncImportFeed(
           // Blocks still reserve the room; only notify for real guest stays.
           if (action.event.kind === 'reservation') {
             createdNotify.push({
+              reservationId: result.id,
               guestName: action.event.guestName,
               checkIn: action.event.checkIn,
               checkOut: action.event.checkOut,
@@ -656,6 +658,7 @@ export async function syncImportFeed(
           runNotifyTask(
             notifyManagersNewReservation({
               hotelId: feed.hotel_id,
+              reservationId: item.reservationId,
               guestName: item.guestName,
               roomNumber: room?.number ?? null,
               checkIn: item.checkIn,

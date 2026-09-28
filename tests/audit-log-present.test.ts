@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   actionLabel,
   actorLine,
+  auditAmountNumber,
   auditAmountText,
   auditEntityHref,
   auditReasonText,
@@ -58,6 +59,23 @@ describe('activity log presentation', () => {
         after: { nightlyRate: 500, total: 1000 },
       }),
     ).toEqual(['Nightly: ₵600.00 → ₵500.00', 'Total: ₵1,200.00 → ₵1,000.00'])
+  })
+
+  it('can omit the amount line when a CSV column already holds the number', () => {
+    expect(auditAmountNumber({ amount: 450, voidedAmount: 10 })).toBe(450)
+    expect(auditAmountNumber({ reason: 'note' })).toBeNull()
+    expect(
+      detailLines(
+        {
+          amount: 450,
+          paymentMethod: 'cash',
+          guestName: 'Kojo Mensah',
+          amountBefore: 0,
+          amountAfter: 450,
+        },
+        { omitMoney: true },
+      ),
+    ).toEqual(['Method: cash', 'Guest: Kojo Mensah', 'Balance: ₵0.00 → ₵450.00'])
   })
 
   it('prints money and reason, and skips provider references', () => {

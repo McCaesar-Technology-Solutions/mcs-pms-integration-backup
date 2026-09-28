@@ -1,7 +1,9 @@
 import { getProfile } from '@/lib/auth/get-profile'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, tryCreateAdminClient } from '@/lib/supabase/admin'
 import { ownerOwnsHotel } from '@/lib/data/properties'
 import { propertyImagePublicUrl } from '@/lib/properties/image-storage'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoHotelExportInfo, getDemoHotelSettings, getDemoCheckInPaymentPolicy, getDemoHotelVatMode, getDemoHotelTaxRates, getDemoHotelTaxConfig } from '@/lib/demo/page-data'
 import type { Hotel, NoShowChargePolicy, VatMode } from '@/types'
 import { withInvoiceHotelContact } from '@/lib/export/invoice-hotel-contact'
 import type { ExportHotelInfo } from '@/lib/export/types'
@@ -13,9 +15,13 @@ import {
 } from '@/lib/notifications/preferences'
 import type { NotificationEmailPrefs } from '@/lib/notifications/email-preferences'
 import {
-  EMAIL_STAFF_TEMPLATE_KEYS,
+  EMAIL_PREF_KEYS,
   mergeEmailPrefs,
 } from '@/lib/notifications/email-preferences'
+import {
+  mergeWhatsAppPrefs,
+  type NotificationWhatsAppPrefs,
+} from '@/lib/notifications/whatsapp-preferences'
 import { normalizeHotelTimezone, DEFAULT_HOTEL_TIMEZONE } from '@/lib/hotel-time'
 import {
   normalizeCheckInPaymentPolicy,
@@ -36,6 +42,7 @@ export interface HotelSettings {
   roomCount: number
   notificationSmsPrefs: NotificationSmsPrefs
   notificationEmailPrefs: NotificationEmailPrefs
+  notificationWhatsAppPrefs: NotificationWhatsAppPrefs
   notificationFromEmail: string | null
   holdDurationOnlineMinutes: number
   holdDurationPhoneMinutes: number
@@ -62,6 +69,10 @@ export interface HotelSettings {
 }
 
 export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<CheckInPaymentPolicy> {
+  {
+    const demo = demoRead(() => getDemoCheckInPaymentPolicy())
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')
@@ -73,7 +84,26 @@ export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<Che
   )
 }
 
+/** Active property name for any staff role. Empty when no hotel is selected. */
+export async function getActiveHotelName(): Promise<string> {
+  const demo = demoRead(() => getDemoHotelSettings().name)
+  if (isDemoHit(demo)) return demo
+
+  const profile = await getProfile()
+  if (!profile?.hotel_id) return ''
+
+  const admin = tryCreateAdminClient()
+  if (!admin) return ''
+  const { data } = await admin.from('hotels').select('name').eq('id', profile.hotel_id).maybeSingle()
+  return data?.name?.trim() ?? ''
+}
+
 export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
+  {
+    const demo = demoRead(() => getDemoHotelSettings())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id || profile.role !== 'owner') return null
   if (!(await ownerOwnsHotel(profile.id, profile.hotel_id))) return null
@@ -92,6 +122,7 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
   const h = hotel as Hotel & {
     notification_sms_prefs?: NotificationSmsPrefs | null
     notification_email_prefs?: NotificationEmailPrefs | null
+    notification_whatsapp_prefs?: NotificationWhatsAppPrefs | null
     hold_duration_online_minutes?: number
     hold_duration_phone_minutes?: number
     hold_duration_agent_minutes?: number
@@ -108,8 +139,9 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
     NOTIFICATION_TEMPLATE_KEYS.map((key) => [key, mergeNotificationPrefs(storedPrefs)[key]]),
   ) as NotificationSmsPrefs
   const notificationEmailPrefs = Object.fromEntries(
-    EMAIL_STAFF_TEMPLATE_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
+    EMAIL_PREF_KEYS.map((key) => [key, mergeEmailPrefs(storedEmailPrefs)[key]]),
   ) as NotificationEmailPrefs
+  const notificationWhatsAppPrefs = mergeWhatsAppPrefs(h.notification_whatsapp_prefs ?? null)
 
   const rateRow = h as Hotel & {
     tax_nhil_rate?: number | null
@@ -133,6 +165,7 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
     roomCount: roomCount ?? 0,
     notificationSmsPrefs,
     notificationEmailPrefs,
+    notificationWhatsAppPrefs,
     notificationFromEmail: h.notification_from_email ?? null,
     holdDurationOnlineMinutes: h.hold_duration_online_minutes ?? 15,
     holdDurationPhoneMinutes: h.hold_duration_phone_minutes ?? 240,
@@ -167,6 +200,11 @@ export async function getActiveHotelSettings(): Promise<HotelSettings | null> {
 }
 
 export async function getHotelExportInfo(): Promise<ExportHotelInfo | null> {
+  {
+    const demo = demoRead(() => getDemoHotelExportInfo())
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return null
 
@@ -194,12 +232,20 @@ export async function getHotelExportInfo(): Promise<ExportHotelInfo | null> {
 }
 
 export async function getHotelVatMode(hotelId: string): Promise<VatMode> {
+  {
+    const demo = demoRead(() => getDemoHotelVatMode(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin.from('hotels').select('vat_mode').eq('id', hotelId).maybeSingle()
   return (data?.vat_mode ?? 'exclusive') as VatMode
 }
 
 export async function getHotelTaxRates(hotelId: string): Promise<HotelTaxRates> {
+  {
+    const demo = demoRead(() => getDemoHotelTaxRates(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')
@@ -214,6 +260,10 @@ export async function getHotelTaxRates(hotelId: string): Promise<HotelTaxRates> 
 export async function getHotelTaxConfig(
   hotelId: string,
 ): Promise<{ vatMode: VatMode; rates: HotelTaxRates }> {
+  {
+    const demo = demoRead(() => getDemoHotelTaxConfig(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')

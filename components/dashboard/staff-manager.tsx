@@ -11,7 +11,7 @@ import { MfaSettingsCard } from '@/components/dashboard/mfa-settings-card'
 import { StaffPayProfileDialog } from '@/components/dashboard/staff-pay-profile-dialog'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard, staffRef } from '@/lib/export/entity-refs'
 import { useRowSelection } from '@/lib/hooks/use-row-selection'
 import { hasPhoneNumber, whatsAppHref } from '@/lib/phone'
@@ -37,10 +37,11 @@ interface StaffManagerProps {
   compensationByProfileId?: Record<string, EmployeeCompensationRow>
   /** Owner-only: assign managers across owned properties */
   assignmentUi?: OwnerStaffAssignmentUi | null
+  hotelName?: string
 }
 
 const ROLE_BADGE: Record<UserRole, { label: string; chip: string }> = {
-  owner: { label: 'Owner', chip: 'bg-[#3C216C] text-white' },
+  owner: { label: 'Owner', chip: 'bg-[var(--brand-action)] text-white' },
   manager: { label: 'Manager', chip: 'bg-[#D4A62E]/20 text-[#9a7615]' },
   receptionist: { label: 'Receptionist', chip: 'bg-teal-100 text-teal-800' },
   technician: { label: 'Technician', chip: 'bg-slate-100 text-slate-700' },
@@ -101,6 +102,7 @@ export function StaffManager({
   invites,
   compensationByProfileId = {},
   assignmentUi = null,
+  hotelName = '',
 }: StaffManagerProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -185,16 +187,17 @@ export function StaffManager({
   }
 
   function exportStaffCsv() {
-    const header = ['Reference', 'Name', 'Role', 'Email', 'Phone', 'Status']
+    const header = ['Reference', 'Name', 'Role', 'Specialty', 'Email', 'Phone', 'Status']
     const rows = selection.selected.map((m) => [
       staffRef(m.id),
       m.name,
       ROLE_BADGE[m.role].label,
+      m.specialty ?? '',
       m.email ?? '',
       m.phone ?? '',
       m.is_active === false ? 'Disabled' : 'Active',
     ])
-    downloadCsv(`staff-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    downloadCsv(csvFilename(hotelName, 'staff'), [header, ...rows])
     toast.success(`Exported ${selection.selected.length} staff member${selection.selected.length === 1 ? '' : 's'}`)
   }
 
@@ -373,7 +376,7 @@ export function StaffManager({
                     type="button"
                     disabled={isPending || !phoneDraft.trim()}
                     onClick={() => saveStaffPhone(member.id)}
-                    className="rounded-lg bg-[#3C216C] px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    className="rounded-lg bg-[var(--brand-action)] px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                   >
                     Save
                   </button>
@@ -406,7 +409,7 @@ export function StaffManager({
                   return (
                     <span
                       key={chip.hotelId}
-                      className={`inline-flex items-center gap-1 rounded-full bg-[#3C216C]/10 px-2 py-0.5 text-[11px] font-medium text-[#3C216C] ${
+                      className={`inline-flex items-center gap-1 rounded-full bg-[var(--brand-action)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--brand-action)] ${
                         isCurrent ? 'ring-2 ring-primary/25' : ''
                       }`}
                     >
@@ -416,7 +419,7 @@ export function StaffManager({
                           type="button"
                           onClick={() => handleUnassign(member.id, chip.hotelId)}
                           disabled={isPending}
-                          className="rounded-full p-0.5 text-[#3C216C]/70 hover:bg-[#3C216C]/15 hover:text-[#3C216C] disabled:opacity-50"
+                          className="rounded-full p-0.5 text-[var(--brand-action)]/70 hover:bg-[var(--brand-action)]/15 hover:text-[var(--brand-action)] disabled:opacity-50"
                           aria-label={`Unassign from ${chip.hotelName}`}
                         >
                           <X className="h-3 w-3" />
@@ -436,7 +439,7 @@ export function StaffManager({
               type="button"
               onClick={() => void handleChat(member)}
               disabled={chattingId === member.id}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#3C216C]/10 px-2.5 py-1.5 text-xs font-semibold text-[#3C216C] transition-colors hover:bg-[#3C216C]/20 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-action)]/10 px-2.5 py-1.5 text-xs font-semibold text-[var(--brand-action)] transition-colors hover:bg-[var(--brand-action)]/20 disabled:opacity-50"
               aria-label={`Message ${member.name}`}
             >
               {chattingId === member.id ? (
@@ -468,7 +471,7 @@ export function StaffManager({
                 setAssignError(null)
                 setAssignMember(member)
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#3C216C]/10 px-2.5 py-1.5 text-xs font-semibold text-[#3C216C] transition-colors hover:bg-[#3C216C]/20"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-action)]/10 px-2.5 py-1.5 text-xs font-semibold text-[var(--brand-action)] transition-colors hover:bg-[var(--brand-action)]/20"
             >
               <Building2 className="h-3.5 w-3.5" />
               Assign
@@ -486,7 +489,7 @@ export function StaffManager({
               disabled={isPending}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
                 inactive
-                  ? 'bg-[#3C216C]/10 text-[#3C216C] hover:bg-[#3C216C]/20'
+                  ? 'bg-[var(--brand-action)]/10 text-[var(--brand-action)] hover:bg-[var(--brand-action)]/20'
                   : 'bg-red-50 text-red-700 hover:bg-red-100'
               }`}
             >
@@ -571,7 +574,7 @@ export function StaffManager({
               />
             )}
             {canInvite && (
-            <Button onClick={openModal} className="bg-[#3C216C] text-white hover:bg-[#4c2a85]">
+            <Button onClick={openModal} className="bg-[var(--brand-action)] text-white hover:bg-[var(--brand-action-deep)]">
               <Plus className="mr-1.5 h-4 w-4" />
               Invite staff
             </Button>
@@ -582,7 +585,7 @@ export function StaffManager({
                   setAssignError(null)
                   setAddExistingOpen(true)
                 }}
-                className="bg-[#3C216C]/10 text-[#3C216C] hover:bg-[#3C216C]/20"
+                className="bg-[var(--brand-action)]/10 text-[var(--brand-action)] hover:bg-[var(--brand-action)]/20"
               >
                 <UserPlus className="mr-1.5 h-4 w-4" />
                 Add existing manager
@@ -648,7 +651,7 @@ export function StaffManager({
                   className="elevated-list-item flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#faf8fc] text-[#3C216C]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#faf8fc] text-[var(--brand-action)]">
                       <InviteIcon className="h-4 w-4" />
                     </div>
                     <div className="min-w-0">
@@ -741,7 +744,7 @@ export function StaffManager({
                   <button
                     type="button"
                     onClick={() => copyLink(createdToken)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#3C216C] px-2.5 py-1.5 text-xs font-semibold text-white"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[var(--brand-action)] px-2.5 py-1.5 text-xs font-semibold text-white"
                   >
                     {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     {copied ? 'Copied' : 'Copy'}
@@ -758,7 +761,7 @@ export function StaffManager({
               </p>
             </ModalBody>
             <ModalFooter>
-              <Button onClick={() => setOpen(false)} className="w-full bg-[#3C216C] text-white">
+              <Button onClick={() => setOpen(false)} className="w-full bg-[var(--brand-action)] text-white">
                 Done
               </Button>
             </ModalFooter>
@@ -814,7 +817,7 @@ export function StaffManager({
               <Button
                 onClick={handleInvite}
                 disabled={submitting || !contact.trim()}
-                className="w-full bg-[#3C216C] text-white"
+                className="w-full bg-[var(--brand-action)] text-white"
               >
                 {submitting ? 'Creating invite…' : 'Create invite'}
               </Button>
@@ -849,9 +852,9 @@ export function StaffManager({
                 type="button"
                 disabled={isPending || !assignMember}
                 onClick={() => assignMember && handleAssign(assignMember.id, property.id)}
-                className="flex w-full items-center gap-3 rounded-xl bg-[#3C216C]/8 px-3.5 py-3 text-left transition-colors hover:bg-[#3C216C]/14 disabled:opacity-50"
+                className="flex w-full items-center gap-3 rounded-xl bg-[var(--brand-action)]/8 px-3.5 py-3 text-left transition-colors hover:bg-[var(--brand-action)]/14 disabled:opacity-50"
               >
-                <Building2 className="h-4 w-4 shrink-0 text-[#3C216C]" />
+                <Building2 className="h-4 w-4 shrink-0 text-[var(--brand-action)]" />
                 <span className="text-sm font-semibold text-[#111827]">{property.name}</span>
               </button>
             ))}
@@ -886,7 +889,7 @@ export function StaffManager({
               type="button"
               disabled={isPending || !currentProfile.hotel_id}
               onClick={() => currentProfile.hotel_id && handleAssign(manager.id, currentProfile.hotel_id)}
-              className="flex w-full flex-col gap-0.5 rounded-xl bg-[#3C216C]/8 px-3.5 py-3 text-left transition-colors hover:bg-[#3C216C]/14 disabled:opacity-50"
+              className="flex w-full flex-col gap-0.5 rounded-xl bg-[var(--brand-action)]/8 px-3.5 py-3 text-left transition-colors hover:bg-[var(--brand-action)]/14 disabled:opacity-50"
             >
               <span className="text-sm font-semibold text-[#111827]">{manager.name}</span>
               <span className="text-xs text-muted-foreground">

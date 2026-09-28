@@ -12,6 +12,7 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import type { EmployeeCompensationRow, PayType } from '@/lib/payroll/types'
+import { PAY_TYPE_AMOUNT_HINT, PAY_TYPE_LABELS } from '@/lib/payroll/types'
 
 interface PayrollOnlyStaffDialogProps {
   open: boolean
@@ -122,15 +123,12 @@ export function PayrollOnlyStaffDialog({ open, onClose, initial }: PayrollOnlySt
               value={payType}
               onChange={(e) => setPayType(e.target.value as PayType)}
             >
-              <option value="salary">Salary (monthly)</option>
-              <option value="daily">Daily rate</option>
-              <option value="hourly">Hourly rate</option>
+              <option value="salary">{PAY_TYPE_LABELS.salary}</option>
+              <option value="daily">{PAY_TYPE_LABELS.daily}</option>
+              <option value="hourly">{PAY_TYPE_LABELS.hourly}</option>
             </select>
           </FormField>
-          <FormField
-            label="Base amount (GHS)"
-            hint="Full amount for the pay period (e.g. monthly salary)."
-          >
+          <FormField label="Base amount (GHS)" hint={PAY_TYPE_AMOUNT_HINT}>
             <input
               type="number"
               min={0}

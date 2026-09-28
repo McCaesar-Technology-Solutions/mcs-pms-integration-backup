@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { notifyPhones } from '@/lib/notifications/send'
 import { phoneNotifyOpts } from '@/lib/notifications/phone-notify'
 import { appUrl } from '@/lib/notifications/app-url'
+import { renderPhoneOnlySms } from '@/lib/notifications/catalog'
 import { smsLine, smsTruncate, smsUrl } from '@/lib/notifications/sms-format'
 import { formatComplaintVisit } from '@/lib/complaints/visit'
 import { technicianPhone } from '@/lib/notifications/recipients'
@@ -134,12 +135,10 @@ export async function notifyComplaintAssigned(
   const phone = await technicianPhone(technicianId)
   if (!ctx || !phone) return
 
-  const body = smsLine(
-    'MOJO: New maintenance assignment',
-    refLine(ctx),
-    smsTruncate(ctx.description, 160),
-    smsUrl('/technician/tasks'),
-  )
+  const body = renderPhoneOnlySms('complaint_assigned', {
+    ref: refLine(ctx),
+    detail: ctx.description,
+  })
 
   await notifyPhones([phone], body, phoneNotifyOpts('complaint_assigned', { hotelId: ctx.hotelId }))
 }
@@ -315,12 +314,7 @@ export async function notifyComplaintEstimateApproved(
   const phone = await technicianPhone(technicianId)
   if (!ctx || !phone) return
 
-  const body = smsLine(
-    'MOJO: Invoice approved',
-    refLine(ctx),
-    'You can now start the job.',
-    smsUrl('/technician/tasks'),
-  )
+  const body = renderPhoneOnlySms('complaint_estimate_approved', { ref: refLine(ctx) })
 
   await notifyPhones([phone], body, phoneNotifyOpts('complaint_estimate_approved', { hotelId: ctx.hotelId }))
 }
@@ -336,12 +330,10 @@ export async function notifyComplaintRejected(
   const phone = await technicianPhone(ctx.assignedTo)
   if (!phone) return
 
-  const body = smsLine(
-    'MOJO: Job sent back',
-    refLine(ctx),
-    smsTruncate(rejectionNote, 160),
-    smsUrl('/technician/tasks'),
-  )
+  const body = renderPhoneOnlySms('complaint_rejected', {
+    ref: refLine(ctx),
+    detail: rejectionNote,
+  })
 
   await notifyPhones([phone], body, phoneNotifyOpts('complaint_rejected', { hotelId: ctx.hotelId }))
 }

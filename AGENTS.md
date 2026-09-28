@@ -16,10 +16,12 @@ New risky work cites a spec or an ADR. Do not “just vibe” money or auth.
 - **`/api/*`:** health, crons, webhooks, access agent, iCal, website ingest only. Auth is per-route (secret, HMAC, or token).
 - **Service role:** `lib/supabase/admin.ts` and server cron only. Never `NEXT_PUBLIC_*` for the service role key.
 - **Tenancy key:** `hotel_id` (not `organization_id` / `property_id`). Owners and assigned managers switch hotel; receptionists and technicians stay on one.
+- **Demo:** one PMS, two deploys. `DEMO_MODE` is a backend adapter ([ADR 0007](docs/adr/0007-demo-as-backend-adapter.md), [spec](docs/specs/2026-09-demo-adapter.md)). Do not fork `app/(owner)` or add demo REST. `isDemoMode()` only in factories, session/middleware, and chrome. Demo writes fail closed (`demo_readonly`). Live ignores `demo_role`.
 
 ## Schema
 
 - New tables: enable RLS, scope by `hotel_id` (or service-role-only with no policies), numbered file in `supabase/migrations/`, then `npm run check:migrations`.
+- Demo adapter: `isDemoMode()` only in factories, session/middleware, and chrome. Loaders use `demoRead()`. `npm run check:demo-mode-sites` must stay green.
 - Do not disable RLS. Do not use `USING (true)` for authenticated access.
 
 ## Money and flags
@@ -34,5 +36,5 @@ New risky work cites a spec or an ADR. Do not “just vibe” money or auth.
 
 ## Docs
 
-- Operator migration ceiling is **089**. Update GO-LIVE / README when you add a migration.
+- Operator migration ceiling is **093**. Update GO-LIVE / README when you add a migration.
 - [SECURITY.md](SECURITY.md) **Live** vs **design targets** — do not implement aspirational sections as if they were shipped.

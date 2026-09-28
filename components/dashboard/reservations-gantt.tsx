@@ -66,7 +66,7 @@ function DateHeaderRow({
             key={date}
             className={`px-0.5 pb-2 text-center ${
               isToday
-                ? 'rounded-t-lg bg-[#3C216C]/8 ring-1 ring-[#3C216C]/20'
+                ? 'rounded-t-lg bg-[var(--brand-action)]/8 ring-1 ring-[var(--brand-action)]/20'
                 : weekend
                   ? 'bg-[#FAFDFF]/80'
                   : ''
@@ -78,12 +78,12 @@ function DateHeaderRow({
               {d.toLocaleDateString('en-US', { weekday: 'narrow' })}
             </p>
             <p
-              className={`mt-0.5 text-xs font-semibold ${isToday ? 'text-[#3C216C]' : 'text-foreground'}`}
+              className={`mt-0.5 text-xs font-semibold ${isToday ? 'text-[var(--brand-action)]' : 'text-foreground'}`}
             >
               {d.getDate()}
             </p>
             {isToday && (
-              <span className="mt-1 inline-block rounded bg-[#D4A62E] px-1 py-px text-[8px] font-bold text-[#22124C]">
+              <span className="mt-1 inline-block rounded bg-[#D4A62E] px-1 py-px text-[8px] font-bold text-[var(--brand-menu)]">
                 TODAY
               </span>
             )}
@@ -127,7 +127,7 @@ function RoomTimelineRow({
           <div
             key={date}
             className={`flex h-12 items-center justify-center border-r border-[#E9ECEF]/80 p-0.5 ${
-              isToday ? 'bg-[#3C216C]/5' : weekend ? 'bg-[#FAFDFF]/50' : ''
+              isToday ? 'bg-[var(--brand-action)]/5' : weekend ? 'bg-[#FAFDFF]/50' : ''
             }`}
           >
             {bar && style ? (

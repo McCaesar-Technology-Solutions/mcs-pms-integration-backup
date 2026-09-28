@@ -185,6 +185,15 @@ export function inAuditDateRange(createdAt: string, from: string, to: string): b
   return true
 }
 
+export function auditAmountNumber(details: Record<string, unknown> | null): number | null {
+  if (!details) return null
+  for (const key of MONEY_DETAIL_KEYS) {
+    const value = details[key]
+    if (typeof value === 'number' && Number.isFinite(value)) return value
+  }
+  return null
+}
+
 export function auditAmountText(details: Record<string, unknown> | null): string {
   if (!details) return ''
   for (const key of MONEY_DETAIL_KEYS) {
@@ -217,14 +226,19 @@ export function isMoneyOrException(
   return false
 }
 
-export function detailLines(details: Record<string, unknown> | null): string[] {
+export function detailLines(
+  details: Record<string, unknown> | null,
+  options?: { omitMoney?: boolean },
+): string[] {
   if (!details) return []
   const lines: string[] = []
 
-  for (const key of MONEY_DETAIL_KEYS) {
-    const value = details[key]
-    if (typeof value !== 'number' || !Number.isFinite(value)) continue
-    lines.push(`${moneyDetailLabel(key)}: ${formatGhs(value)}`)
+  if (!options?.omitMoney) {
+    for (const key of MONEY_DETAIL_KEYS) {
+      const value = details[key]
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      lines.push(`${moneyDetailLabel(key)}: ${formatGhs(value)}`)
+    }
   }
 
   for (const [key, label] of Object.entries(TEXT_DETAIL_LABELS)) {

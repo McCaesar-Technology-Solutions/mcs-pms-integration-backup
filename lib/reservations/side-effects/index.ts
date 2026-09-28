@@ -73,12 +73,18 @@ export async function runNotificationsSideEffect(ctx: SideEffectContext): Promis
     '@/lib/notifications/stays'
   )
 
-  if (ctx.toStatus === 'confirmed' && ctx.payload?.guestPhone && !ctx.payload?.suppressGuestNotify) {
-    const phone = String(ctx.payload.guestPhone)
-    const roomNumber = ctx.payload.roomNumber ? String(ctx.payload.roomNumber) : null
+  if (
+    ctx.toStatus === 'confirmed' &&
+    !ctx.payload?.suppressGuestNotify &&
+    (ctx.payload?.guestPhone || ctx.reservation.guest_id)
+  ) {
+    const phone = ctx.payload?.guestPhone ? String(ctx.payload.guestPhone) : null
+    const roomNumber = ctx.payload?.roomNumber ? String(ctx.payload.roomNumber) : null
     runNotifyTask(
       notifyGuestReservationConfirmed({
         hotelId: ctx.reservation.hotel_id,
+        reservationId: ctx.reservation.id,
+        guestId: ctx.reservation.guest_id,
         phone,
         guestName: ctx.reservation.guest_name,
         roomNumber,
@@ -95,14 +101,16 @@ export async function runNotificationsSideEffect(ctx: SideEffectContext): Promis
 
   if (
     ctx.toStatus === 'checked_in' &&
-    ctx.payload?.guestPhone &&
     ctx.payload?.portalToken &&
-    !ctx.payload?.suppressGuestNotify
+    !ctx.payload?.suppressGuestNotify &&
+    (ctx.payload?.guestPhone || ctx.reservation.guest_id)
   ) {
     runNotifyTask(
       notifyGuestCheckedIn({
         hotelId: ctx.reservation.hotel_id,
-        phone: String(ctx.payload.guestPhone),
+        reservationId: ctx.reservation.id,
+        guestId: ctx.reservation.guest_id,
+        phone: ctx.payload?.guestPhone ? String(ctx.payload.guestPhone) : null,
         guestName: ctx.reservation.guest_name,
         roomNumber: ctx.payload.roomNumber ? String(ctx.payload.roomNumber) : null,
         checkOut: ctx.reservation.check_out,
@@ -116,12 +124,14 @@ export async function runNotificationsSideEffect(ctx: SideEffectContext): Promis
     )
   }
 
-  if (ctx.toStatus === 'cancelled' && ctx.payload?.guestPhone) {
+  if (ctx.toStatus === 'cancelled' && (ctx.payload?.guestPhone || ctx.reservation.guest_id)) {
     const { notifyGuestReservationCancelled } = await import('@/lib/notifications/stays')
     runNotifyTask(
       notifyGuestReservationCancelled({
         hotelId: ctx.reservation.hotel_id,
-        phone: String(ctx.payload.guestPhone),
+        reservationId: ctx.reservation.id,
+        guestId: ctx.reservation.guest_id,
+        phone: ctx.payload?.guestPhone ? String(ctx.payload.guestPhone) : null,
         guestName: ctx.reservation.guest_name,
         checkIn: ctx.reservation.check_in,
         checkOut: ctx.reservation.check_out,

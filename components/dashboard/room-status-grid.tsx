@@ -56,7 +56,7 @@ export function RoomStatusGrid({
             >
               {room.number}
               {openTask && (
-                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#3C216C] shadow-elevation-1">
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[var(--brand-action)] shadow-elevation-1">
                   <ClipboardList className="h-3 w-3" />
                 </span>
               )}

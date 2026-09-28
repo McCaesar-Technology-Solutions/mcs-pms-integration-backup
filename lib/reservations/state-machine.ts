@@ -185,6 +185,10 @@ export async function transitionReservation(
     })
   }
 
+  void import('@/lib/website/push-occupancy').then(({ scheduleWebsiteOccupancyPush }) => {
+    scheduleWebsiteOccupancyPush(input.hotelId)
+  })
+
   return {
     success: true,
     eventId: result.event_id,

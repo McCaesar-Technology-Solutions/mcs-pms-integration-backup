@@ -70,7 +70,7 @@ export function EditableMessageContent({
             type="button"
             onClick={saveEdit}
             disabled={pending || !draft.trim()}
-            className="rounded-lg bg-[#3C216C] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-[var(--brand-action)] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
           >
             {pending ? 'Saving…' : 'Save'}
           </button>

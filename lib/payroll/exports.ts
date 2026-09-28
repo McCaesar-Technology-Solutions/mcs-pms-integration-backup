@@ -1,70 +1,90 @@
+import { csvMoney } from '@/lib/export/download-csv'
 import type { PayRunLineRow, PayRunRow } from '@/lib/payroll/types'
 import { formatPeriodLabel, roundMoney } from '@/lib/payroll/calculate'
+import { otherDeductionsExcludingStatutory } from '@/lib/payroll/ssnit'
+
+function periodLabel(run: PayRunRow): string {
+  return run.periodStart && run.periodEnd
+    ? formatPeriodLabel(run.periodStart, run.periodEnd)
+    : run.payPeriodId
+}
+
+function includedLines(lines: PayRunLineRow[]): PayRunLineRow[] {
+  return lines.filter((line) => line.status !== 'excluded')
+}
+
+function money(value: number): string {
+  return csvMoney(roundMoney(value))
+}
+
+function lineStatusLabel(status: string): string {
+  if (status === 'paid') return 'Paid'
+  if (status === 'excluded') return 'Excluded'
+  return 'Unpaid'
+}
 
 export function buildPayRunCsv(input: {
   hotelName: string
   run: PayRunRow
   lines: PayRunLineRow[]
 }): string[][] {
-  const period =
-    input.run.periodStart && input.run.periodEnd
-      ? formatPeriodLabel(input.run.periodStart, input.run.periodEnd)
-      : input.run.payPeriodId
-
+  const period = periodLabel(input.run)
   const header = [
-    ['Hotel', input.hotelName],
-    ['Period', period],
-    ['Status', input.run.status],
-    ['Total net', String(input.run.totalNet)],
-    ['SSNIT staff 5.5%', String(input.run.totalSsnitEmployee)],
-    ['SSNIT employer 13%', String(input.run.totalSsnitEmployer)],
-    ['SSNIT remittance 18.5%', String(roundMoney(input.run.totalSsnitEmployee + input.run.totalSsnitEmployer))],
-    ['PAYE', String(input.run.totalPaye)],
-    [],
-    [
-      'Staff',
-      'Role',
-      'Base pay',
-      'Commission',
-      'Allowances',
-      'SSNIT staff',
-      'SSNIT employer',
-      'SSNIT remittance',
-      'PAYE',
-      'Deductions (incl. SSNIT + PAYE)',
-      'Net pay',
-      'Status',
-      'TIN',
-      'SSNIT number',
-      'MoMo',
-      'Bank name',
-      'Bank account',
-    ],
+    'Hotel',
+    'Period',
+    'Staff',
+    'Role',
+    'Base pay',
+    'Commission',
+    'Allowances',
+    'Other deductions',
+    'SSNIT staff',
+    'SSNIT employer',
+    'SSNIT remittance',
+    'Provident',
+    'PAYE',
+    'Net pay',
+    'Status',
+    'TIN',
+    'SSNIT number',
+    'MoMo',
+    'Bank name',
+    'Bank account',
   ]
 
-  const rows = input.lines
-    .filter((l) => l.status !== 'excluded')
-    .map((l) => [
-      l.staffName,
-      l.staffSpecialty || l.staffRole,
-      String(l.basePay),
-      String(l.commission),
-      String(l.allowances),
-      String(l.ssnitEmployee),
-      String(l.ssnitEmployer),
-      String(roundMoney(l.ssnitEmployee + l.ssnitEmployer)),
-      String(l.paye),
-      String(l.deductions),
-      String(l.netPay),
-      l.status,
-      l.tin ?? '',
-      l.ssnitNumber ?? '',
-      l.momoNumber ?? '',
-      l.bankName ?? '',
-      l.bankAccount ?? '',
-    ])
+  const rows = includedLines(input.lines).map((line) => {
+    const provident = line.provident ?? 0
+    const other = otherDeductionsExcludingStatutory(
+      line.deductions,
+      line.ssnitEmployee,
+      line.paye,
+      provident,
+    )
+    return [
+      input.hotelName,
+      period,
+      line.staffName,
+      line.staffSpecialty || line.staffRole,
+      money(line.basePay),
+      money(line.commission),
+      money(line.allowances),
+      money(other),
+      money(line.ssnitEmployee),
+      money(line.ssnitEmployer),
+      money(line.ssnitEmployee + line.ssnitEmployer),
+      money(provident),
+      money(line.paye),
+      money(line.netPay),
+      lineStatusLabel(line.status),
+      line.tin ?? '',
+      line.ssnitNumber ?? '',
+      line.momoNumber ?? '',
+      line.bankName ?? '',
+      line.bankAccount ?? '',
+    ]
+  })
 
-  return [...header, ...rows]
+  return [header, ...rows]
 }
 
 export function buildMoMoPaymentChecklist(input: {
@@ -72,26 +92,71 @@ export function buildMoMoPaymentChecklist(input: {
   run: PayRunRow
   lines: PayRunLineRow[]
 }): string[][] {
-  const period =
-    input.run.periodStart && input.run.periodEnd
-      ? formatPeriodLabel(input.run.periodStart, input.run.periodEnd)
-      : ''
-
+  const period = periodLabel(input.run)
   return [
-    ['MoJo Payroll — payment checklist'],
-    ['Hotel', input.hotelName],
-    ['Period', period],
-    [],
-    ['Staff', 'Net pay (GHS)', 'MoMo number', 'Bank name', 'Bank account', 'Paid?'],
-    ...input.lines
-      .filter((l) => l.status !== 'excluded')
-      .map((l) => [
-        l.staffName,
-        String(l.netPay),
-        l.momoNumber ?? '',
-        l.bankName ?? '',
-        l.bankAccount ?? '',
-        l.status === 'paid' ? 'Yes' : '',
-      ]),
+    ['Hotel', 'Period', 'Staff', 'Net pay (GHS)', 'MoMo number', 'Bank name', 'Bank account', 'Paid?'],
+    ...includedLines(input.lines).map((line) => [
+      input.hotelName,
+      period,
+      line.staffName,
+      money(line.netPay),
+      line.momoNumber ?? '',
+      line.bankName ?? '',
+      line.bankAccount ?? '',
+      line.status === 'paid' ? 'Yes' : '',
+    ]),
+  ]
+}
+
+/** Accountant CSV: PAYE withheld per staff for a paid run. */
+export function buildPayeWithholdingCsv(input: {
+  hotelName: string
+  run: PayRunRow
+  lines: PayRunLineRow[]
+}): string[][] {
+  const period = periodLabel(input.run)
+  return [
+    ['Hotel', 'Period', 'Staff', 'TIN', 'Gross cash', 'SSNIT staff', 'PAYE', 'Net pay'],
+    ...includedLines(input.lines).map((line) => [
+      input.hotelName,
+      period,
+      line.staffName,
+      line.tin ?? '',
+      money(line.basePay + line.commission + line.allowances),
+      money(line.ssnitEmployee),
+      money(line.paye),
+      money(line.netPay),
+    ]),
+  ]
+}
+
+/** Accountant CSV: SSNIT remittance (staff + employer) for a paid run. */
+export function buildSsnitRemittanceCsv(input: {
+  hotelName: string
+  run: PayRunRow
+  lines: PayRunLineRow[]
+}): string[][] {
+  const period = periodLabel(input.run)
+  return [
+    [
+      'Hotel',
+      'Period',
+      'Staff',
+      'SSNIT number',
+      'Basic pay',
+      'Staff contribution',
+      'Employer contribution',
+      'Remittance',
+    ],
+    ...includedLines(input.lines).map((line) => [
+      input.hotelName,
+      period,
+      line.staffName,
+      line.ssnitNumber ?? '',
+      money(line.basePay),
+      money(line.ssnitEmployee),
+      money(line.ssnitEmployer),
+      money(line.ssnitEmployee + line.ssnitEmployer),
+    ]),
   ]
 }

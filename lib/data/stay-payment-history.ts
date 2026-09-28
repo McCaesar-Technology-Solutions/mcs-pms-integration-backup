@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import type { PaymentMethod } from '@/types'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoStayPaymentHistory } from '@/lib/demo/page-data'
 
 export type StayPaymentHistoryRow = {
   id: string
@@ -26,6 +28,10 @@ export async function getStayPaymentHistory(
   hotelId: string,
   filter: { reservationId?: string; invoiceId?: string },
 ): Promise<StayPaymentHistoryRow[]> {
+  {
+    const demo = demoRead(() => getDemoStayPaymentHistory(filter))
+    if (isDemoHit(demo)) return demo
+  }
   if (!filter.reservationId && !filter.invoiceId) return []
 
   let query = admin

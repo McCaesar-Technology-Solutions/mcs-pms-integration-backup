@@ -1,5 +1,7 @@
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoGuestsPage } from '@/lib/demo/page-data'
 import { revealStoredPortalPin } from '@/lib/guest/portal-pin-crypto'
 import { summarizeStayInvoices, visibleStayInvoices } from '@/lib/billing/stay-periods'
 import { OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
@@ -287,6 +289,13 @@ export async function getGuestsPage(options?: {
   const page = options?.page ?? 1
   const search = options?.search?.trim() ?? ''
   const status = options?.status ?? null
+
+  {
+    const demo = demoRead(() => {
+      return getDemoGuestsPage({ page, pageSize, search, status })
+    })
+    if (isDemoHit(demo)) return demo
+  }
 
   const empty: GuestsPageResult = {
     guests: [],

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { demoHttpBlocked } from '@/lib/demo/command'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isPaymentsEnabled } from '@/lib/payments/enabled'
 import { getPaymentProvider } from '@/lib/payments/get-provider'
@@ -12,6 +13,8 @@ export const runtime = 'nodejs'
  * Signature must be checked before any DB work. Use createAdminClient only after verify.
  */
 export async function POST(request: Request) {
+  const demoBlocked = demoHttpBlocked()
+  if (demoBlocked) return NextResponse.json(demoBlocked.body, { status: demoBlocked.status })
   if (!isPaymentsEnabled()) {
     return NextResponse.json({ error: 'Payments disabled' }, { status: 503 })
   }

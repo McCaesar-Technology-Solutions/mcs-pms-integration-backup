@@ -1,12 +1,16 @@
+'use client'
+
 import { BrandMark } from '@/components/brand/brand-mark'
+import { getDemoProductName, isDemoMode } from '@/lib/demo/enabled'
 
 interface GuestAuthBrandProps {
   className?: string
   size?: 'default' | 'large'
 }
 
-/** Purple brand mark + wordmark for light guest auth screens. */
+/** Brand mark + wordmark for light guest auth screens. */
 export function GuestAuthBrand({ className = '', size = 'default' }: GuestAuthBrandProps) {
+  const label = isDemoMode() ? getDemoProductName() : 'MOJO APARTMENTS'
   return (
     <p
       className={`guest-auth-brand ${size === 'large' ? 'text-3xl' : ''} ${className}`.trim()}
@@ -15,7 +19,7 @@ export function GuestAuthBrand({ className = '', size = 'default' }: GuestAuthBr
         variant="brand"
         className={size === 'large' ? '!h-10 !w-auto' : '!h-8 !w-auto'}
       />
-      <span>MOJO APARTMENTS</span>
+      {isDemoMode() ? <span className="sr-only">{label}</span> : <span>{label}</span>}
     </p>
   )
 }

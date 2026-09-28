@@ -1,9 +1,11 @@
 import { createClient } from '@/lib/supabase/server'
 import { buildMfaStatus } from '@/lib/auth/mfa-status'
 import { mfaGateForRole } from '@/lib/auth/mfa'
-import { isDemoMode } from '@/lib/demo/enabled'
-import { demoProfileForPersona } from '@/lib/demo/profiles'
-import { getDemoPersona } from '@/lib/demo/session'
+import {
+  demoStaffMatchesRoles,
+  isDemoSession,
+  loadDemoStaffIdentity,
+} from '@/lib/demo/identity'
 import type { Profile, UserRole } from '@/types'
 
 export const MFA_ENROLL_REQUIRED_ERROR =
@@ -48,24 +50,20 @@ function profileForMfa(profile: Profile) {
 export async function requireVerifiedStaff(
   options: VerifiedStaffOptions = {},
 ): Promise<VerifiedStaffResult> {
-  if (isDemoMode()) {
-    const persona = await getDemoPersona()
-    const profile = persona && persona !== 'guest' ? demoProfileForPersona(persona) : null
+  if (isDemoSession()) {
+    const demo = await loadDemoStaffIdentity()
     const supabase = await createClient()
 
-    if (!profile || profile.is_active === false) {
-      return { ok: false, error: 'Not authorized.', supabase }
-    }
-    if (options.roles && !options.roles.includes(profile.role)) {
+    if (!demo || !demoStaffMatchesRoles(demo.profile, options.roles)) {
       return { ok: false, error: 'Not authorized.', supabase }
     }
 
     return {
       ok: true,
       supabase,
-      user: { id: profile.id },
-      userId: profile.id,
-      profile,
+      user: demo.user,
+      userId: demo.user.id,
+      profile: demo.profile,
     }
   }
 

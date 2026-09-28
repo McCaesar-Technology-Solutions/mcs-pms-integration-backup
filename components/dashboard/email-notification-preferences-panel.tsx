@@ -9,7 +9,7 @@ import {
   EMAIL_PREF_LABELS,
   EMAIL_ALWAYS_SEND,
   mergeEmailPrefs,
-  type EmailStaffTemplateKey,
+  type EmailPrefKey,
   type NotificationEmailPrefs,
 } from '@/lib/notifications/email-preferences'
 
@@ -39,7 +39,7 @@ export function EmailNotificationPreferencesPanel({
     setSaved(false)
   }, [hotelId, initialPrefs, initialFromEmail])
 
-  function toggle(key: EmailStaffTemplateKey) {
+  function toggle(key: EmailPrefKey) {
     if (EMAIL_ALWAYS_SEND.has(key)) return
     setPrefs((current) => ({ ...current, [key]: !current[key] }))
     setSaved(false)
@@ -68,7 +68,7 @@ export function EmailNotificationPreferencesPanel({
       <div className="surface-card-accent" />
       <div className="surface-card-header">
         <div className="flex items-center gap-2">
-          <Mail className="h-5 w-5 text-[#3C216C]" />
+          <Mail className="h-5 w-5 text-[var(--brand-action)]" />
           <div>
             <h3 className="text-lg font-semibold text-foreground">Email notifications</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">

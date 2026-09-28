@@ -34,7 +34,7 @@ Add or verify **phone** (header or amber banner). SMS alerts for new jobs need i
 | **Search (⌘K)** | Find tasks by room or category |
 | **Phone** / **Add phone** | SMS contact |
 | **Call manager** | Call / WhatsApp managers (not owner) |
-| **Bottom bar** | **Tasks** ↔ **Messages** |
+| **Bottom bar** | **Tasks** ↔ **Payslips** ↔ **Messages** |
 | **Sign out** | Log out |
 
 ### Live updates

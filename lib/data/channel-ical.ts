@@ -1,5 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import type { ChannelIcalFeedRow } from '@/lib/ical/sync-import'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoChannelIcalFeeds } from '@/lib/demo/page-data'
 
 function publicAppOrigin(): string {
   // Keep in sync with connect-action export URLs (NEXT_PUBLIC_APP_URL).
@@ -44,6 +46,10 @@ function toView(row: ChannelIcalFeedRow, roomNumber: string): ChannelIcalFeedVie
 }
 
 export async function getChannelIcalFeeds(hotelId: string): Promise<ChannelIcalFeedView[]> {
+  {
+    const demo = demoRead(() => getDemoChannelIcalFeeds(hotelId))
+    if (isDemoHit(demo)) return demo
+  }
   const admin = createAdminClient()
   const [{ data: feeds, error }, { data: rooms }] = await Promise.all([
     admin

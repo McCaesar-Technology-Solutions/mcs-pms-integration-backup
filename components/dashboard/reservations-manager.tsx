@@ -76,6 +76,7 @@ import {
   isOccupyingReservationStatus,
   maxReduceCheckOut,
   minReduceCheckOut,
+  reservationPaymentLabel,
   reservationStatusLabel,
   STAY_NOTE_MIN_LENGTH,
 } from '@/lib/reservations/lifecycle'
@@ -171,8 +172,7 @@ function paymentBadge(status: ReservationPaymentStatus) {
 }
 
 function formatPaymentStatus(status: ReservationPaymentStatus) {
-  if (status === 'deposit_paid') return 'Pre-arrival paid'
-  return status.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  return reservationPaymentLabel(status)
 }
 
 function sourceBadge(source: string) {
@@ -211,6 +211,7 @@ interface ReservationsManagerProps {
   initialPaymentSecured?: boolean
   serverPagination?: ReservationsServerPagination
   onlinePaymentsEnabled?: boolean
+  hotelName?: string
 }
 
 function isSecuredReservationPayment(res: Reservation): boolean {
@@ -233,6 +234,7 @@ export function ReservationsManager({
   initialStatus,
   initialPaymentStatus = 'all',
   initialPaymentSecured = false,
+  hotelName = '',
   serverPagination,
   onlinePaymentsEnabled = false,
 }: ReservationsManagerProps) {
@@ -513,6 +515,7 @@ export function ReservationsManager({
         selected={bulkSelected}
         onClear={() => setSelectedIds(new Set())}
         onMutated={() => router.refresh()}
+        hotelName={hotelName}
       />
       <div className="surface-card overflow-hidden">
         <div className="surface-card-accent" />
@@ -699,7 +702,7 @@ export function ReservationsManager({
                       )}
                     </td>
                     <td className="px-4 py-4">
-                      <p className="font-mono text-xs font-semibold text-[#3C216C]">
+                      <p className="font-mono text-xs font-semibold text-[var(--brand-action)]">
                         {res.bookingRef}
                       </p>
                     </td>
@@ -1696,7 +1699,7 @@ function ReservationDrawer({
                         }),
                       )
                     }
-                    className="flex-1 rounded-xl bg-[#3C216C]/10 py-2.5 text-sm font-semibold text-[#3C216C] transition-all hover:bg-[#3C216C]/15 disabled:opacity-50"
+                    className="flex-1 rounded-xl bg-[var(--brand-action)]/10 py-2.5 text-sm font-semibold text-[var(--brand-action)] transition-all hover:bg-[var(--brand-action)]/15 disabled:opacity-50"
                   >
                     Channel prepaid
                   </button>
@@ -2276,7 +2279,7 @@ function ReservationDrawer({
                         },
                       )
                     }
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Begin checkout
@@ -2448,7 +2451,7 @@ function ReservationDrawer({
                           },
                         )
                       }
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
                     >
                       <LogOut className="h-4 w-4" />
                       Begin checkout
@@ -2586,7 +2589,7 @@ function ReservationDrawer({
                     type="button"
                     disabled={pending}
                     onClick={() => setCheckingOut(true)}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-3 text-sm font-semibold text-white shadow-elevation-1"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
                   >
                     <LogOut className="h-4 w-4" />
                     Complete checkout
@@ -2961,7 +2964,7 @@ function ReservationDrawer({
                           ),
                         )
                       }
-                      className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-[#3C216C] py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
+                      className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
                     >
                       <LogOut className="h-4 w-4" />
                       {pending ? 'Checking out…' : 'Confirm check-out'}
@@ -3037,7 +3040,7 @@ function ReservationDrawer({
                                 () => setVoidDialog(null),
                               )
                             }
-                            className="rounded-xl bg-[#3C216C] py-2.5 text-sm font-semibold text-white"
+                            className="rounded-xl bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white"
                           >
                             Refund deposit
                           </button>
@@ -3542,7 +3545,7 @@ function ReservationFormModal({
                         key={room.id}
                         type="button"
                         onClick={() => setRoomId(room.id)}
-                        className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#3C216C] shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
+                        className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[var(--brand-action)] shadow-elevation-1 transition-all hover:-translate-y-px hover:shadow-elevation-2"
                       >
                         Room {room.number}
                       </button>

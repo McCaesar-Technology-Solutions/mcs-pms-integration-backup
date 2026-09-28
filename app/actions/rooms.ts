@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -57,6 +59,8 @@ export async function createRoom(input: {
   weeklyRate?: number | ''
   monthlyRate?: number | ''
 }): Promise<RoomActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createRoomSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -148,6 +152,8 @@ export async function updateRoom(
     status?: DbRoomStatus
   },
 ): Promise<RoomActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateRoomSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -270,6 +276,8 @@ export async function updateRoomStatus(
   id: string,
   status: DbRoomStatus,
 ): Promise<RoomActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const validStatuses: DbRoomStatus[] = [
     'available',
     'occupied',
@@ -340,6 +348,8 @@ export async function updateRoomStatus(
 }
 
 export async function deleteRoom(id: string): Promise<RoomActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireStaff()
   if (!profile || profile.role !== 'owner' || !profile.hotel_id) {
     return { success: false, error: 'Only owners can delete rooms.' }
@@ -360,6 +370,8 @@ export async function uploadRoomProfileImage(
   roomId: string,
   formData: FormData,
 ): Promise<RoomActionResult<{ imageUrl: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireStaff()
   if (!profile || !['owner', 'manager'].includes(profile.role) || !profile.hotel_id) {
     return { success: false, error: 'Only owners and managers can upload room photos.' }
@@ -426,6 +438,8 @@ export async function uploadRoomProfileImage(
 }
 
 export async function clearRoomProfileImage(roomId: string): Promise<RoomActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireStaff()
   if (!profile || !['owner', 'manager'].includes(profile.role) || !profile.hotel_id) {
     return { success: false, error: 'Only owners and managers can remove room photos.' }

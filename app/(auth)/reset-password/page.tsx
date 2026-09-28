@@ -7,6 +7,7 @@ import { PasswordInput } from '@/components/auth/password-input'
 import { PASSWORD_MIN_LENGTH } from '@/lib/auth/password-policy'
 import { AuthBrand } from '@/components/brand/auth-brand'
 import { updatePassword } from '@/app/actions/auth'
+import { loginPath } from '@/lib/auth/paths'
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -34,7 +35,7 @@ export default function ResetPasswordPage() {
       return
     }
     setDone(true)
-    setTimeout(() => router.push('/login?reset=success'), 1500)
+    setTimeout(() => router.push(`${loginPath()}?reset=success`), 1500)
   }
 
   return (

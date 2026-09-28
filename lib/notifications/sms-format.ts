@@ -35,3 +35,33 @@ export function smsTruncate(text: string, max: number): string {
 export function smsLine(...parts: Array<string | null | undefined | false>): string {
   return parts.filter(Boolean).join('\n')
 }
+
+export function formatStayAmount(totalGhs: number): string {
+  return totalGhs.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
+
+export function buildGuestCheckedOutSms(input: {
+  guestName: string
+  totalGhs: number
+  paid: boolean
+  followPath?: string | null
+}): string {
+  const amount = formatStayAmount(input.totalGhs)
+  const payment = input.paid
+    ? `Total GHS ${amount} — paid. Thank you!`
+    : `Balance GHS ${amount} due. See front desk.`
+
+  const followPath = input.followPath?.trim()
+  const followUrl = followPath ? smsUrl(followPath.startsWith('/') ? followPath : `/${followPath}`) : null
+
+  return smsLine(
+    `MOJO: Thank you ${input.guestName.trim()}!`,
+    'We hope you enjoyed your stay.',
+    payment,
+    followUrl && 'Follow us and leave a Google review:',
+    followUrl,
+  )
+}

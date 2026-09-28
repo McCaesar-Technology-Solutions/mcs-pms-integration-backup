@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { loadVerifiedStaffProfile } from '@/lib/auth/staff-session'
@@ -193,6 +195,8 @@ export async function getGuestStayMessages(): Promise<
 }
 
 export async function postGuestStayMessage(input: unknown): Promise<GuestConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -329,6 +333,8 @@ export async function getStaffGuestStayMessages(
 export async function postStaffGuestStayMessage(
   input: unknown,
 ): Promise<GuestConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireFrontDeskProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 
@@ -393,6 +399,8 @@ export async function postStaffGuestStayMessage(
 }
 
 export async function editGuestStayMessage(input: unknown): Promise<GuestConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireGuestWithRules()
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -449,6 +457,8 @@ export async function editGuestStayMessage(input: unknown): Promise<GuestConvers
 export async function editStaffGuestStayMessage(
   input: unknown,
 ): Promise<GuestConversationActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const profile = await requireFrontDeskProfile()
   if (!profile) return { success: false, error: 'Not authorized.' }
 

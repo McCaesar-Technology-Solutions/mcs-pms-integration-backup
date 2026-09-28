@@ -11,7 +11,7 @@ import { createRoom, deleteRoom, updateRoom, updateRoomStatus } from '@/app/acti
 import { RoomCategoriesPanel } from '@/components/dashboard/room-categories-panel'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, csvMoney, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard } from '@/lib/export/entity-refs'
 import { useRowSelection } from '@/lib/hooks/use-row-selection'
 import { RoomProfilePhotoUpload } from '@/components/dashboard/room-profile-photo-upload'
@@ -27,7 +27,7 @@ import type { DbRoom, DbRoomStatus, RoomCategory } from '@/types'
 
 const STATUS_CONFIG: Record<DbRoomStatus, { label: string; dot: string; chip: string }> = {
   available: { label: 'Available', dot: 'bg-[#D4A62E]', chip: 'bg-[#D4A62E]/15 text-[#B88D24]' },
-  occupied: { label: 'Occupied', dot: 'bg-[#3C216C]', chip: 'bg-[#3C216C] text-white' },
+  occupied: { label: 'Occupied', dot: 'bg-[var(--brand-action)]', chip: 'bg-[var(--brand-action)] text-white' },
   cleaning: { label: 'Cleaning', dot: 'bg-orange-500', chip: 'bg-orange-100 text-orange-700' },
   needs_inspection: {
     label: 'Needs inspection',
@@ -47,7 +47,7 @@ const STATUS_ORDER: DbRoomStatus[] = [
 
 const tileColor: Record<DbRoomStatus, string> = {
   available: 'bg-[#D4A62E]/15 text-[#B88D24] ring-[#D4A62E]/25',
-  occupied: 'bg-[#3C216C] text-white ring-[#3C216C]/30',
+  occupied: 'bg-[var(--brand-action)] text-white ring-[var(--brand-action)]/30',
   cleaning: 'bg-orange-100 text-orange-700 ring-orange-200',
   needs_inspection: 'bg-amber-100 text-amber-800 ring-amber-200',
   maintenance: 'bg-red-100 text-red-700 ring-red-200',
@@ -85,6 +85,7 @@ interface RoomsManagerProps {
   filter?: 'dirty' | 'maintenance' | 'all'
   roomSignals?: Record<string, RoomBoardSignal>
   openRoomId?: string
+  hotelName?: string
 }
 
 export function RoomsManager({
@@ -99,6 +100,7 @@ export function RoomsManager({
   filter = 'all',
   roomSignals = {},
   openRoomId,
+  hotelName = '',
 }: RoomsManagerProps) {
   const router = useRouter()
   const pathname = usePathname()
@@ -183,9 +185,9 @@ export function RoomsManager({
       'Category',
       'Floor',
       'Status',
-      'Nightly rate',
-      'Weekly rate',
-      'Monthly rate',
+      'Nightly rate (GHS)',
+      'Weekly rate (GHS)',
+      'Monthly rate (GHS)',
     ]
     const csvRows = selection.selected.map((room) => {
       const rates = roomRatesForDisplay(room, categories)
@@ -194,18 +196,26 @@ export function RoomsManager({
         room.number,
         categoryLabel(room),
         String(room.floor ?? ''),
-        room.status ?? 'available',
-        String(rates.nightlyRate),
-        String(rates.weeklyRate),
-        String(rates.monthlyRate),
+        STATUS_CONFIG[(room.status ?? 'available') as DbRoomStatus]?.label ??
+          (room.status ?? 'available'),
+        csvMoney(rates.nightlyRate),
+        csvMoney(rates.weeklyRate),
+        csvMoney(rates.monthlyRate),
       ]
     })
-    downloadCsv(`rooms-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...csvRows])
+    downloadCsv(csvFilename(hotelName, 'rooms'), [header, ...csvRows])
     toast.success(`Exported ${selection.selected.length} room${selection.selected.length === 1 ? '' : 's'}`)
   }
 
   function exportAllRatesCsv() {
-    const header = ['Room', 'Category', 'Floor', 'Nightly rate', 'Weekly rate', 'Monthly rate']
+    const header = [
+      'Room',
+      'Category',
+      'Floor',
+      'Nightly rate (GHS)',
+      'Weekly rate (GHS)',
+      'Monthly rate (GHS)',
+    ]
     const csvRows = [...filteredRooms]
       .sort((a, b) =>
         a.number.localeCompare(b.number, undefined, { numeric: true, sensitivity: 'base' }),
@@ -216,12 +226,12 @@ export function RoomsManager({
           room.number,
           categoryLabel(room),
           String(room.floor ?? ''),
-          String(rates.nightlyRate),
-          String(rates.weeklyRate),
-          String(rates.monthlyRate),
+          csvMoney(rates.nightlyRate),
+          csvMoney(rates.weeklyRate),
+          csvMoney(rates.monthlyRate),
         ]
       })
-    downloadCsv(`room-rates-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...csvRows])
+    downloadCsv(csvFilename(hotelName, 'room-rates'), [header, ...csvRows])
     toast.success(`Exported rates for ${filteredRooms.length} room${filteredRooms.length === 1 ? '' : 's'}`)
   }
 
@@ -710,7 +720,7 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
                   onClick={() => setStatus(s)}
                   className={`flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${
                     status === s
-                      ? 'shadow-elevation-2 ring-2 ring-[#3C216C]/20 ' + STATUS_CONFIG[s].chip
+                      ? 'shadow-elevation-2 ring-2 ring-[var(--brand-action)]/20 ' + STATUS_CONFIG[s].chip
                       : 'bg-white text-foreground shadow-elevation-1 hover:shadow-elevation-2'
                   }`}
                 >

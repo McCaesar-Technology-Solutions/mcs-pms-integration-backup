@@ -3,7 +3,7 @@ import { isTaskOverdue } from '@/lib/housekeeping/task-flow'
 import type { HousekeepingTaskView } from '@/lib/housekeeping/task-view'
 import { loadActiveDndRoomIds } from '@/lib/data/room-dnd'
 import { createClient } from '@/lib/supabase/server'
-import { isDemoMode } from '@/lib/demo/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { DEMO_HOUSEKEEPING } from '@/lib/demo/fixtures'
 import { DEMO_TECH_ID } from '@/lib/demo/constants'
 import type { DbHousekeepingTask, TaskPriority, TaskStatus } from '@/types'
@@ -37,7 +37,10 @@ function mapTaskRow(row: TaskRow, dndRoomIds: Set<string>): HousekeepingTaskView
 }
 
 export async function getHousekeepingTasks(): Promise<HousekeepingTaskView[]> {
-  if (isDemoMode()) return DEMO_HOUSEKEEPING
+  {
+    const demo = demoRead(() => DEMO_HOUSEKEEPING)
+    if (isDemoHit(demo)) return demo
+  }
 
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
@@ -58,8 +61,11 @@ export async function getHousekeepingTasks(): Promise<HousekeepingTaskView[]> {
 
 /** Housekeeping tasks assigned to the current technician. */
 export async function getAssignedHousekeepingTasks(): Promise<HousekeepingTaskView[]> {
-  if (isDemoMode()) {
-    return DEMO_HOUSEKEEPING.filter((t) => t.assignedTo === DEMO_TECH_ID)
+  {
+    const demo = demoRead(() => {
+      return DEMO_HOUSEKEEPING.filter((t) => t.assignedTo === DEMO_TECH_ID)
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()
@@ -82,8 +88,11 @@ export async function getAssignedHousekeepingTasks(): Promise<HousekeepingTaskVi
 
 /** Open unassigned tasks the technician can claim. */
 export async function getUnassignedHousekeepingTasks(): Promise<HousekeepingTaskView[]> {
-  if (isDemoMode()) {
-    return DEMO_HOUSEKEEPING.filter((t) => !t.assignedTo && t.status !== 'done')
+  {
+    const demo = demoRead(() => {
+      return DEMO_HOUSEKEEPING.filter((t) => !t.assignedTo && t.status !== 'done')
+    })
+    if (isDemoHit(demo)) return demo
   }
 
   const profile = await getProfile()

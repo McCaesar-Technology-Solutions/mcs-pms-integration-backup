@@ -17,6 +17,7 @@ import { DemoModeBanner } from '@/components/demo/demo-mode-banner'
 import { PhoneContactList } from '@/components/ui/phone-contact'
 import { PortalBrand } from '@/components/brand/portal-brand'
 import { CommandPaletteProvider } from '@/components/dashboard/command-palette'
+import { NavigationProgress } from '@/components/dashboard/navigation-progress'
 import { TechnicianBottomNav, TechnicianSearchButton } from '@/components/technician/technician-wayfinding'
 import { useMessagesNavBadge } from '@/components/staff-messages/use-messages-nav-badge'
 import Image from 'next/image'
@@ -54,7 +55,7 @@ export function TechnicianShell({
     <TechnicianRealtime userId={profile.id}>
     <CommandPaletteProvider profile={profile}>
     <div className="technician-portal-shell technician-portal-shell--with-nav">
-      {demoMode ? <DemoModeBanner /> : null}
+      <NavigationProgress />
       {!demoMode && !hasPhoneNumber(profile.phone) && <ProfilePhoneBanner roleLabel="technician" />}
       <header className="technician-portal-header">
         <div className="technician-portal-header__inner">
@@ -116,6 +117,7 @@ export function TechnicianShell({
             >
               <Phone className="h-4 w-4" />
             </button>
+            {demoMode ? <DemoModeBanner /> : null}
             <button
               type="button"
               onClick={() => signOut()}

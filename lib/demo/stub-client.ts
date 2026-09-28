@@ -95,6 +95,22 @@ function createBuilder(initialData: unknown = []): Record<string, unknown> {
   return builder
 }
 
+function createChannelStub() {
+  const channel: {
+    on: (...args: unknown[]) => typeof channel
+    subscribe: (cb?: (status: string) => void) => typeof channel
+    unsubscribe: () => undefined
+  } = {
+    on: (..._args: unknown[]) => channel,
+    subscribe: (cb?: (status: string) => void) => {
+      cb?.('SUBSCRIBED')
+      return channel
+    },
+    unsubscribe: () => undefined,
+  }
+  return channel
+}
+
 export function createDemoStubClient() {
   return {
     from: (_table: string) => createBuilder([]),
@@ -106,10 +122,7 @@ export function createDemoStubClient() {
       signOut: async () => ({ error: null }),
       getSession: async () => ({ data: { session: null }, error: null }),
     },
-    channel: () => ({
-      on: () => ({ subscribe: () => ({ unsubscribe: () => undefined }) }),
-      subscribe: () => ({ unsubscribe: () => undefined }),
-    }),
+    channel: (_name?: string) => createChannelStub(),
     removeChannel: () => undefined,
     storage: {
       from: () => ({

@@ -1,6 +1,8 @@
 import { isInternalAuditFailure, resolveActorRole } from '@/lib/audit/present'
 import { getProfile } from '@/lib/auth/get-profile'
 import { createClient } from '@/lib/supabase/server'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoAuditLog } from '@/lib/demo/page-data'
 
 export const AUDIT_LOG_LIMIT = 200
 
@@ -18,6 +20,10 @@ export interface AuditLogEntry {
 }
 
 export async function getAuditLog(limit = AUDIT_LOG_LIMIT): Promise<AuditLogEntry[]> {
+  {
+    const demo = demoRead(() => getDemoAuditLog(limit))
+    if (isDemoHit(demo)) return demo
+  }
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
   if (!['owner', 'manager'].includes(profile.role)) return []

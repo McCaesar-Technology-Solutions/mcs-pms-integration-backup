@@ -4,6 +4,8 @@ import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { createClient } from '@/lib/supabase/server'
 import type { Profile } from '@/types'
 import { isRedactedGuestName } from '@/lib/guests/guest-directory'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { searchDemoGlobal } from '@/lib/demo/page-data'
 
 export type GlobalSearchResultKind =
   | 'guest'
@@ -40,6 +42,10 @@ export async function searchGlobal(
 
   const q = sanitizeQuery(query)
   if (q.length < 2 || q.length > 100) return []
+  {
+    const demo = demoRead(() => searchDemoGlobal(q, limit, profile))
+    if (isDemoHit(demo)) return demo
+  }
 
   const supabase = await createClient()
   const hotelId = profile.hotel_id

@@ -56,6 +56,7 @@ export async function StaffRoomsPage({
           filter={pageData.filter}
           roomSignals={pageData.roomSignals}
           openRoomId={params.open}
+          hotelName={pageData.hotelName}
         />
       </Suspense>
     </div>

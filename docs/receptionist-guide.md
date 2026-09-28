@@ -31,6 +31,7 @@ One property only. In production you may need **SMS two-factor authentication**.
 | Rooms | `/receptionist/rooms` | View rates (read-only) and update room status |
 | Access | `/receptionist/access` | Guest unlock, cards, retry sync |
 | Billing | `/receptionist/billing` | View invoices, record payments, print / WhatsApp |
+| Payslips | `/receptionist/payslips` | Download your own paid payslips |
 | Complaints | `/receptionist/complaints` | Log and track issues |
 
 ### Top bar

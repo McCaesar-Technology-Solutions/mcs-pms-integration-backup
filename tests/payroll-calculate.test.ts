@@ -106,7 +106,12 @@ describe('SSNIT on basic pay', () => {
   })
 
   it('is zero when basic pay is zero', () => {
-    expect(computeSsnit(0)).toEqual({ employee: 0, employer: 0, remittance: 0 })
+    expect(computeSsnit(0)).toEqual({
+      employee: 0,
+      employer: 0,
+      remittance: 0,
+      insurableBasic: 0,
+    })
   })
 
   it('keeps other deductions on top of staff SSNIT', () => {
@@ -235,7 +240,7 @@ describe('PAYE 2026 GRA monthly bands', () => {
 })
 
 describe('payroll CSV', () => {
-  it('includes SSNIT staff, employer, and remittance columns', () => {
+  it('is a flat table and does not double-count statutory deductions', () => {
     const csv = buildPayRunCsv({
       hotelName: 'Test Hotel',
       run: {
@@ -246,11 +251,11 @@ describe('payroll CSV', () => {
         totalBase: 2000,
         totalCommission: 0,
         totalAllowances: 0,
-        totalDeductions: 110,
-        totalNet: 1890,
+        totalDeductions: 210,
+        totalNet: 1790,
         totalSsnitEmployee: 110,
         totalSsnitEmployer: 260,
-        totalPaye: 221.5,
+        totalPaye: 50,
         employeeCount: 1,
         notes: null,
         approvedAt: null,
@@ -267,11 +272,12 @@ describe('payroll CSV', () => {
           basePay: 2000,
           commission: 0,
           allowances: 0,
-          deductions: 110,
+          deductions: 210,
           ssnitEmployee: 110,
           ssnitEmployer: 260,
-          paye: 221.5,
-          netPay: 1890,
+          paye: 50,
+          provident: 20,
+          netPay: 1790,
           status: 'unpaid',
           overrideReason: null,
           notes: null,
@@ -282,18 +288,40 @@ describe('payroll CSV', () => {
         },
       ],
     })
-    const cols = csv.find((row) => row[0] === 'Staff')
-    expect(cols).toEqual(
-      expect.arrayContaining([
-        'SSNIT staff',
-        'SSNIT employer',
-        'SSNIT remittance',
-        'PAYE',
-        'TIN',
-        'SSNIT number',
-      ]),
-    )
-    expect(csv.some((row) => row.includes('370'))).toBe(true)
+    expect(csv[0]).toEqual([
+      'Hotel',
+      'Period',
+      'Staff',
+      'Role',
+      'Base pay',
+      'Commission',
+      'Allowances',
+      'Other deductions',
+      'SSNIT staff',
+      'SSNIT employer',
+      'SSNIT remittance',
+      'Provident',
+      'PAYE',
+      'Net pay',
+      'Status',
+      'TIN',
+      'SSNIT number',
+      'MoMo',
+      'Bank name',
+      'Bank account',
+    ])
+    const row = csv[1]
+    expect(row[0]).toBe('Test Hotel')
+    expect(row[2]).toBe('Ama')
+    expect(row[14]).toBe('Unpaid')
+    const other = Number(row[7])
+    const ssnitStaff = Number(row[8])
+    const remittance = Number(row[10])
+    const provident = Number(row[11])
+    const paye = Number(row[12])
+    expect(other + ssnitStaff + provident + paye).toBe(210)
+    expect(remittance).toBe(370)
+    expect(csv.some((line) => line[0] === 'Total net')).toBe(false)
   })
 })
 

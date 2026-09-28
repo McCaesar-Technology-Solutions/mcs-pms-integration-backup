@@ -8,13 +8,20 @@ import {
 } from '@/lib/notifications/preferences'
 import {
   EMAIL_ALWAYS_SEND,
+  EMAIL_GUEST_STAY_TEMPLATE_KEYS,
   EMAIL_STAFF_TEMPLATE_KEYS,
   GUEST_EMAIL_TEMPLATE_KEYS,
   isEmailTemplateEnabled,
   mergeEmailPrefs,
+  type EmailPrefKey,
   type NotificationEmailPrefs,
-  type EmailStaffTemplateKey,
 } from '@/lib/notifications/email-preferences'
+import {
+  isWhatsAppTemplateEnabled,
+  mergeWhatsAppPrefs,
+  WHATSAPP_PREF_KEYS,
+  type NotificationWhatsAppPrefs,
+} from '@/lib/notifications/whatsapp-preferences'
 
 const SYNTHETIC_EMAIL_SUFFIX = '@invite.mojo.local'
 
@@ -263,7 +270,7 @@ export async function shouldSendHotelNotification(
 
 export async function loadHotelEmailNotificationPrefs(
   hotelId: string,
-): Promise<Record<EmailStaffTemplateKey, boolean>> {
+): Promise<Record<EmailPrefKey, boolean>> {
   const admin = createAdminClient()
   const { data } = await admin
     .from('hotels')
@@ -281,10 +288,32 @@ export async function shouldSendHotelEmailNotification(
   templateKey: string,
 ): Promise<boolean> {
   if (templateKey === 'mfa_otp') return true
-  if (EMAIL_ALWAYS_SEND.has(templateKey as EmailStaffTemplateKey)) return true
+  if (EMAIL_ALWAYS_SEND.has(templateKey as EmailPrefKey)) return true
   if ((GUEST_EMAIL_TEMPLATE_KEYS as readonly string[]).includes(templateKey)) return true
   if (!hotelId) return false
+  if ((EMAIL_GUEST_STAY_TEMPLATE_KEYS as readonly string[]).includes(templateKey)) {
+    const prefs = await loadHotelEmailNotificationPrefs(hotelId)
+    return isEmailTemplateEnabled(prefs, templateKey)
+  }
   if (!(EMAIL_STAFF_TEMPLATE_KEYS as readonly string[]).includes(templateKey)) return false
   const prefs = await loadHotelEmailNotificationPrefs(hotelId)
   return isEmailTemplateEnabled(prefs, templateKey)
+}
+
+export async function shouldSendHotelWhatsAppNotification(
+  hotelId: string | undefined,
+  templateKey: string,
+): Promise<boolean> {
+  if (!hotelId) return false
+  if (!(WHATSAPP_PREF_KEYS as readonly string[]).includes(templateKey)) return false
+  const admin = createAdminClient()
+  const { data } = await admin
+    .from('hotels')
+    .select('notification_whatsapp_prefs')
+    .eq('id', hotelId)
+    .maybeSingle()
+  const prefs = mergeWhatsAppPrefs(
+    (data?.notification_whatsapp_prefs as NotificationWhatsAppPrefs | null) ?? null,
+  )
+  return isWhatsAppTemplateEnabled(prefs, templateKey)
 }

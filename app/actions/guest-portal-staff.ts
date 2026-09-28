@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
@@ -108,6 +110,8 @@ export async function updateGuestPortalSettings(
   hotelId: string,
   input: unknown,
 ): Promise<GuestPortalStaffResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requirePortalEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -149,6 +153,8 @@ export async function addLocalGuideItem(
   hotelId: string,
   input: unknown,
 ): Promise<GuestPortalStaffResult<{ id: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requirePortalEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -195,6 +201,8 @@ export async function updateLocalGuideItem(
   itemId: string,
   input: unknown,
 ): Promise<GuestPortalStaffResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requirePortalEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -233,6 +241,8 @@ export async function removeLocalGuideItem(
   hotelId: string,
   itemId: string,
 ): Promise<GuestPortalStaffResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requirePortalEditor(hotelId)
   if (!auth.ok) return { success: false, error: auth.error }
 
@@ -272,6 +282,8 @@ export async function updateGuestRequestStatus(
   requestId: string,
   status: z.infer<typeof requestStatusSchema>,
 ): Promise<GuestPortalStaffResult<GuestRequestStatusResult>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireVerifiedStaff({ roles: ['owner', 'manager', 'receptionist'] })
   if (!auth.ok) return { success: false, error: auth.error ?? 'Not authorized.' }
 
@@ -366,6 +378,8 @@ export async function updateGuestRequestStatus(
 export async function scheduleGuestHousekeepingRequest(
   requestId: string,
 ): Promise<GuestPortalStaffResult<{ taskId: string }>> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const auth = await requireVerifiedStaff({ roles: ['owner', 'manager', 'receptionist'] })
   if (!auth.ok) return { success: false, error: auth.error ?? 'Not authorized.' }
 

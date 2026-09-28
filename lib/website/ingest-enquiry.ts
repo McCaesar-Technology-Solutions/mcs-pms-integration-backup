@@ -196,6 +196,7 @@ export async function ingestWebsiteEnquiry(
     runNotifyTask(
       notifyManagersNewReservation({
         hotelId: map.hotel_id,
+        reservationId: row.id,
         guestName: input.fullName,
         roomNumber: room?.number ?? null,
         checkIn: input.checkIn,

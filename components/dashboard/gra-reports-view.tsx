@@ -8,12 +8,12 @@ import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
 import { TablePagination } from '@/components/dashboard/table-pagination'
 import { downloadGraCsv, downloadGraAllZip, downloadGraPdf } from '@/lib/export/gra-export'
-import { downloadCsv } from '@/lib/export/download-csv'
+import { csvFilename, csvMoney, csvZipFilename, downloadCsv } from '@/lib/export/download-csv'
 import { copyToClipboard } from '@/lib/export/entity-refs'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import { useRowSelection } from '@/lib/hooks/use-row-selection'
 import type { ExportHotelInfo } from '@/lib/export/types'
-import type { GraReportRow, GraReportsSummary } from '@/lib/data/gra-reports'
+import { graInvoiceTotals, type GraReportRow, type GraReportsSummary } from '@/lib/data/gra-reports'
 import type { DbInvoice } from '@/types'
 import { formatGhsCompact, MONEY_CLASS } from '@/lib/format/money'
 
@@ -49,25 +49,50 @@ export function GRAReportsView({ reports, summary, invoices, hotel }: GRAReports
   }
 
   function exportSelectedSummaryCsv() {
-    const header = ['Period', 'Reference', 'Revenue', 'Tax paid', 'Invoices paid', 'Invoices issued', 'Status']
-    const rows = selection.selected.map((r) => [
-      r.month,
-      r.id,
-      String(r.totalRevenue),
-      String(r.taxAmount),
-      String(r.invoicesPaid),
-      String(r.invoicesIssued),
-      r.status,
-    ])
-    downloadCsv(`gra-periods-${new Date().toISOString().slice(0, 10)}.csv`, [header, ...rows])
+    const header = [
+      'Period',
+      'Reference',
+      'Revenue (GHS)',
+      'Tax paid (GHS)',
+      'Invoices paid',
+      'Invoices issued',
+      'Status',
+    ]
+    const rows = selection.selected.map((r) => {
+      const periodInvoices = invoices.filter((inv) => inv.issued_at?.startsWith(r.yearMonth))
+      const totals = graInvoiceTotals(periodInvoices)
+      const status = r.status.charAt(0).toUpperCase() + r.status.slice(1)
+      return [
+        r.month,
+        r.id,
+        csvMoney(totals.revenue),
+        csvMoney(totals.tax),
+        String(r.invoicesPaid),
+        String(r.invoicesIssued),
+        status,
+      ]
+    })
+    downloadCsv(csvFilename(hotel?.name ?? '', 'gra-periods'), [header, ...rows])
     toast.success(`Exported ${selection.selected.length} period${selection.selected.length === 1 ? '' : 's'}`)
   }
 
   function exportSelectedDetailCsv() {
-    for (const report of selection.selected) {
-      downloadGraCsv(report, invoices)
+    const selected = selection.selected
+    if (selected.length === 0) return
+    const hotelName = hotel?.name ?? ''
+    if (selected.length === 1) {
+      downloadGraCsv(selected[0], invoices, hotelName)
+      toast.success('Downloaded GRA CSV')
+      return
     }
-    toast.success(`Downloaded ${selection.selected.length} GRA CSV file${selection.selected.length === 1 ? '' : 's'}`)
+    void downloadGraAllZip(
+      selected,
+      invoices,
+      csvZipFilename(hotelName, 'gra-periods'),
+      hotelName,
+    ).then(() => {
+      toast.success(`Downloaded ${selected.length} periods as one ZIP`)
+    })
   }
 
   const getStatusColor = (status: string) => {
@@ -127,7 +152,14 @@ export function GRAReportsView({ reports, summary, invoices, hotel }: GRAReports
           {reports.length > 0 && (
             <button
               type="button"
-              onClick={() => downloadGraAllZip(reports, invoices)}
+              onClick={() =>
+                downloadGraAllZip(
+                  reports,
+                  invoices,
+                  csvZipFilename(hotel?.name ?? '', 'gra-all-periods'),
+                  hotel?.name ?? '',
+                )
+              }
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
               <Download className="h-4 w-4" />
@@ -250,7 +282,7 @@ export function GRAReportsView({ reports, summary, invoices, hotel }: GRAReports
                           <button
                             type="button"
                             onClick={() => {
-                              downloadGraCsv(report, invoices)
+                              downloadGraCsv(report, invoices, hotel?.name ?? '')
                               setExportMenu(null)
                             }}
                             className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-secondary/60"
@@ -354,7 +386,7 @@ export function GRAReportsView({ reports, summary, invoices, hotel }: GRAReports
                             <button
                               type="button"
                               onClick={() => {
-                                downloadGraCsv(report, invoices)
+                                downloadGraCsv(report, invoices, hotel?.name ?? '')
                                 setExportMenu(null)
                               }}
                               className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-secondary/60"

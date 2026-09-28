@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AuthBrand } from '@/components/brand/auth-brand'
 import { requestPasswordReset } from '@/app/actions/auth'
+import { loginPath } from '@/lib/auth/paths'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -39,7 +40,7 @@ export default function ForgotPasswordPage() {
             a reset link. Check your inbox (and spam folder).
           </p>
           <Link
-            href="/login"
+            href={loginPath()}
             className="block text-center text-sm font-semibold text-[var(--brand-gold)] hover:underline"
           >
             Back to sign in
@@ -78,7 +79,7 @@ export default function ForgotPasswordPage() {
           </button>
 
           <Link
-            href="/login"
+            href={loginPath()}
             className="block text-center text-sm font-semibold text-[var(--brand-gold)] hover:underline"
           >
             Back to sign in

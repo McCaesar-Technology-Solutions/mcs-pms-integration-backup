@@ -1,5 +1,7 @@
 'use server'
 
+import { demoWriteBlocked } from '@/lib/demo/command'
+
 import { revalidatePath } from 'next/cache'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createRoomCategorySchema, updateRoomCategorySchema } from '@/lib/validations'
@@ -31,6 +33,8 @@ export async function createRoomCategory(input: {
   defaultWeeklyRate?: number | ''
   defaultMonthlyRate?: number | ''
 }): Promise<RoomCategoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = createRoomCategorySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -82,6 +86,8 @@ export async function updateRoomCategory(
     defaultMonthlyRate?: number | ''
   },
 ): Promise<RoomCategoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const parsed = updateRoomCategorySchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
@@ -194,6 +200,8 @@ export async function updateRoomCategory(
 }
 
 export async function deleteRoomCategory(id: string): Promise<RoomCategoryActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
   const { supabase, profile } = await requireStaff()
   if (!profile || !['owner', 'manager'].includes(profile.role) || !profile.hotel_id) {
     return { success: false, error: 'Not authorized.' }

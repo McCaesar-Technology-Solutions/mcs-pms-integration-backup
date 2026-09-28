@@ -1,3 +1,5 @@
+import { isDemoMode } from '@/lib/demo/enabled'
+
 export function getSentryDsn(): string | undefined {
   return (
     process.env.SENTRY_DSN?.trim() ||
@@ -15,5 +17,10 @@ export function baseSentryOptions() {
     environment:
       process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? 'development',
     tracesSampleRate: process.env.NODE_ENV === 'development' ? 1.0 : 0.1,
+    initialScope: {
+      tags: {
+        runtime: isDemoMode() ? 'demo' : 'live',
+      },
+    },
   }
 }

@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import { stayNights } from '@/lib/stays/helpers'
 import { stayInvoiceDisplayDates, summarizeStayInvoices } from '@/lib/billing/stay-periods'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoInvoicesData } from '@/lib/demo/page-data'
 import type { DbInvoice } from '@/types'
 
 export interface InvoiceWithRoom extends DbInvoice {
@@ -26,7 +28,15 @@ interface InvoiceQueryRow extends DbInvoice {
 
 import { clampLimit } from '@/lib/data/pagination'
 
-export async function getInvoicesData(limit?: number): Promise<InvoiceWithRoom[]> {
+export async function getInvoicesData(
+  limit?: number,
+  options?: { includeId?: string },
+): Promise<InvoiceWithRoom[]> {
+  {
+    const demo = demoRead(() => getDemoInvoicesData(limit))
+    if (isDemoHit(demo)) return demo
+  }
+
   const profile = await getProfile()
   if (!profile?.hotel_id) return []
 
@@ -41,6 +51,16 @@ export async function getInvoicesData(limit?: number): Promise<InvoiceWithRoom[]
     .limit(clampLimit(limit))
 
   const rows = (data ?? []) as unknown as InvoiceQueryRow[]
+  const includeId = options?.includeId
+  if (includeId && !rows.some((row) => row.id === includeId)) {
+    const { data: extra } = await supabase
+      .from('invoices')
+      .select('*, reservations(check_in, check_out, rooms(number, room_categories(name)))')
+      .eq('hotel_id', profile.hotel_id)
+      .eq('id', includeId)
+      .maybeSingle()
+    if (extra) rows.unshift(extra as unknown as InvoiceQueryRow)
+  }
   const guestIds = [...new Set(rows.map((r) => r.guest_id).filter(Boolean))] as string[]
   const phoneByGuestId = new Map<string, string | null>()
 

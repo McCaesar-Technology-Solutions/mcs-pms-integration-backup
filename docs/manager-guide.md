@@ -268,7 +268,6 @@ You **cannot** refund invoice payments — send those to the owner.
 - Apply % or fixed guest discounts when creating/editing a booking or refreshing the invoice.
 - Each **extension** is a unique extra-nights invoice. Print the original from **Stay invoices** or switch invoices in collect/print. Stay total is informational.
 - Checkout refreshes stay and extension invoices in place (folio extras on the latest) — it will not merge them into one cumulative bill.
-- **Online payments** tab shows guest Pay-now attempts when that feature is enabled.
 
 **Ledger backfill (once per property after upgrade):** run `npx tsx scripts/backfill-payment-records.ts --dry-run` then without `--dry-run` if gaps are reported.
 
@@ -278,9 +277,9 @@ You **cannot** refund invoice payments — send those to the owner.
 
 **Path:** `/manager/payroll`
 
-Prepare a **draft** pay run for the period. You will see SSNIT (5.5% staff / 13% employer) and PAYE on the draft. The owner sets pay rates, adds people who are paid without a login, approves, marks paid, and exports MoMo/bank files.
+Prepare a **draft** pay run for the period. You will see SSNIT and PAYE on the draft (rates and gating come from owner settings). The owner sets pay rates, hire dates, commission rules, approves, marks paid, and exports MoMo/bank files.
 
-Regenerate a draft if figures look like they predate SSNIT or PAYE. You cannot change compensation or commission rules.
+**Submit for approval** notifies the owner by SMS/email. Regenerate a draft if figures look stale. You cannot change compensation, commission rules, payroll settings, approve, mark paid, void, or exclude lines.
 
 ---
 

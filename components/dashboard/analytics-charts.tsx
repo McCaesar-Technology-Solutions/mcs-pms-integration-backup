@@ -8,7 +8,7 @@ const CHANNEL_COLORS: Record<Reservation['source'], string> = {
   airbnb: '#FF5A5F',
   booking: '#003580',
   walk_in: '#D4A62E',
-  website: '#3C216C',
+  website: 'var(--brand-action)',
   other: '#94A3B8',
 }
 
@@ -61,11 +61,11 @@ export function RevenueAreaChart({ data }: { data: AnalyticsMonthlyPoint[] }) {
       >
         <defs>
           <linearGradient id="revenueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#3C216C" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#3C216C" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="var(--brand-action)" stopOpacity="0.35" />
+            <stop offset="100%" stopColor="var(--brand-action)" stopOpacity="0.02" />
           </linearGradient>
           <linearGradient id="revenueLineGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#3C216C" />
+            <stop offset="0%" stopColor="var(--brand-action)" />
             <stop offset="100%" stopColor="#D4A62E" />
           </linearGradient>
         </defs>
@@ -91,7 +91,7 @@ export function RevenueAreaChart({ data }: { data: AnalyticsMonthlyPoint[] }) {
 
         {points.map((p) => (
           <g key={p.label}>
-            <circle cx={p.x} cy={p.y} r="5" fill="#fff" stroke="#3C216C" strokeWidth="2.5" />
+            <circle cx={p.x} cy={p.y} r="5" fill="#fff" stroke="var(--brand-action)" strokeWidth="2.5" />
             <title>{`${p.label}: ${formatMoneyShort(p.revenue)} (${p.bookings} bookings)`}</title>
             <text
               x={p.x}
@@ -145,11 +145,11 @@ export function WeeklyActivityChart({ data }: { data: AnalyticsWeeklyPoint[] }) 
                 width={barW}
                 height={Math.max(barH, day.bookings > 0 ? 6 : 0)}
                 rx={6}
-                fill={isPeak ? '#D4A62E' : '#3C216C'}
+                fill={isPeak ? '#D4A62E' : 'var(--brand-action)'}
                 opacity={day.bookings > 0 ? 1 : 0.15}
               />
               {day.bookings > 0 && (
-                <text x={cx} y={y - 6} textAnchor="middle" className="fill-[#3C216C] text-[11px] font-bold">
+                <text x={cx} y={y - 6} textAnchor="middle" className="fill-[var(--brand-action)] text-[11px] font-bold">
                   {day.bookings}
                 </text>
               )}
@@ -259,7 +259,7 @@ export function RingGauge({
   max = 100,
   label,
   sublabel,
-  color = '#3C216C',
+  color = 'var(--brand-action)',
   size = 100,
 }: {
   value: number
@@ -328,13 +328,13 @@ export function WeeklyRevenueBars({ data }: { data: AnalyticsWeeklyPoint[] }) {
                 {day.day}{' '}
                 <span className="font-normal text-muted-foreground">{day.date}</span>
               </span>
-              <span className="font-bold tabular-nums text-[#3C216C]">
+              <span className="font-bold tabular-nums text-[var(--brand-action)]">
                 ₵{day.revenue.toLocaleString()}
               </span>
             </div>
             <div className="h-3 overflow-hidden rounded-full bg-[#F1F3F5]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-[#3C216C] to-[#D4A62E] transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[var(--brand-action)] to-[#D4A62E] transition-all duration-500"
                 style={{ width: `${Math.max(pct, day.revenue > 0 ? 4 : 0)}%` }}
               />
             </div>

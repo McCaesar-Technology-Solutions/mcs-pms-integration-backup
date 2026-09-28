@@ -11,7 +11,10 @@ export default async function ReceptionistBillingPage({
 }) {
   const { q, open } = await searchParams
   const paymentsEnabled = isPaymentsEnabled()
-  const [invoices, hotel] = await Promise.all([getInvoicesData(), getHotelExportInfo()])
+  const [invoices, hotel] = await Promise.all([
+    getInvoicesData(undefined, { includeId: open }),
+    getHotelExportInfo(),
+  ])
 
   return (
     <div className="page-shell page-content-stack">

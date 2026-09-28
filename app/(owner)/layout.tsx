@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getVerifiedProfile } from '@/lib/auth/get-profile'
+import { loginPath, staffShellSession } from '@/lib/auth/paths'
 import { AppShell } from '@/components/dashboard/app-shell'
 import { StaffShellErrorBoundary } from '@/components/errors/staff-shell-error-boundary'
 import { ownerNavigation, ownerNavGroups, type NavGroup } from '@/lib/navigation'
@@ -7,7 +8,6 @@ import { createClient } from '@/lib/supabase/server'
 import { requiresOnboarding } from '@/lib/onboarding/state'
 import { getOccupancyToday, type OccupancyToday } from '@/lib/data/occupancy'
 import { getNavBadgeMap } from '@/lib/data/staff-alerts'
-import { isDemoMode, getDemoProductName } from '@/lib/demo/enabled'
 
 function applyBadges<T extends { href: string; badge?: number }>(
   items: T[],
@@ -29,16 +29,17 @@ function applyBadgesToGroups(groups: NavGroup[], badges: Record<string, number>)
 export default async function OwnerLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const shell = staffShellSession()
   let profile
   try {
     profile = await getVerifiedProfile()
   } catch (err) {
     console.error('[owner layout] getVerifiedProfile failed:', err)
-    redirect(isDemoMode() ? '/' : '/login')
+    redirect(loginPath())
   }
 
   if (!profile || profile.role !== 'owner') {
-    redirect(isDemoMode() ? '/' : '/login')
+    redirect(loginPath())
   }
 
   if (requiresOnboarding(profile)) {
@@ -64,18 +65,16 @@ export default async function OwnerLayout({
     }
   }
 
-  const demo = isDemoMode()
-
   return (
     <StaffShellErrorBoundary boundary="owner/shell" homeHref="/owner/dashboard">
       <AppShell
         navigation={navigation}
         navGroups={navGroups}
         profile={profile}
-        enableRealtime={!demo}
+        enableRealtime={shell.enableRealtime}
         occupancyToday={occupancyToday}
-        demoMode={demo}
-        productName={demo ? getDemoProductName() : 'MOJO'}
+        demoMode={shell.demoMode}
+        productName={shell.productName}
       >
         {children}
       </AppShell>

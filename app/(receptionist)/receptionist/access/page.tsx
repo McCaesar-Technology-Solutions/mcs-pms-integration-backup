@@ -5,6 +5,7 @@ import { AccessOpsPanel } from '@/components/dashboard/access-ops-panel'
 import { AccessStatusStrip } from '@/components/dashboard/access-status-strip'
 import { ACCESS_HASH_TO_TAB, accessTabsForRole } from '@/lib/access/access-page-tabs'
 import { getProfile } from '@/lib/auth/get-profile'
+import { loginPath } from '@/lib/auth/paths'
 import {
   getAccessCredentials,
   getAccessDevices,
@@ -22,7 +23,7 @@ function openJobBadge(jobs: { status: string }[]) {
 export default async function ReceptionistAccessPage() {
   const profile = await getProfile()
   if (!profile || profile.role !== 'receptionist' || !profile.hotel_id) {
-    redirect('/login')
+    redirect(loginPath())
   }
 
   const hotelId = profile.hotel_id

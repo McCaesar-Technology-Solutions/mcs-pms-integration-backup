@@ -3,6 +3,8 @@ import { createClient } from '@/lib/supabase/server'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
 import { clampLimit } from '@/lib/data/pagination'
 import { isPaymentsEnabled } from '@/lib/payments/enabled'
+import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoOnlinePayments } from '@/lib/demo/page-data'
 
 export interface OnlinePaymentRow {
   id: string
@@ -25,6 +27,10 @@ export interface OnlinePaymentRow {
 const ABANDON_AFTER_MS = 30 * 60 * 1000
 
 export async function getOnlinePaymentsData(limit?: number): Promise<OnlinePaymentRow[]> {
+  {
+    const demo = demoRead(() => getDemoOnlinePayments(limit))
+    if (isDemoHit(demo)) return demo
+  }
   if (!isPaymentsEnabled()) return []
 
   const profile = await getVerifiedProfile()

@@ -199,8 +199,8 @@ export function StaffComplaintMessageThread({
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#3C216C]/10 bg-gradient-to-b from-[#3C216C]/[0.04] to-white shadow-elevation-1">
-      <div className="flex items-start justify-between gap-3 border-b border-[#3C216C]/10 bg-[#3C216C]/[0.06] px-4 py-3.5">
+    <div className="overflow-hidden rounded-2xl border border-[var(--brand-action)]/10 bg-gradient-to-b from-[var(--brand-action)]/[0.04] to-white shadow-elevation-1">
+      <div className="flex items-start justify-between gap-3 border-b border-[var(--brand-action)]/10 bg-[var(--brand-action)]/[0.06] px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <MessengerAvatar
             name={guestName ?? 'Guest'}
@@ -215,7 +215,7 @@ export function StaffComplaintMessageThread({
                 {guestDoNotDisturb && <GuestDndBadge compact />}
               </p>
               {roomNumber && (
-                <span className="rounded-md bg-[#3C216C]/10 px-2 py-0.5 text-xs font-semibold text-[#3C216C]">
+                <span className="rounded-md bg-[var(--brand-action)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--brand-action)]">
                   Room {roomNumber}
                 </span>
               )}
@@ -233,7 +233,7 @@ export function StaffComplaintMessageThread({
           type="button"
           onClick={() => load()}
           disabled={refreshing}
-          className="rounded-lg p-2 text-muted-foreground transition hover:bg-white/80 hover:text-[#3C216C] disabled:opacity-50"
+          className="rounded-lg p-2 text-muted-foreground transition hover:bg-white/80 hover:text-[var(--brand-action)] disabled:opacity-50"
           aria-label="Refresh messages"
         >
           <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -248,13 +248,13 @@ export function StaffComplaintMessageThread({
       >
         {initialLoading ? (
           <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-2 text-muted-foreground">
-            <Loader2 className="h-6 w-6 animate-spin text-[#3C216C]/50" />
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--brand-action)]/50" />
             <p className="text-sm">Loading conversation…</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex h-full min-h-[180px] flex-col items-center justify-center px-4 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#3C216C]/8">
-              <User className="h-6 w-6 text-[#3C216C]/60" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--brand-action)]/8">
+              <User className="h-6 w-6 text-[var(--brand-action)]/60" />
             </div>
             <p className="mt-3 text-sm font-medium text-foreground">No messages yet</p>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
@@ -290,7 +290,7 @@ export function StaffComplaintMessageThread({
                   <div
                     className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
                       isStaff
-                        ? 'rounded-br-md bg-[#3C216C] text-white'
+                        ? 'rounded-br-md bg-[var(--brand-action)] text-white'
                         : 'rounded-bl-md border border-border/60 bg-white text-foreground'
                     } ${isPending ? 'opacity-70' : ''}`}
                   >
@@ -333,7 +333,7 @@ export function StaffComplaintMessageThread({
               type="button"
               onClick={() => prepopulateMessageComposer(reply, setBody, textareaRef)}
               disabled={loading}
-              className="shrink-0 rounded-full border border-[#3C216C]/15 bg-white px-3 py-1.5 text-left text-[11px] leading-snug text-[#3C216C] shadow-sm transition hover:border-[#3C216C]/30 hover:bg-[#3C216C]/5 disabled:opacity-50"
+              className="shrink-0 rounded-full border border-[var(--brand-action)]/15 bg-white px-3 py-1.5 text-left text-[11px] leading-snug text-[var(--brand-action)] shadow-sm transition hover:border-[var(--brand-action)]/30 hover:bg-[var(--brand-action)]/5 disabled:opacity-50"
             >
               {reply}
             </button>
@@ -348,12 +348,12 @@ export function StaffComplaintMessageThread({
             onKeyDown={handleKeyDown}
             placeholder={messagePlaceholder ?? `Message ${guestName ?? 'guest'}…`}
             rows={2}
-            className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-xl border border-border bg-white px-3 py-2.5 text-sm leading-relaxed shadow-elevation-1 outline-none transition focus:border-[#3C216C]/30 focus:ring-2 focus:ring-[#3C216C]/10"
+            className="min-h-[44px] max-h-28 min-w-0 flex-1 resize-none rounded-xl border border-border bg-white px-3 py-2.5 text-sm leading-relaxed shadow-elevation-1 outline-none transition focus:border-[var(--brand-action)]/30 focus:ring-2 focus:ring-[var(--brand-action)]/10"
           />
           <button
             type="submit"
             disabled={loading || !body.trim()}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#3C216C] text-white shadow-elevation-1 transition hover:bg-[#4c2a85] disabled:opacity-50"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)] text-white shadow-elevation-1 transition hover:bg-[var(--brand-action-deep)] disabled:opacity-50"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
           </button>

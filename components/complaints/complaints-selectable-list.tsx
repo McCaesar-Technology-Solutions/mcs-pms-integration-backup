@@ -57,14 +57,14 @@ export function ComplaintsSelectableList({
               onClick={() => onOpen(c)}
               className="flex min-w-0 flex-1 items-center gap-4 py-3.5 pr-4 text-left"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#3C216C]/6">
-                <Icon className="h-5 w-5 text-[#3C216C]" />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--brand-action)]/6">
+                <Icon className="h-5 w-5 text-[var(--brand-action)]" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2">
                   <p className="font-semibold capitalize text-foreground">{c.category}</p>
                   {roomNumberOf(c) && (
-                    <span className="rounded-md bg-[#3C216C]/8 px-2 py-0.5 text-[11px] font-semibold text-[#3C216C]">
+                    <span className="rounded-md bg-[var(--brand-action)]/8 px-2 py-0.5 text-[11px] font-semibold text-[var(--brand-action)]">
                       Room {roomNumberOf(c)}
                     </span>
                   )}

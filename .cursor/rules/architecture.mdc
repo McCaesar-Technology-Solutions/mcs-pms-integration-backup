@@ -18,3 +18,5 @@ Money, tax, and payment application are server-authoritative. Feature flags come
 Auth, money, schema, public APIs, and guest sessions require a spec in `docs/specs/` (full loop). Copy and layout can use the short loop.
 
 Nav (`lib/navigation.ts`), role guides (`docs/*-guide.md`), and Help (`lib/help/topics/`) stay in lockstep.
+
+`DEMO_MODE` is a backend adapter ([ADR 0007](docs/adr/0007-demo-as-backend-adapter.md)): same App Router, fixture reads, fail-closed writes. Do not duplicate role trees or honor `demo_role` when demo is off. `isDemoMode()` belongs in factories, session/middleware, and chrome only. Loaders use `demoRead()` (`npm run check:demo-mode-sites`).
