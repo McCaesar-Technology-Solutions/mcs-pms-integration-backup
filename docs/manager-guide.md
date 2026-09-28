@@ -268,7 +268,6 @@ You **cannot** refund invoice payments — send those to the owner.
 - Apply % or fixed guest discounts when creating/editing a booking or refreshing the invoice.
 - Each **extension** is a unique extra-nights invoice. Print the original from **Stay invoices** or switch invoices in collect/print. Stay total is informational.
 - Checkout refreshes stay and extension invoices in place (folio extras on the latest) — it will not merge them into one cumulative bill.
-- **Online payments** tab shows guest Pay-now attempts when that feature is enabled.
 
 **Ledger backfill (once per property after upgrade):** run `npx tsx scripts/backfill-payment-records.ts --dry-run` then without `--dry-run` if gaps are reported.
 
