@@ -6,7 +6,12 @@ import { isPendingCompletion, needsGuestCompletionApproval } from '@/lib/complai
 import { loadGuestConversations } from '@/lib/data/guest-conversations'
 import { loadStaffConversations } from '@/lib/data/staff-conversations'
 import { formatInvoiceNumber } from '@/lib/invoices/numbering'
-import { latestHotelInvoiceId } from '@/lib/billing/receptionist-invoice-scope'
+import {
+  latestHotelInvoiceId,
+  pickLatestIssuedInvoice,
+} from '@/lib/billing/receptionist-invoice-scope'
+import { DEMO_INVOICES } from '@/lib/demo/fixtures'
+import { getDemoStaffRole } from '@/lib/demo/session'
 import { createClient } from '@/lib/supabase/server'
 import { ARRIVING_STATUSES, DEPARTING_STATUSES, OCCUPYING_STATUSES } from '@/lib/reservations/lifecycle'
 import {
@@ -144,7 +149,29 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
   try {
     {
       const demo = demoRead(() => getDemoStaffAlerts(limit))
-      if (isDemoHit(demo)) return demo
+      if (isDemoHit(demo)) {
+        if ((await getDemoStaffRole()) !== 'receptionist') return demo
+        const latest = pickLatestIssuedInvoice(DEMO_INVOICES)
+        const unpaid =
+          latest != null &&
+          latest.payment_status !== 'paid' &&
+          latest.payment_status !== 'refunded'
+        const withoutInvoices = demo.filter(
+          (alert) => alert.kind !== 'pending_invoice' && alert.kind !== 'overdue_invoice',
+        )
+        if (!latest || !unpaid) return withoutInvoices.slice(0, limit)
+        const latestAlert: StaffAlert = {
+          id: `demo-alert-${latest.id}`,
+          kind: latest.payment_status === 'overdue' ? 'overdue_invoice' : 'pending_invoice',
+          title: latest.payment_status === 'overdue' ? 'Overdue invoice' : 'Pending payment',
+          subtitle: `${latest.invoice_number ?? 'Invoice'} · ${latest.guest_name}`,
+          href: '/receptionist/billing',
+          badgeHref: '/receptionist/billing',
+          urgent: latest.payment_status === 'overdue',
+          sort: 4,
+        }
+        return [latestAlert, ...withoutInvoices].slice(0, limit)
+      }
     }
 
     const profile = await getProfile()

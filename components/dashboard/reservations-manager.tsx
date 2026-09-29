@@ -1591,6 +1591,7 @@ function ReservationDrawer({
             </div>
 
             <div className="mt-3">
+              {staffRole !== 'receptionist' && (
               <StayHistorySplitPanel
                 reservationId={reservation.id}
                 onSplit={(invoiceId) => {
@@ -1603,6 +1604,7 @@ function ReservationDrawer({
                   }
                 }}
               />
+              )}
             </div>
 
             {(reservation.status === 'confirmed' ||

@@ -28,6 +28,17 @@ export function limitInvoicesForReceptionist<T extends { id: string }>(
   return rows.filter((row) => row.id === latestInvoiceId)
 }
 
+export async function receptionistMayReadInvoice(
+  client: SupabaseClient<Database>,
+  hotelId: string,
+  role: string | null | undefined,
+  invoiceId: string,
+): Promise<boolean> {
+  if (role !== 'receptionist') return true
+  const latestId = await latestHotelInvoiceId(client, hotelId)
+  return latestId === invoiceId
+}
+
 export async function latestHotelInvoiceId(
   client: SupabaseClient<Database>,
   hotelId: string,

@@ -3,7 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import { stayNights } from '@/lib/stays/helpers'
-import { pickLatestIssuedInvoice } from '@/lib/billing/receptionist-invoice-scope'
+import {
+  latestHotelInvoiceId,
+  pickLatestIssuedInvoice,
+} from '@/lib/billing/receptionist-invoice-scope'
 import { stayInvoiceDisplayDates, summarizeStayInvoices } from '@/lib/billing/stay-periods'
 import { getDemoStaffRole } from '@/lib/demo/session'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
@@ -72,8 +75,21 @@ export async function getInvoicesData(
     if (extra) rows.unshift(extra as unknown as InvoiceQueryRow)
   }
   if (profile.role === 'receptionist') {
-    const latest = pickLatestIssuedInvoice(rows)
-    rows = latest ? [latest] : []
+    const latestId = await latestHotelInvoiceId(supabase, profile.hotel_id)
+    const inPage = latestId ? rows.find((row) => row.id === latestId) : undefined
+    if (inPage) {
+      rows = [inPage]
+    } else if (latestId) {
+      const { data: latestRow } = await supabase
+        .from('invoices')
+        .select('*, reservations(check_in, check_out, rooms(number, room_categories(name)))')
+        .eq('hotel_id', profile.hotel_id)
+        .eq('id', latestId)
+        .maybeSingle()
+      rows = latestRow ? [latestRow as unknown as InvoiceQueryRow] : []
+    } else {
+      rows = []
+    }
   }
   const guestIds = [...new Set(rows.map((r) => r.guest_id).filter(Boolean))] as string[]
   const phoneByGuestId = new Map<string, string | null>()

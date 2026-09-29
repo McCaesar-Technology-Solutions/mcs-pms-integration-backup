@@ -9,10 +9,15 @@ import {
 import { clampLimit, DASHBOARD_HISTORY_LIMIT } from '@/lib/data/pagination'
 import { calculateStayTotal } from '@/lib/pricing/stay-totals'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
+import {
+  latestHotelInvoiceId,
+  pickLatestIssuedInvoice,
+} from '@/lib/billing/receptionist-invoice-scope'
 import { computeHotelOutstandingBalance } from '@/lib/billing/outstanding-balance'
 import { reservationBalanceDue } from '@/lib/billing/reservation-payment'
 import { folioSubtotalForStay, loadFolioSubtotalMap } from '@/lib/folio/batch-totals'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
+import { getDemoStaffRole } from '@/lib/demo/session'
 import { getDemoDashboardData } from '@/lib/demo/fixtures'
 import type {
   Availability,
@@ -295,7 +300,25 @@ export async function getDashboardData(): Promise<DashboardData> {
     const demo = demoRead(() => {
       return getDemoDashboardData()
     })
-    if (isDemoHit(demo)) return demo
+    if (isDemoHit(demo)) {
+      if ((await getDemoStaffRole()) !== 'receptionist') return demo
+      const latest = pickLatestIssuedInvoice(demo.invoices)
+      const unpaid =
+        latest != null &&
+        latest.payment_status !== 'paid' &&
+        latest.payment_status !== 'refunded'
+      return {
+        ...demo,
+        invoices: latest ? [latest] : [],
+        metrics: {
+          ...demo.metrics,
+          outstandingBalance: unpaid
+            ? Math.max(0, Number(latest.total_amount) - Number(latest.amount_paid ?? 0))
+            : 0,
+          outstandingCount: unpaid ? 1 : 0,
+        },
+      }
+    }
   }
 
   const profile = await getProfile()
@@ -343,7 +366,20 @@ export async function getDashboardData(): Promise<DashboardData> {
       ? await loadFolioSubtotalMap(admin, hotelId, occupyingGuestIds)
       : new Map<string, number>()
     const reservations = reservationRows.map((row) => mapReservation(row, folioMap))
-    const invoices = (invoicesRes.data ?? []) as DbInvoice[]
+    let invoices = (invoicesRes.data ?? []) as DbInvoice[]
+    if (profile.role === 'receptionist') {
+      const latestId = await latestHotelInvoiceId(supabase, hotelId)
+      invoices = latestId ? invoices.filter((invoice) => invoice.id === latestId) : []
+      if (latestId && invoices.length === 0) {
+        const { data: latestRow } = await supabase
+          .from('invoices')
+          .select('*')
+          .eq('hotel_id', hotelId)
+          .eq('id', latestId)
+          .maybeSingle()
+        invoices = latestRow ? [latestRow as DbInvoice] : []
+      }
+    }
 
     return {
       hotelId,

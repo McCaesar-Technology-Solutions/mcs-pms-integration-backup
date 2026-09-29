@@ -689,7 +689,7 @@ export function GuestsTable({
                 />
               )}
 
-              {!readOnly && selectedGuest.reservationId && (
+              {!readOnly && staffRole !== 'receptionist' && selectedGuest.reservationId && (
                 <StayHistorySplitPanel
                   reservationId={selectedGuest.reservationId}
                   onSplit={(invoiceId) => {

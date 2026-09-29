@@ -23,7 +23,10 @@ import {
   taxSnapshotFromRates,
 } from '@/lib/tax'
 import { resolveInvoiceTaxId } from '@/lib/billing/ghana-card'
-import { latestHotelInvoiceId } from '@/lib/billing/receptionist-invoice-scope'
+import {
+  latestHotelInvoiceId,
+  receptionistMayReadInvoice,
+} from '@/lib/billing/receptionist-invoice-scope'
 import { getHotelTaxConfig, getHotelCheckInPaymentPolicy } from '@/lib/data/settings'
 import {
   getStayPaymentHistory,
@@ -79,7 +82,7 @@ export type IssueStayInvoiceResult =
   | {
       success: true
       invoiceId: string
-      invoicePreview: InvoiceExportRow
+      invoicePreview?: InvoiceExportRow
       created: boolean
       paymentStatus: PaymentStatus
     }
@@ -396,6 +399,23 @@ function dueDateISO(daysFromNow: number): string {
   return d.toISOString()
 }
 
+/** Reception sees a preview only for the hotel's latest invoice. */
+async function invoicePreviewForStaff(
+  hotelId: string,
+  role: string,
+  issued: { invoiceId: string; invoicePreview: InvoiceExportRow },
+): Promise<{ invoiceId: string; invoicePreview?: InvoiceExportRow }> {
+  if (role !== 'receptionist') return issued
+  const latestId = await latestHotelInvoiceId(createAdminClient(), hotelId)
+  if (!latestId) return { invoiceId: issued.invoiceId }
+  if (latestId === issued.invoiceId) return issued
+  const exported = await getStaffInvoiceExport(latestId)
+  return {
+    invoiceId: latestId,
+    invoicePreview: exported.success ? exported.data.invoice : undefined,
+  }
+}
+
 async function applyInvoicePayment(input: {
   invoiceId: string
   hotelId: string
@@ -493,6 +513,9 @@ export async function recordInvoicePayment(
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
 
   const admin = createAdminClient()
+  if (!(await receptionistMayReadInvoice(admin, profile.hotel_id, profile.role, invoiceId))) {
+    return { success: false, error: 'Invoice not found.' }
+  }
   const { data: invoice } = await admin
     .from('invoices')
     .select('id, total_amount, amount_paid, payment_status')
@@ -531,6 +554,17 @@ export async function recordPartialInvoicePayment(
 
   const profile = await requirePaymentStaff()
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
+
+  if (
+    !(await receptionistMayReadInvoice(
+      createAdminClient(),
+      profile.hotel_id,
+      profile.role,
+      parsed.data.invoiceId,
+    ))
+  ) {
+    return { success: false, error: 'Invoice not found.' }
+  }
 
   return applyInvoicePayment({
     invoiceId: parsed.data.invoiceId,
@@ -674,6 +708,16 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
   }
 
   const admin = createAdminClient()
+  if (
+    !(await receptionistMayReadInvoice(
+      admin,
+      profile.hotel_id,
+      profile.role,
+      parsed.data.invoiceId,
+    ))
+  ) {
+    return { success: false, error: 'Invoice not found.' }
+  }
   const { data: invoice } = await admin
     .from('invoices')
     .select('guest_name, reservation_id')
@@ -886,10 +930,11 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
     })
 
     revalidateBilling()
+    const visible = await invoicePreviewForStaff(hotelId, profile.role, issued)
     return {
       success: true,
-      invoiceId: issued.invoiceId,
-      invoicePreview: issued.invoicePreview,
+      invoiceId: visible.invoiceId,
+      invoicePreview: visible.invoicePreview,
       created: issued.created,
       paymentStatus: issued.paymentStatus,
     }
@@ -1009,11 +1054,14 @@ export async function getStayCollectContext(
       policyLabel: formatCheckInPaymentPolicyLabel(policy),
       channelPrepaid,
       minimumAlreadyMet,
-      periodCount,
-      stayTotal: invoiceTotal,
-      stayPaid: amountPaid,
-      stayBalance: invoiceBalanceDue(invoiceTotal, amountPaid),
-      periodLabel,
+      periodCount: profile.role === 'receptionist' ? stayInvoices.length : periodCount,
+      stayTotal: profile.role === 'receptionist' ? (stayInvoices[0]?.total ?? 0) : invoiceTotal,
+      stayPaid: profile.role === 'receptionist' ? (stayInvoices[0]?.amountPaid ?? 0) : amountPaid,
+      stayBalance:
+        profile.role === 'receptionist'
+          ? (stayInvoices[0]?.balanceDue ?? 0)
+          : invoiceBalanceDue(invoiceTotal, amountPaid),
+      periodLabel: profile.role === 'receptionist' ? null : periodLabel,
       stayInvoices,
       collectInvoiceId:
         profile.role === 'receptionist'
@@ -1041,6 +1089,9 @@ export async function getStayHistorySplitPreview(
   if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
   if (!canIssueStayInvoice(profile.role)) {
     return { success: false, error: 'Not authorized.' }
+  }
+  if (profile.role === 'receptionist') {
+    return { success: true, data: { canSplit: false, slices: [], reason: null } }
   }
 
   const admin = createAdminClient()
@@ -1112,6 +1163,9 @@ export async function splitStayInvoicesFromStayHistory(
     return { success: false, error: result.ok ? 'Not authorized.' : (result.error ?? 'Not authorized.') }
   }
   const profile = result.profile
+  if (profile.role === 'receptionist') {
+    return { success: false, error: 'Not authorized.' }
+  }
 
   const admin = createAdminClient()
   const { data: reservation } = await admin
@@ -1213,6 +1267,15 @@ export async function getStayPaymentHistoryForStay(
     .maybeSingle()
 
   if (!reservation) return { success: false, error: 'Reservation not found.' }
+
+  if (profile.role === 'receptionist') {
+    const latestId = await latestHotelInvoiceId(admin, profile.hotel_id)
+    if (!latestId || (invoiceId && invoiceId !== latestId)) {
+      return { success: false, error: 'Invoice not found.' }
+    }
+    const rows = await getStayPaymentHistory(admin, profile.hotel_id, { invoiceId: latestId })
+    return { success: true, data: rows }
+  }
 
   const rows = await getStayPaymentHistory(admin, profile.hotel_id, {
     reservationId,
@@ -1361,10 +1424,11 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     })
 
     revalidateBilling()
+    const visible = await invoicePreviewForStaff(profile.hotel_id, profile.role, issued)
     return {
       success: true,
-      invoiceId: issued.invoiceId,
-      invoicePreview: issued.invoicePreview,
+      invoiceId: visible.invoiceId,
+      invoicePreview: visible.invoicePreview,
       created: issued.created,
       paymentStatus: issued.paymentStatus,
       amountApplied: 0,
@@ -1390,10 +1454,11 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     }
 
     revalidateBilling()
+    const visible = await invoicePreviewForStaff(profile.hotel_id, profile.role, issued)
     return {
       success: true,
-      invoiceId: issued.invoiceId,
-      invoicePreview: issued.invoicePreview,
+      invoiceId: visible.invoiceId,
+      invoicePreview: visible.invoicePreview,
       created: issued.created,
       paymentStatus: issued.paymentStatus,
       amountApplied: 0,
@@ -1449,8 +1514,11 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
     return { success: false, error: check.error }
   }
 
-  const refreshed = await getStaffInvoiceExport(issued.invoiceId)
-  const invoicePreview = refreshed.success ? refreshed.data.invoice : issued.invoicePreview
+  const visible = await invoicePreviewForStaff(profile.hotel_id, profile.role, {
+    invoiceId: issued.invoiceId,
+    invoicePreview: issued.invoicePreview,
+  })
+  const invoicePreview = visible.invoicePreview
 
   void writeAuditLog({
     hotelId: profile.hotel_id,
@@ -1473,7 +1541,7 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
   revalidateBilling()
   return {
     success: true,
-    invoiceId: issued.invoiceId,
+    invoiceId: visible.invoiceId,
     invoicePreview,
     created: issued.created,
     paymentStatus: lastPaymentStatus,
