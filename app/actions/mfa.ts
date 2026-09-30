@@ -470,6 +470,14 @@ async function loadStaffProfile(userId: string) {
   return data ? ({ ...data, role: data.role as UserRole } as StaffProfile) : null
 }
 
+function isMissingSessionIdColumn(error: { code?: string; message?: string }): boolean {
+  const message = error.message ?? ''
+  return (
+    (error.code === 'PGRST204' || error.code === '42703') &&
+    message.includes('session_id')
+  )
+}
+
 async function markSessionVerified(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
@@ -489,17 +497,44 @@ async function markSessionVerified(
       return { success: false, error: 'Your session expired. Sign in again.' }
     }
     const now = new Date().toISOString()
+    const expiresAt = mfaVerifiedExpiresAt()
+    const row = {
+      user_id: userId,
+      session_key: sessionKey,
+      verified_at: now,
+      expires_at: expiresAt,
+    }
 
-    await admin.from('mfa_verified_sessions').upsert(
-      {
-        user_id: userId,
-        session_key: sessionKey,
-        session_id: sessionId,
-        verified_at: now,
-        expires_at: mfaVerifiedExpiresAt(),
-      },
+    // Migration 094 adds session_id. Until it is applied, PostgREST rejects the
+    // extra column. The previous code ignored that error and still returned
+    // success, so the browser left /verify-mfa and middleware sent it back.
+    let { error } = await admin.from('mfa_verified_sessions').upsert(
+      { ...row, session_id: sessionId },
       { onConflict: 'user_id,session_key' },
     )
+
+    if (error && isMissingSessionIdColumn(error)) {
+      ;({ error } = await admin.from('mfa_verified_sessions').upsert(row, {
+        onConflict: 'user_id,session_key',
+      }))
+    }
+
+    if (error?.code === '23505') {
+      await admin
+        .from('mfa_verified_sessions')
+        .delete()
+        .eq('user_id', userId)
+        .eq('session_id', sessionId)
+      ;({ error } = await admin.from('mfa_verified_sessions').upsert(
+        { ...row, session_id: sessionId },
+        { onConflict: 'user_id,session_key' },
+      ))
+    }
+
+    if (error) {
+      console.error('[mfa] markSessionVerified upsert failed:', error)
+      return { success: false, error: 'Could not complete verification. Try again.' }
+    }
 
     return { success: true }
   } catch (err) {
