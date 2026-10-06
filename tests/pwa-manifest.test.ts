@@ -11,4 +11,15 @@ describe('PWA manifest', () => {
     expect(m.icons?.some((i) => i.sizes === '192x192')).toBe(true)
     expect(m.icons?.some((i) => i.sizes === '512x512')).toBe(true)
   })
+
+  it('is not installable in demo mode', () => {
+    const prev = process.env.NEXT_PUBLIC_DEMO_MODE
+    process.env.NEXT_PUBLIC_DEMO_MODE = 'true'
+    try {
+      expect(manifest().display).toBe('browser')
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE
+      else process.env.NEXT_PUBLIC_DEMO_MODE = prev
+    }
+  })
 })

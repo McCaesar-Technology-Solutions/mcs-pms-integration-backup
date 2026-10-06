@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { isMobileUserAgent, isSafariDesktop, detectDesktopBrowser, manualInstallSteps } from '@/lib/pwa/desktop-install'
+import {
+  isMobileUserAgent,
+  isSafariDesktop,
+  detectDesktopBrowser,
+  manualInstallSteps,
+  shouldShowDesktopInstallHint,
+} from '@/lib/pwa/desktop-install'
+
+describe('shouldShowDesktopInstallHint', () => {
+  it('stays off in demo mode', () => {
+    const prev = process.env.NEXT_PUBLIC_DEMO_MODE
+    process.env.NEXT_PUBLIC_DEMO_MODE = 'true'
+    try {
+      expect(shouldShowDesktopInstallHint()).toBe(false)
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_DEMO_MODE
+      else process.env.NEXT_PUBLIC_DEMO_MODE = prev
+    }
+  })
+})
 
 describe('isSafariDesktop', () => {
   it('detects Safari on Mac', () => {

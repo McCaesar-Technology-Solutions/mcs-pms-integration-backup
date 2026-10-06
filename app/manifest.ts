@@ -15,7 +15,7 @@ export default function manifest(): MetadataRoute.Manifest {
       : 'Property management for MOJO Apartments — owners, managers, and staff.',
     start_url: loginPath(),
     scope: '/',
-    display: 'standalone',
+    display: demo ? 'browser' : 'standalone',
     orientation: 'any',
     background_color: demo ? ROOMTRAL_BRAND.brand : '#22124c',
     theme_color: demo ? ROOMTRAL_BRAND.brand : '#22124c',

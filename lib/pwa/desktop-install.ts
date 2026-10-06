@@ -1,3 +1,5 @@
+import { isDemoMode } from '@/lib/demo/enabled'
+
 /** Desktop-only PWA install helpers (login screen hint). */
 
 export const PWA_INSTALL_DISMISS_KEY = 'mojo-pwa-install-dismissed'
@@ -53,6 +55,7 @@ export function isSafariDesktop(userAgent?: string): boolean {
 }
 
 export function shouldShowDesktopInstallHint(): boolean {
+  if (isDemoMode()) return false
   return isDesktopEnvironment() && !isStandaloneApp() && !isInstallHintDismissed()
 }
 
