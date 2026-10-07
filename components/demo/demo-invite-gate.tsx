@@ -25,7 +25,7 @@ export function DemoInviteGate({ error }: { error?: 'expired' | 'invalid' | null
           width={300}
           height={81}
           priority
-          className="h-11 w-auto brightness-0 invert"
+          className="h-11 w-auto max-w-full shrink-0 self-start object-contain brightness-0 invert"
         />
         <p className="mt-8 text-xs font-semibold uppercase tracking-[0.16em] text-white/70">
           Invitation
