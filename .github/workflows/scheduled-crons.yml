@@ -103,6 +103,12 @@ jobs:
           curl -sfS "${{ secrets.PRODUCTION_APP_URL }}/api/health"
       - name: Readiness check
         run: |
-          body=$(curl -sfS "${{ secrets.PRODUCTION_APP_URL }}/api/ready")
-          echo "$body"
+          url="${{ secrets.PRODUCTION_APP_URL }}/api/ready"
+          response_file=$(mktemp)
+          status=$(curl -sS -o "$response_file" -w '%{http_code}' "$url")
+          body=$(cat "$response_file")
+          rm -f "$response_file"
+          echo "Readiness HTTP status: $status"
+          echo "Readiness response: $body"
+          test "$status" = "200"
           echo "$body" | grep -q '"status":"ready"'
