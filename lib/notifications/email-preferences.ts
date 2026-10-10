@@ -27,6 +27,7 @@ export const EMAIL_GUEST_STAY_TEMPLATE_KEYS = [
   'guest_checked_in',
   'guest_checked_out',
   'reservation_cancelled',
+  'guest_checkout_notice',
 ] as const
 
 export type EmailGuestStayTemplateKey = (typeof EMAIL_GUEST_STAY_TEMPLATE_KEYS)[number]
@@ -104,6 +105,7 @@ export const EMAIL_PREF_LABELS: Record<EmailPrefKey, string> = {
   guest_checked_in: 'Check-in portal link (guest)',
   guest_checked_out: 'Check-out thank-you and review link (guest)',
   reservation_cancelled: 'Cancellation notice (guest)',
+  guest_checkout_notice: 'Checkout reminder before 12:00 PM (guest)',
   reservation_new_manager: 'New booking alert',
   complaint_submitted: 'New guest complaint',
   complaint_completion_requested: 'Job ready for approval',

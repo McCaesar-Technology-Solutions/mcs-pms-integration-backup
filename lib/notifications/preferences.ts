@@ -27,6 +27,7 @@ export const NOTIFICATION_TEMPLATE_KEYS = [
   'ops_calendar_event',
   'payroll_submitted',
   'reservation_overstay',
+  'guest_checkout_notice',
 ] as const
 
 export type NotificationTemplateKey = (typeof NOTIFICATION_TEMPLATE_KEYS)[number]
@@ -47,6 +48,7 @@ export const NOTIFICATION_PREF_GROUPS: {
       'reservation_cancelled',
       'guest_checked_in',
       'guest_checked_out',
+      'guest_checkout_notice',
       'reservation_overstay',
     ],
   },
@@ -96,6 +98,7 @@ export const NOTIFICATION_PREF_LABELS: Record<NotificationTemplateKey, string> =
   reservation_cancelled: 'Cancellation notice (guest)',
   guest_checked_in: 'Check-in portal link (guest)',
   guest_checked_out: 'Check-out thank-you, follow & Google review (guest)',
+  guest_checkout_notice: 'Checkout reminder 12 hours and 3 hours before 12:00 PM (guest)',
   complaint_submitted: 'New complaint (managers)',
   complaint_guest_received: 'Complaint received (guest)',
   complaint_assigned: 'Job assigned (technician)',

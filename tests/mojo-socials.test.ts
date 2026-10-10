@@ -26,7 +26,7 @@ describe('mojo-socials Google review picker', () => {
     expect(MOJO_GOOGLE_REVIEW_URLS.annex).toMatch(
       /^https:\/\/search\.google\.com\/local\/writereview\?placeid=/,
     )
-    expect(MOJO_GOOGLE_REVIEW_URLS.main).toContain(encodeURIComponent('/g/11ntq0db2l'))
+    expect(MOJO_GOOGLE_REVIEW_URLS.main).toContain('ChIJ957YLJB_IBARkR018z1wbF4')
     expect(MOJO_GOOGLE_REVIEW_URLS.annex).toContain(encodeURIComponent('/g/11rcpkbhs7'))
   })
 })

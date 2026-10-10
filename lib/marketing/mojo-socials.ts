@@ -4,10 +4,10 @@ export const MOJO_SOCIAL_LINKS = {
   instagram: 'https://www.instagram.com/mojoapartmentsgh/',
 } as const
 
-/** Knowledge Graph IDs from the official GBP share links (Main / Annex). */
+/** Main is the Place ID from the official write-a-review link. Annex is the GBP Knowledge Graph ID. */
 const MOJO_GOOGLE_PLACE_IDS = {
   annex: '/g/11rcpkbhs7',
-  main: '/g/11ntq0db2l',
+  main: 'ChIJ957YLJB_IBARkR018z1wbF4',
 } as const
 
 function writeReviewUrl(placeId: string): string {

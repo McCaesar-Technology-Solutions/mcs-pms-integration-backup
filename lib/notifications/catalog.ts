@@ -70,6 +70,13 @@ export interface ReservationOverstayPayload {
   checkOut: string
 }
 
+export interface GuestCheckoutNoticePayload extends GuestStayContact {
+  guestName: string
+  roomNumber: string | null
+  /** Hours before the 12:00 PM checkout. */
+  leadHours: 12 | 3
+}
+
 export interface NotificationPayloads {
   reservation_new_manager: ReservationNewManagerPayload
   reservation_confirmed: GuestReservationConfirmedPayload
@@ -78,6 +85,7 @@ export interface NotificationPayloads {
   reservation_cancelled: GuestReservationCancelledPayload
   housekeeping_clean_done: HousekeepingCleanDonePayload
   reservation_overstay: ReservationOverstayPayload
+  guest_checkout_notice: GuestCheckoutNoticePayload
 }
 
 export type NotificationEventKey = keyof NotificationPayloads
@@ -128,6 +136,12 @@ export const NOTIFICATION_CATALOG: {
   reservation_overstay: {
     key: 'reservation_overstay',
     audience: 'staff',
+    channels: ['sms', 'email'],
+    whatsapp: 'sms-only',
+  },
+  guest_checkout_notice: {
+    key: 'guest_checkout_notice',
+    audience: 'guest',
     channels: ['sms', 'email'],
     whatsapp: 'sms-only',
   },
@@ -338,6 +352,26 @@ export function renderHousekeepingCleanDone(payload: HousekeepingCleanDonePayloa
   }
 }
 
+export function renderGuestCheckoutNotice(
+  payload: GuestCheckoutNoticePayload,
+  hotelName: string,
+): { smsBody: string; email: StaffEmailContent } {
+  const guestName = payload.guestName.trim()
+  const room = payload.roomNumber ? `Room ${payload.roomNumber}` : 'Your room'
+  const when = payload.leadHours === 12 ? 'in 12 hours' : 'in 3 hours'
+  const line = `Checkout is 12:00 PM today (${when}).`
+
+  return {
+    smsBody: smsLine(`MOJO: Checkout reminder for ${guestName}`, room, line),
+    email: {
+      subject: `Checkout at 12:00 PM · ${hotelName}`,
+      preview: line,
+      lines: [hotelName, guestName, room, line, 'Please be ready to leave by 12:00 PM.'],
+      footer: GUEST_EMAIL_FOOTER,
+    },
+  }
+}
+
 export function renderReservationOverstay(payload: ReservationOverstayPayload): {
   smsBody: string
   email: StaffEmailContent
@@ -386,6 +420,11 @@ export function renderCatalogNotification(
       return renderHousekeepingCleanDone(payload as NotificationPayloads['housekeeping_clean_done'])
     case 'reservation_overstay':
       return renderReservationOverstay(payload as NotificationPayloads['reservation_overstay'])
+    case 'guest_checkout_notice':
+      return renderGuestCheckoutNotice(
+        payload as NotificationPayloads['guest_checkout_notice'],
+        hotelName,
+      )
     default: {
       const unreachable: never = event
       throw new Error(`No catalog renderer for ${unreachable}`)

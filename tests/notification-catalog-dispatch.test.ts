@@ -264,6 +264,13 @@ describe('notification catalog', () => {
       },
       housekeeping_clean_done: { roomNumber: '8', completedByName: 'Kofi' },
       reservation_overstay: { guestName: 'Ama Mensah', checkOut: '2026-10-03' },
+      guest_checkout_notice: {
+        guestId: 'guest-1',
+        phone: '0241234567',
+        guestName: 'Ama Mensah',
+        roomNumber: '12',
+        leadHours: 12,
+      },
     }
 
     const templateEvents = new Set<string>(WHATSAPP_TEMPLATE_EVENTS)

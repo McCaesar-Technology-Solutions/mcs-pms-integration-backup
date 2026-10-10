@@ -23,6 +23,14 @@
     {
       "path": "/api/cron/website-occupancy",
       "schedule": "15 5 * * *"
+    },
+    {
+      "path": "/api/cron/checkout-notice",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/checkout-notice?lead=3",
+      "schedule": "0 9 * * *"
     }
   ]
 }
