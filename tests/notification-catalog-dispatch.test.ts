@@ -269,7 +269,12 @@ describe('notification catalog', () => {
         phone: '0241234567',
         guestName: 'Ama Mensah',
         roomNumber: '12',
-        leadHours: 12,
+        lead: 'eve',
+      },
+      checkout_approaching: {
+        guestName: 'Ama Mensah',
+        roomNumber: '12',
+        lead: 'morning',
       },
     }
 

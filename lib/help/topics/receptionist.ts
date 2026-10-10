@@ -40,6 +40,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
     steps: [
       'Open Reservations and find a Confirmed or Pre-arrival booking.',
       'Tap Check in guest — phone number is required.',
+      'If they arrive before the booked date, the stay starts today, extra nights are added at the room rate, and the previous guest must already be checked out.',
       'Optional: enter Ghana Card, passport, or driver’s licence for guest records (invoice Tax ID is always GHA-728071939-8 when taxed).',
       'A stay invoice is created automatically (pay before enter) — collect payment in the dialog. You cannot leave it unpaid.',
       'If the bill is not in the guest’s name, untick Bill to person same as guest and enter the bill-to name.',

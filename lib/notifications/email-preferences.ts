@@ -17,6 +17,7 @@ export const EMAIL_STAFF_TEMPLATE_KEYS = [
   'payroll_submitted',
   'housekeeping_clean_done',
   'reservation_overstay',
+  'checkout_approaching',
 ] as const
 
 export type EmailStaffTemplateKey = (typeof EMAIL_STAFF_TEMPLATE_KEYS)[number]
@@ -54,7 +55,7 @@ export const EMAIL_PREF_GROUPS: {
   {
     title: 'Reservations',
     description: 'Booking alerts for your team inbox.',
-    keys: ['reservation_new_manager', 'reservation_overstay'],
+    keys: ['reservation_new_manager', 'reservation_overstay', 'checkout_approaching'],
   },
   {
     title: 'Complaints & maintenance',
@@ -123,6 +124,7 @@ export const EMAIL_PREF_LABELS: Record<EmailPrefKey, string> = {
   payroll_submitted: 'Payroll draft awaiting approval',
   housekeeping_clean_done: 'Clean complete — room available again',
   reservation_overstay: 'Overstay alert',
+  checkout_approaching: 'Checkout getting close',
 }
 
 /** Staff invite emails always send — onboarding must not be blocked by prefs. */

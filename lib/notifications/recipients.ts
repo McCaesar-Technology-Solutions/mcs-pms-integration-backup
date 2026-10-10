@@ -135,6 +135,29 @@ export async function hotelStaffEmails(
   ]
 }
 
+/** Manager and receptionist phones. Checkout alerts go to the front desk, not technicians. */
+export async function frontDeskPhones(hotelId: string): Promise<string[]> {
+  const admin = createAdminClient()
+  const [{ data }, assigned] = await Promise.all([
+    admin
+      .from('profiles')
+      .select('phone, role')
+      .eq('hotel_id', hotelId)
+      .eq('is_active', true)
+      .in('role', ['manager', 'receptionist'])
+      .not('phone', 'is', null),
+    assignedManagerContacts(hotelId),
+  ])
+
+  return [
+    ...new Set(
+      [...(data ?? []), ...assigned]
+        .map((p) => p.phone?.trim())
+        .filter((phone): phone is string => Boolean(phone)),
+    ),
+  ]
+}
+
 /** Manager phones for a property; falls back to owner if no manager on file. */
 export async function managerPhones(hotelId: string): Promise<string[]> {
   const admin = createAdminClient()

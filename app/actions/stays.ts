@@ -30,6 +30,13 @@ import {
   rematerializeGuestAccessForRoomMove,
 } from '@/lib/access/lifecycle'
 import { findAvailableRooms, occupancyWindowForCurrentStay, roomHasClash } from '@/lib/data/occupancy'
+import {
+  earlyCheckInOccupiedError,
+  earlyCheckInQuote,
+  pulledForwardInvoiceStart,
+  roomStillOccupied,
+} from '@/lib/reservations/early-check-in'
+import { computeDiscountAmount } from '@/lib/billing/discount'
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
 import {
@@ -49,6 +56,7 @@ import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
 import { requireAuditReason } from '@/lib/audit/reason'
 import { formatGhs } from '@/lib/format/money'
 import { canCheckIn, canCheckOut, canExtendStay, canMoveStayRoom, canReduceStay, canStartDisputeHold, minReduceCheckOut, parseRequiredStayNote, OCCUPYING_STATUSES, asReservationStatus, stayExtensionChangesStatus, statusAfterDisputeHoldRelease, statusAfterStayExtension } from '@/lib/reservations/lifecycle'
+import { LATE_CHECKOUT_END_OF_DAY, lateCheckoutUntilMinutes } from '@/lib/cron/reservation-lifecycle-guards'
 import { validateCheckoutBalance, validateCheckoutPaymentAmount } from '@/lib/reservations/checkout-validation'
 import { applyStayPaymentWaterfall } from '@/lib/billing/apply-stay-payment'
 import { reverseOverstayChargeOnExtend } from '@/lib/reservations/lifecycle-charges'
@@ -383,22 +391,71 @@ export async function checkInStay(
   }
   if (!reservation.room_id) return { success: false, error: 'Reservation has no room assigned.' }
 
+  const { data: hotelTzRow } = await admin
+    .from('hotels')
+    .select('timezone')
+    .eq('id', profile.hotel_id)
+    .maybeSingle()
+  const hotelToday = hotelTodayISO(normalizeHotelTimezone(hotelTzRow?.timezone))
+  const rateType = (reservation.rate_type ?? 'nightly') as RateType
+  const roomRates =
+    reservation.nightly_rate == null ||
+    reservation.weekly_rate == null ||
+    reservation.monthly_rate == null
+      ? await getRoomRates(admin, reservation.room_id)
+      : null
+  const nightlyRate =
+    reservation.nightly_rate != null ? Number(reservation.nightly_rate) : (roomRates?.nightlyRate ?? 0)
+  const weeklyRate =
+    reservation.weekly_rate != null ? Number(reservation.weekly_rate) : (roomRates?.weeklyRate ?? 0)
+  const monthlyRate =
+    reservation.monthly_rate != null ? Number(reservation.monthly_rate) : (roomRates?.monthlyRate ?? 0)
+  const earlyQuote = earlyCheckInQuote({
+    bookedCheckIn: reservation.check_in,
+    checkOut: reservation.check_out,
+    hotelToday,
+    rateType,
+    nightlyRate,
+    weeklyRate,
+    monthlyRate,
+  })
+  const effectiveCheckIn = earlyQuote?.effectiveCheckIn ?? reservation.check_in
+
+  if (earlyQuote) {
+    const { data: occupying } = await admin
+      .from('reservations')
+      .select('status, guest_name')
+      .eq('hotel_id', profile.hotel_id)
+      .eq('room_id', reservation.room_id)
+      .neq('id', reservationId)
+      .in('status', [...OCCUPYING_STATUSES])
+      .limit(1)
+    const stillInRoom = occupying?.[0]
+    if (stillInRoom && roomStillOccupied([stillInRoom.status])) {
+      return { success: false, error: earlyCheckInOccupiedError(stillInRoom.guest_name) }
+    }
+  }
+
+  const clashOpts = {
+    excludeReservationId: reservationId,
+    excludeGuestId: reservation.guest_id ?? undefined,
+  }
   if (
     await roomHasClash(
       admin,
       profile.hotel_id,
       reservation.room_id,
-      reservation.check_in,
+      effectiveCheckIn,
       reservation.check_out,
-      { excludeReservationId: reservationId },
+      clashOpts,
     )
   ) {
     const suggestions = await findAvailableRooms(
       admin,
       profile.hotel_id,
-      reservation.check_in,
+      effectiveCheckIn,
       reservation.check_out,
-      { excludeReservationId: reservationId },
+      clashOpts,
     )
     return {
       success: false,
@@ -422,6 +479,7 @@ export async function checkInStay(
 
   const guestName = parsed.data.guestName?.trim() || reservation.guest_name
   const token = crypto.randomUUID()
+  const stayCheckIn = effectiveCheckIn
   const tokenExpiresAt = tokenExpiryISO(reservation.check_out)
   const portalPin = generatePortalPin()
 
@@ -465,7 +523,7 @@ export async function checkInStay(
         email: parsed.data.email || null,
         ...idPatch,
         room_id: reservation.room_id,
-        check_in: reservation.check_in,
+        check_in: stayCheckIn,
         check_out: reservation.check_out,
         token,
         token_expires_at: tokenExpiresAt,
@@ -484,7 +542,7 @@ export async function checkInStay(
         phone: parsed.data.phone.trim(),
         email: parsed.data.email || null,
         ...guestIdDocumentColumns(idParsed.value),
-        check_in: reservation.check_in,
+        check_in: stayCheckIn,
         check_out: reservation.check_out,
         token,
         token_expires_at: tokenExpiresAt,
@@ -504,6 +562,17 @@ export async function checkInStay(
     .update({
       guest_id: guestId,
       guest_name: guestName,
+      ...(earlyQuote
+        ? {
+            check_in: stayCheckIn,
+            total_amount: earlyQuote.newTotal,
+            discount_amount: computeDiscountAmount(
+              earlyQuote.newTotal,
+              reservation.discount_type,
+              reservation.discount_value,
+            ),
+          }
+        : {}),
     })
     .eq('id', reservationId)
 
@@ -546,12 +615,19 @@ export async function checkInStay(
         })
         .eq('id', guestId)
     }
-    if (guestWasCreated) {
-      await admin
-        .from('reservations')
-        .update({ guest_id: reservation.guest_id })
-        .eq('id', reservationId)
-    }
+    await admin
+      .from('reservations')
+      .update({
+        guest_id: guestWasCreated ? reservation.guest_id : guestId,
+        ...(earlyQuote
+          ? {
+              check_in: reservation.check_in,
+              total_amount: reservation.total_amount,
+              discount_amount: reservation.discount_amount,
+            }
+          : {}),
+      })
+      .eq('id', reservationId)
     return { success: false, error: transition.error ?? 'Check-in failed.' }
   }
 
@@ -574,6 +650,16 @@ export async function checkInStay(
 
   revalidateStayViews()
 
+  const checkInAuditDetails = moneyAuditContext({
+    actorRole: profile.role,
+    guestName,
+    roomNumber: roomRow?.number ?? null,
+    reservationId,
+    amount: earlyQuote?.addedAmount ?? null,
+  })
+  if (earlyQuote) {
+    putAmountChange(checkInAuditDetails, 'total', earlyQuote.previousTotal, earlyQuote.newTotal)
+  }
   void writeAuditLog({
     hotelId: profile.hotel_id,
     actorId: userId,
@@ -581,9 +667,12 @@ export async function checkInStay(
     entityType: 'reservation',
     entityId: reservationId,
     action: 'checked_in',
+    details: Object.keys(checkInAuditDetails).length > 0 ? checkInAuditDetails : undefined,
     summary: opts?.quiet
-      ? `${guestName} registered in house${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${reservation.check_in} → ${reservation.check_out})`
-      : `${guestName} checked in${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${reservation.check_in} → ${reservation.check_out})`,
+      ? `${guestName} registered in house${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${stayCheckIn} → ${reservation.check_out})`
+      : earlyQuote
+        ? `${guestName} checked in early${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${reservation.check_in} moved to ${stayCheckIn}, +${earlyQuote.extraNights} night${earlyQuote.extraNights === 1 ? '' : 's'}, through ${reservation.check_out})`
+        : `${guestName} checked in${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${stayCheckIn} → ${reservation.check_out})`,
   })
 
   void provisionGuestAccess({
@@ -592,7 +681,7 @@ export async function checkInStay(
     reservationId,
     roomId: reservation.room_id,
     guestName,
-    checkIn: reservation.check_in,
+    checkIn: stayCheckIn,
     checkOut: reservation.check_out,
     doorPin: portalPin,
   })
@@ -610,13 +699,33 @@ export async function checkInStay(
       : 'cash'
   ) as PaymentMethod
 
+  if (earlyQuote) {
+    const { data: priorInvoices } = await admin
+      .from('invoices')
+      .select('id, billing_period_start')
+      .eq('reservation_id', reservationId)
+      .eq('hotel_id', profile.hotel_id)
+      .order('billing_period_start', { ascending: true })
+    const firstInvoice = priorInvoices?.[0]
+    const nextStart = pulledForwardInvoiceStart(firstInvoice?.billing_period_start, stayCheckIn)
+    if (firstInvoice && nextStart) {
+      await admin.from('invoices').update({ billing_period_start: nextStart }).eq('id', firstInvoice.id)
+    }
+  }
+
   try {
     const issued = await createOrRefreshStayInvoice(admin, {
       reservation: {
         ...reservation,
         guest_id: guestId,
         guest_name: guestName,
+        check_in: stayCheckIn,
+        total_amount: earlyQuote ? earlyQuote.newTotal : reservation.total_amount,
+        discount_amount: earlyQuote
+          ? computeDiscountAmount(earlyQuote.newTotal, reservation.discount_type, reservation.discount_value)
+          : reservation.discount_amount,
       },
+      repriceIssued: Boolean(earlyQuote),
       paymentMethod,
       markAsPaid: false,
       includeTax: parsed.data.includeTax === true,
@@ -1768,6 +1877,11 @@ export async function approveLateCheckout(
   const lateReason = requireAuditReason(input?.note, 'Add a short reason for the late checkout.')
   if (!lateReason.ok) return { success: false, error: lateReason.error }
 
+  const approvedUntil = input?.approvedUntil?.trim() || LATE_CHECKOUT_END_OF_DAY
+  if (lateCheckoutUntilMinutes(approvedUntil) == null) {
+    return { success: false, error: 'Enter a same-day time like 2:00 PM, or leave it blank for the end of today.' }
+  }
+
   const result = await appendReservationEvent({
     reservationId: reservation.id,
     hotelId: reservation.hotel_id,
@@ -1775,7 +1889,7 @@ export async function approveLateCheckout(
     actorId: userId,
     actorRole: normalizeActorRole(profile.role),
     payload: {
-      approvedUntil: input?.approvedUntil?.trim() || null,
+      approvedUntil,
       note: lateReason.reason,
     },
   })
@@ -1792,7 +1906,7 @@ export async function approveLateCheckout(
     entityType: 'reservation',
     entityId: reservation.id,
     action: 'late_checkout_approved',
-    summary: `${reservation.guest_name}: late checkout approved${input?.approvedUntil ? ` until ${input.approvedUntil}` : ''} — ${lateReason.reason}`,
+    summary: `${reservation.guest_name}: late checkout approved until ${approvedUntil} — ${lateReason.reason}`,
     details: {
       ...moneyAuditContext({
         actorRole: profile.role,

@@ -4,7 +4,7 @@ import { PropertyPortalQrPanel } from '@/components/guest/property-portal-qr-pan
 import { RegisterInHouseGuestCta } from '@/components/guest/register-in-house-guest'
 import { WalkInCheckInCta } from '@/components/guest/walk-in-check-in-cta'
 import { getGuestsPage, parseGuestDirectoryFilter } from '@/lib/data/guests'
-import { getActiveHotelName } from '@/lib/data/settings'
+import { getActiveHotelCheckoutClock, getActiveHotelName } from '@/lib/data/settings'
 import { parsePageParam } from '@/lib/data/pagination'
 
 export default async function OwnerGuestsPage({
@@ -15,9 +15,10 @@ export default async function OwnerGuestsPage({
   const { q, open, page: pageParam, status: statusParam } = await searchParams
   const page = parsePageParam(pageParam)
   const status = parseGuestDirectoryFilter(statusParam)
-  const [guestsPage, hotelName] = await Promise.all([
+  const [guestsPage, hotelName, checkoutClock] = await Promise.all([
     getGuestsPage({ page, search: q, status }),
     getActiveHotelName(),
+    getActiveHotelCheckoutClock(),
   ])
 
   return (
@@ -43,6 +44,8 @@ export default async function OwnerGuestsPage({
         }}
         initialStatus={status}
         hotelName={hotelName}
+        checkOutTime={checkoutClock.checkOutTime}
+        timezone={checkoutClock.timezone}
       />
     </div>
   )

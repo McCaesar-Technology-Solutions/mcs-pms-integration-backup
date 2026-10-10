@@ -25,12 +25,12 @@
       "schedule": "15 5 * * *"
     },
     {
-      "path": "/api/cron/checkout-notice",
-      "schedule": "0 0 * * *"
+      "path": "/api/cron/checkout-notice?lead=eve",
+      "schedule": "0 12 * * *"
     },
     {
-      "path": "/api/cron/checkout-notice?lead=3",
-      "schedule": "0 9 * * *"
+      "path": "/api/cron/checkout-notice?lead=morning",
+      "schedule": "0 6 * * *"
     }
   ]
 }

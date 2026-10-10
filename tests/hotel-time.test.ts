@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  checkoutTiming,
   hotelLocalMinutes,
   hotelTodayISO,
   isIsoDateString,
@@ -30,6 +31,44 @@ describe('hotel-time', () => {
     const mins = hotelLocalMinutes('Africa/Accra', d)
     expect(mins).toBeGreaterThanOrEqual(0)
     expect(mins).toBeLessThan(24 * 60)
+  })
+
+  it('labels checkout early before the cutoff and late at or after it', () => {
+    const morning = new Date('2026-06-15T08:00:00.000Z')
+    const cutoff = new Date('2026-06-15T11:00:00.000Z')
+    const afternoon = new Date('2026-06-15T15:00:00.000Z')
+    expect(
+      checkoutTiming({
+        checkOutDate: '2026-06-15',
+        checkOutTime: '11:00 AM',
+        timezone: 'Africa/Accra',
+        now: morning,
+      }),
+    ).toBe('early')
+    expect(
+      checkoutTiming({
+        checkOutDate: '2026-06-15',
+        checkOutTime: '11:00 AM',
+        timezone: 'Africa/Accra',
+        now: cutoff,
+      }),
+    ).toBe('late')
+    expect(
+      checkoutTiming({
+        checkOutDate: '2026-06-16',
+        checkOutTime: '11:00 AM',
+        timezone: 'Africa/Accra',
+        now: afternoon,
+      }),
+    ).toBe('early')
+    expect(
+      checkoutTiming({
+        checkOutDate: '2026-06-14',
+        checkOutTime: '11:00 AM',
+        timezone: 'Africa/Accra',
+        now: morning,
+      }),
+    ).toBe('late')
   })
 
   it('accepts real calendar dates only', () => {

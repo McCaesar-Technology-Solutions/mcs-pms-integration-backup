@@ -81,7 +81,8 @@ import {
   STAY_NOTE_MIN_LENGTH,
 } from '@/lib/reservations/lifecycle'
 import type { RoomOption } from '@/lib/data/dashboard'
-import { addDaysISO } from '@/lib/hotel-time'
+import { addDaysISO, checkoutTimingLabel, confirmCheckoutLabel, hotelTodayISO } from '@/lib/hotel-time'
+import { earlyCheckInQuote } from '@/lib/reservations/early-check-in'
 import {
   defaultEmergencyGapCheckOut,
   maxEmergencyGapCheckOut,
@@ -212,6 +213,8 @@ interface ReservationsManagerProps {
   serverPagination?: ReservationsServerPagination
   onlinePaymentsEnabled?: boolean
   hotelName?: string
+  checkOutTime?: string
+  timezone?: string
 }
 
 function isSecuredReservationPayment(res: Reservation): boolean {
@@ -235,6 +238,8 @@ export function ReservationsManager({
   initialPaymentStatus = 'all',
   initialPaymentSecured = false,
   hotelName = '',
+  checkOutTime = '11:00 AM',
+  timezone = 'Africa/Accra',
   serverPagination,
   onlinePaymentsEnabled = false,
 }: ReservationsManagerProps) {
@@ -785,6 +790,8 @@ export function ReservationsManager({
             clearReservationDeepLink(true)
           }}
           onCheckoutInvoice={openStayInvoice}
+          checkOutTime={checkOutTime}
+          timezone={timezone}
         />
       )}
 
@@ -920,6 +927,8 @@ interface ReservationDrawerProps {
     },
   ) => void
   onGuestRequestHandled?: () => void
+  checkOutTime?: string
+  timezone?: string
 }
 
 const PAYMENT_METHODS: PaymentMethod[] = [
@@ -944,7 +953,28 @@ function ReservationDrawer({
   onMutated,
   onCheckoutInvoice,
   onGuestRequestHandled,
+  checkOutTime = '11:00 AM',
+  timezone = 'Africa/Accra',
 }: ReservationDrawerProps) {
+  const checkoutLabel = checkoutTimingLabel({
+    checkOutDate: reservation.checkOutDate,
+    checkOutTime,
+    timezone,
+  })
+  const confirmLabel = confirmCheckoutLabel({
+    checkOutDate: reservation.checkOutDate,
+    checkOutTime,
+    timezone,
+  })
+  const earlyArrival = earlyCheckInQuote({
+    bookedCheckIn: reservation.checkInDate,
+    checkOut: reservation.checkOutDate,
+    hotelToday: hotelTodayISO(timezone),
+    rateType: reservation.rateType,
+    nightlyRate: reservation.nightlyRate,
+    weeklyRate: reservation.weeklyRate,
+    monthlyRate: reservation.monthlyRate,
+  })
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [checkingOut, setCheckingOut] = useState(false)
@@ -957,6 +987,7 @@ function ReservationDrawer({
   const [emergencyReason, setEmergencyReason] = useState('')
   const [lateMode, setLateMode] = useState(false)
   const [lateReason, setLateReason] = useState('')
+  const [lateUntil, setLateUntil] = useState('')
   const [noShowPrompt, setNoShowPrompt] = useState(false)
   const [noShowReason, setNoShowReason] = useState('')
   const [gapName, setGapName] = useState('')
@@ -2111,6 +2142,14 @@ function ReservationDrawer({
                     billToName={billToName}
                     onBillToNameChange={setBillToName}
                   />
+                  {earlyArrival && (
+                    <p className="text-sm text-foreground">
+                      This guest is early. The stay starts today ({earlyArrival.effectiveCheckIn}
+                      ), adding {earlyArrival.extraNights} night
+                      {earlyArrival.extraNights === 1 ? '' : 's'} ({formatGhs(earlyArrival.addedAmount)}
+                      ). Check-out stays {reservation.checkOutDate}. The previous guest must already be checked out.
+                    </p>
+                  )}
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -2284,14 +2323,17 @@ function ReservationDrawer({
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
                   >
                     <LogOut className="h-4 w-4" />
-                    Begin checkout
+                    {checkoutLabel}
                   </button>
-                  {reservation.status === 'overstay' && !lateMode && (
+                  {(reservation.status === 'overstay' ||
+                    (reservation.status === 'checked_in' && checkoutLabel === 'Late checkout')) &&
+                    !lateMode && (
                     <button
                       type="button"
                       disabled={pending}
                       onClick={() => {
                         setLateReason('')
+                        setLateUntil('')
                         setLateMode(true)
                       }}
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 py-3 text-sm font-semibold text-amber-950 ring-1 ring-amber-200"
@@ -2302,6 +2344,18 @@ function ReservationDrawer({
                   {lateMode && (
                     <div className="space-y-3 rounded-xl surface-inset p-4">
                       <p className="text-sm font-semibold">Approve late checkout</p>
+                      <p className="text-xs text-muted-foreground">
+                        Waives overstay until the time below, or the end of today if you leave it blank.
+                        This does not add a night. Use Extend stay if they remain overnight.
+                      </p>
+                      <input
+                        value={lateUntil}
+                        onChange={(e) => setLateUntil(e.target.value)}
+                        maxLength={20}
+                        placeholder="Until (optional, e.g. 2:00 PM)"
+                        className={APP_FIELD_CLASS}
+                        aria-label="Late checkout until"
+                      />
                       <input
                         value={lateReason}
                         onChange={(e) => setLateReason(e.target.value)}
@@ -2323,8 +2377,14 @@ function ReservationDrawer({
                           type="button"
                           disabled={pending || lateReason.trim().length < STAY_NOTE_MIN_LENGTH}
                           onClick={() =>
-                            run(() => approveLateCheckoutReservation(reservation.id, undefined, lateReason.trim()), () =>
-                              setLateMode(false),
+                            run(
+                              () =>
+                                approveLateCheckoutReservation(
+                                  reservation.id,
+                                  lateUntil.trim() || undefined,
+                                  lateReason.trim(),
+                                ),
+                              () => setLateMode(false),
                             )
                           }
                           className="flex-[2] rounded-xl bg-amber-50 py-2.5 text-sm font-semibold text-amber-950"
@@ -2456,7 +2516,7 @@ function ReservationDrawer({
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
                     >
                       <LogOut className="h-4 w-4" />
-                      Begin checkout
+                      {checkoutLabel}
                     </button>
                   )}
                   {canWalkoutFromHold && (
@@ -2594,7 +2654,7 @@ function ReservationDrawer({
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
                   >
                     <LogOut className="h-4 w-4" />
-                    Complete checkout
+                    {checkoutLabel}
                   </button>
                   {canExtendNow && (
                     <button
@@ -2969,7 +3029,7 @@ function ReservationDrawer({
                       className="flex flex-[2] items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-2.5 text-sm font-semibold text-white shadow-elevation-1 transition-all hover:shadow-elevation-2 disabled:opacity-50"
                     >
                       <LogOut className="h-4 w-4" />
-                      {pending ? 'Checking out…' : 'Confirm check-out'}
+                      {pending ? 'Checking out…' : confirmLabel}
                     </button>
                   </div>
                 </div>

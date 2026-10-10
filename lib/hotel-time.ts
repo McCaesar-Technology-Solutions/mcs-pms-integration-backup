@@ -48,6 +48,38 @@ export function isPastHotelLocalTime(
   return hotelLocalMinutes(timezone, now) >= threshold
 }
 
+export type CheckoutTiming = 'early' | 'late'
+
+const DEFAULT_CHECK_OUT_TIME = '11:00 AM'
+
+/** Early before the stay's checkout date and property cutoff; late at or after that instant. */
+export function checkoutTiming(input: {
+  checkOutDate: string
+  checkOutTime?: string | null
+  timezone?: string | null
+  now?: Date
+}): CheckoutTiming {
+  const tz = input.timezone ?? DEFAULT_HOTEL_TIMEZONE
+  const today = hotelTodayISO(tz, input.now)
+  if (input.checkOutDate > today) return 'early'
+  if (input.checkOutDate < today) return 'late'
+  return isPastHotelLocalTime(tz, input.checkOutTime ?? DEFAULT_CHECK_OUT_TIME, input.now)
+    ? 'late'
+    : 'early'
+}
+
+export function checkoutTimingLabel(
+  input: Parameters<typeof checkoutTiming>[0],
+): 'Early checkout' | 'Late checkout' {
+  return checkoutTiming(input) === 'early' ? 'Early checkout' : 'Late checkout'
+}
+
+export function confirmCheckoutLabel(
+  input: Parameters<typeof checkoutTiming>[0],
+): 'Confirm early checkout' | 'Confirm late checkout' {
+  return checkoutTiming(input) === 'early' ? 'Confirm early checkout' : 'Confirm late checkout'
+}
+
 export function addDaysISO(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T12:00:00.000Z`)
   d.setUTCDate(d.getUTCDate() + days)

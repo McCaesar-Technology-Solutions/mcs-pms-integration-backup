@@ -19,6 +19,7 @@ import {
   paymentVoidSinceISO,
   type PaymentVoidAuditRow,
 } from '@/lib/data/payment-void-alerts'
+import { addDaysISO, DEFAULT_HOTEL_TIMEZONE, hotelLocalMinutes, hotelTodayISO } from '@/lib/hotel-time'
 import { demoRead, isDemoHit } from '@/lib/demo/read'
 import { getDemoStaffAlerts } from '@/lib/demo/page-data'
 import type { Complaint, UserRole } from '@/types'
@@ -58,10 +59,6 @@ const REQUEST_LABELS: Record<string, string> = {
   late_checkout: 'Late checkout request',
   extension: 'Stay extension request',
   self_checkout: 'Self check-out request',
-}
-
-function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
 }
 
 function basePath(role: UserRole): string {
@@ -183,7 +180,10 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     const hotelId = profile.hotel_id
     const role = profile.role
     const prefix = basePath(role)
-    const today = todayISO()
+    const today = hotelTodayISO(DEFAULT_HOTEL_TIMEZONE)
+    const localMinutes = hotelLocalMinutes(DEFAULT_HOTEL_TIMEZONE)
+    const frontDesk = role === 'manager' || role === 'receptionist'
+    const checkoutGettingClose = frontDesk && localMinutes >= 6 * 60 && localMinutes < 12 * 60
     const items: StaffAlert[] = []
 
     const includeFrontDesk = role !== 'technician'
@@ -195,6 +195,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
     const [
       invoicesRes,
       checkoutsRes,
+      checkoutEveRes,
       checkinsRes,
       complaintsRes,
       requestsRes,
@@ -226,6 +227,14 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
           .eq('hotel_id', hotelId)
           .in('status', [...DEPARTING_STATUSES])
           .eq('check_out', today)
+      : Promise.resolve({ data: [] }),
+    frontDesk && localMinutes >= 12 * 60
+      ? supabase
+          .from('reservations')
+          .select('id, guest_name, check_out, rooms(number)')
+          .eq('hotel_id', hotelId)
+          .in('status', [...DEPARTING_STATUSES])
+          .eq('check_out', addDaysISO(today, 1))
       : Promise.resolve({ data: [] }),
     includeFrontDesk
       ? supabase
@@ -329,15 +338,32 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
 
   for (const res of checkoutsRes.data ?? []) {
     const room = res.rooms as { number?: string } | null
+    const roomLabel = room?.number ? ` · Room ${room.number}` : ''
     items.push({
       id: `co-${res.id}`,
       kind: 'checkout_today',
-      title: 'Check-out today',
-      subtitle: `${res.guest_name}${room?.number ? ` · Room ${room.number}` : ''}`,
+      title: checkoutGettingClose ? 'Checkout getting close' : 'Check-out today',
+      subtitle: checkoutGettingClose
+        ? `${res.guest_name}${roomLabel} · 12:00 PM today`
+        : `${res.guest_name}${roomLabel}`,
       href: `${prefix}/reservations?open=${res.id}`,
       badgeHref: `${prefix}/reservations`,
-      urgent: false,
-      sort: 6,
+      urgent: checkoutGettingClose,
+      sort: checkoutGettingClose ? 2 : 6,
+    })
+  }
+
+  for (const res of checkoutEveRes.data ?? []) {
+    const room = res.rooms as { number?: string } | null
+    items.push({
+      id: `co-eve-${res.id}`,
+      kind: 'checkout_today',
+      title: 'Checkout getting close',
+      subtitle: `${res.guest_name}${room?.number ? ` · Room ${room.number}` : ''} · 12:00 PM tomorrow`,
+      href: `${prefix}/reservations?open=${res.id}`,
+      badgeHref: `${prefix}/reservations`,
+      urgent: true,
+      sort: 3,
     })
   }
 

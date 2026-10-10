@@ -84,6 +84,37 @@ export async function getHotelCheckInPaymentPolicy(hotelId: string): Promise<Che
   )
 }
 
+/** Property checkout cutoff and timezone for staff checkout labels. */
+export async function getActiveHotelCheckoutClock(): Promise<{
+  checkOutTime: string
+  timezone: string
+}> {
+  const fallback = { checkOutTime: '11:00 AM', timezone: DEFAULT_HOTEL_TIMEZONE }
+  {
+    const demo = demoRead(() => ({
+      checkOutTime: '11:00 AM',
+      timezone: getDemoHotelSettings().timezone,
+    }))
+    if (isDemoHit(demo)) return demo
+  }
+
+  const profile = await getProfile()
+  if (!profile?.hotel_id) return fallback
+
+  const admin = tryCreateAdminClient()
+  if (!admin) return fallback
+  const { data } = await admin
+    .from('hotels')
+    .select('timezone, guest_portal_check_out_time')
+    .eq('id', profile.hotel_id)
+    .maybeSingle()
+
+  return {
+    checkOutTime: data?.guest_portal_check_out_time?.trim() || '11:00 AM',
+    timezone: normalizeHotelTimezone(data?.timezone),
+  }
+}
+
 /** Active property name for any staff role. Empty when no hotel is selected. */
 export async function getActiveHotelName(): Promise<string> {
   const demo = demoRead(() => getDemoHotelSettings().name)

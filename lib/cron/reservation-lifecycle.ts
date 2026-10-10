@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { findAvailableRooms } from '@/lib/data/occupancy'
 import { appendReservationEvent, transitionReservation } from '@/lib/reservations/state-machine'
 import {
+  hotelLocalMinutes,
   hotelTodayISO,
   isPastHotelLocalTime,
   normalizeHotelTimezone,
@@ -242,12 +243,14 @@ export async function processOverstayReservations(): Promise<{ processed: number
       .select('id, hotel_id, guest_name, check_out, status')
       .eq('hotel_id', hotel.id)
       .eq('status', 'checked_in')
-      .eq('check_out', today)
+      .lte('check_out', today)
+
+    const nowMinutes = hotelLocalMinutes(tz)
 
     for (const row of rows ?? []) {
       const { data: events } = await admin
         .from('reservation_events')
-        .select('event_type, created_at')
+        .select('event_type, created_at, payload')
         .eq('reservation_id', row.id)
 
       if (
@@ -257,6 +260,7 @@ export async function processOverstayReservations(): Promise<{ processed: number
           today,
           pastCheckoutTime: true,
           events: events ?? [],
+          nowMinutes,
         })
       ) {
         skipped++

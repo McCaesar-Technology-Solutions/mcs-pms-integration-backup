@@ -18,3 +18,5 @@ Paystack stays dark until the enablement checklist is signed: [2026-09-paystack-
 Operator close (recovery note, ready check, restore and GRA sign-offs): [2026-09-operator-close.md](2026-09-operator-close.md) (ADR 0001, **In progress**).
 
 Receptionist invoice visibility (latest issued invoice only): [2026-09-receptionist-latest-invoice.md](2026-09-receptionist-latest-invoice.md) (ADR 0001, 0005, **In progress**).
+
+Early check-in pulls the stay start to hotel today and charges the extra nights: [2026-10-early-check-in.md](2026-10-early-check-in.md) (**Implemented**).

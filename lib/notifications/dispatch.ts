@@ -13,6 +13,7 @@ import { toE164 } from '@/lib/notifications/e164'
 import { reportNotificationFailure } from '@/lib/notifications/notify-failure'
 import {
   managerEmails,
+  frontDeskPhones,
   managerPhones,
   shouldSendHotelEmailNotification,
   shouldSendHotelNotification,
@@ -142,7 +143,7 @@ export async function dispatchNotification<K extends NotificationEventKey>(input
   const whatsapp = buildWhatsAppTemplate(input.event, input.payload, hotelName || 'MOJO Apartments')
   const contacts =
     event.audience === 'staff'
-      ? await staffContacts(input.hotelId)
+      ? await staffContacts(input.hotelId, input.event)
       : await guestContacts(input.payload as GuestStayContact)
 
   await deliverChannels({
@@ -169,13 +170,19 @@ async function loadHotelName(hotelId: string): Promise<string> {
   }
 }
 
-async function staffContacts(hotelId: string): Promise<{
+async function staffContacts(
+  hotelId: string,
+  event: NotificationEventKey,
+): Promise<{
   phones: string[]
   emails: string[]
   emptySms: string
   emptyEmail: string
 }> {
-  const [phones, emails] = await Promise.all([managerPhones(hotelId), managerEmails(hotelId)])
+  const [phones, emails] = await Promise.all([
+    event === 'checkout_approaching' ? frontDeskPhones(hotelId) : managerPhones(hotelId),
+    managerEmails(hotelId),
+  ])
   return {
     phones: [...new Set(phones.map((phone) => toE164(phone)).filter((phone) => phone.length > 0))],
     emails: [

@@ -4,6 +4,11 @@ import {
   type GuestRequestHousekeepingTask,
 } from '@/lib/housekeeping/guest-task'
 import { notifyGuestRequestStatusChanged } from '@/lib/notifications/guest-requests'
+import { appendReservationEvent } from '@/lib/reservations/state-machine'
+import {
+  LATE_CHECKOUT_END_OF_DAY,
+  lateCheckoutUntilMinutes,
+} from '@/lib/cron/reservation-lifecycle-guards'
 
 interface GuestRequestRow {
   id: string
@@ -109,11 +114,37 @@ export async function fulfillGuestRequest(
   }
 
   if (request.request_type === 'late_checkout') {
-    const time = request.requested_time ?? request.note?.trim()
+    const requested = request.requested_time?.trim() || ''
+    const approvedUntil =
+      lateCheckoutUntilMinutes(requested) != null ? requested : LATE_CHECKOUT_END_OF_DAY
+    const { data: reservation } = await admin
+      .from('reservations')
+      .select('id')
+      .eq('guest_id', request.guest_id)
+      .eq('hotel_id', request.hotel_id)
+      .in('status', ['checked_in', 'overstay', 'checkout_in_progress'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (!reservation) {
+      return { error: 'No in-house stay found for this late checkout request.' }
+    }
+    const logged = await appendReservationEvent({
+      reservationId: reservation.id,
+      hotelId: request.hotel_id,
+      eventType: 'late_checkout_approved',
+      actorRole: 'staff',
+      payload: {
+        approvedUntil,
+        note: request.note?.trim() || 'Guest late checkout request',
+        guestRequestId: request.id,
+      },
+    })
+    if (!logged.success) {
+      return { error: logged.error ?? 'Could not approve late checkout.' }
+    }
     return {
-      detail: time
-        ? `Late checkout noted for ${time}. Please confirm at the front desk if needed.`
-        : 'Late checkout request received. The front desk will confirm your time.',
+      detail: `Late checkout approved until ${approvedUntil}. This does not add a night — use Extend stay if they remain overnight.`,
     }
   }
 

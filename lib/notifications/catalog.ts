@@ -73,8 +73,14 @@ export interface ReservationOverstayPayload {
 export interface GuestCheckoutNoticePayload extends GuestStayContact {
   guestName: string
   roomNumber: string | null
-  /** Hours before the 12:00 PM checkout. */
-  leadHours: 12 | 3
+  /** `eve` is noon the day before. `morning` is 6:00 AM on checkout day. */
+  lead: 'eve' | 'morning'
+}
+
+export interface CheckoutApproachingPayload {
+  guestName: string
+  roomNumber: string | null
+  lead: 'eve' | 'morning'
 }
 
 export interface NotificationPayloads {
@@ -86,6 +92,7 @@ export interface NotificationPayloads {
   housekeeping_clean_done: HousekeepingCleanDonePayload
   reservation_overstay: ReservationOverstayPayload
   guest_checkout_notice: GuestCheckoutNoticePayload
+  checkout_approaching: CheckoutApproachingPayload
 }
 
 export type NotificationEventKey = keyof NotificationPayloads
@@ -142,6 +149,12 @@ export const NOTIFICATION_CATALOG: {
   guest_checkout_notice: {
     key: 'guest_checkout_notice',
     audience: 'guest',
+    channels: ['sms', 'email'],
+    whatsapp: 'sms-only',
+  },
+  checkout_approaching: {
+    key: 'checkout_approaching',
+    audience: 'staff',
     channels: ['sms', 'email'],
     whatsapp: 'sms-only',
   },
@@ -358,16 +371,43 @@ export function renderGuestCheckoutNotice(
 ): { smsBody: string; email: StaffEmailContent } {
   const guestName = payload.guestName.trim()
   const room = payload.roomNumber ? `Room ${payload.roomNumber}` : 'Your room'
-  const when = payload.leadHours === 12 ? 'in 12 hours' : 'in 3 hours'
-  const line = `Checkout is 12:00 PM today (${when}).`
+  const when = payload.lead === 'eve' ? 'tomorrow' : 'today'
+  const line = `Checkout is 12:00 PM ${when}.`
+  const extend = 'To extend your stay, contact the manager or receptionist.'
 
   return {
-    smsBody: smsLine(`MOJO: Checkout reminder for ${guestName}`, room, line),
+    smsBody: smsLine(`MOJO: Checkout reminder for ${guestName}`, room, line, extend),
     email: {
       subject: `Checkout at 12:00 PM · ${hotelName}`,
       preview: line,
-      lines: [hotelName, guestName, room, line, 'Please be ready to leave by 12:00 PM.'],
+      lines: [hotelName, guestName, room, line, extend],
       footer: GUEST_EMAIL_FOOTER,
+    },
+  }
+}
+
+export function renderCheckoutApproaching(payload: CheckoutApproachingPayload): {
+  smsBody: string
+  email: StaffEmailContent
+} {
+  const guestName = payload.guestName.trim()
+  const room = smsRoom(payload.roomNumber)
+  const when = payload.lead === 'eve' ? 'tomorrow at 12:00 PM' : 'today at 12:00 PM'
+  const line = `${guestName} checks out ${when}.`
+
+  return {
+    smsBody: smsLine(
+      'MOJO: Checkout getting close',
+      `${guestName} · ${room}`,
+      line,
+      smsUrl('/manager/reservations'),
+    ),
+    email: {
+      subject: `Checkout getting close · ${guestName}`,
+      preview: line,
+      lines: [line, room],
+      actionUrl: appUrl('/manager/reservations'),
+      actionLabel: 'View reservations',
     },
   }
 }
@@ -425,6 +465,8 @@ export function renderCatalogNotification(
         payload as NotificationPayloads['guest_checkout_notice'],
         hotelName,
       )
+    case 'checkout_approaching':
+      return renderCheckoutApproaching(payload as NotificationPayloads['checkout_approaching'])
     default: {
       const unreachable: never = event
       throw new Error(`No catalog renderer for ${unreachable}`)

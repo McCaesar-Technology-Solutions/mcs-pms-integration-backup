@@ -1,29 +1,24 @@
 import { createAdminClient } from '@/lib/supabase/admin'
-import { hotelLocalMinutes, hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
+import { addDaysISO, hotelLocalMinutes, hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
 import { dispatchNotification } from '@/lib/notifications/dispatch'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
 
-/** Property checkout is 12:00 PM local. */
-export const CHECKOUT_LOCAL_MINUTES = 12 * 60
-
-export type CheckoutNoticeLead = 12 | 3
+/** Noon the day before checkout, or 6:00 AM on checkout day. */
+export type CheckoutNoticeLead = 'eve' | 'morning'
 
 /**
- * Which reminder is due for a guest departing today.
- * 12-hour notice: midnight until 9:00 AM. 3-hour notice: 9:00 AM until 12:00 PM.
+ * Eve window is noon through midnight the day before checkout.
+ * Morning window is 6:00 AM until noon on checkout day.
  */
-export function checkoutNoticeLead(
-  localMinutes: number,
-  checkoutMinutes = CHECKOUT_LOCAL_MINUTES,
-): CheckoutNoticeLead | null {
-  const twelve = checkoutMinutes - 12 * 60
-  const three = checkoutMinutes - 3 * 60
-  if (twelve >= 0 && localMinutes >= twelve && localMinutes < three) return 12
-  if (localMinutes >= three && localMinutes < checkoutMinutes) return 3
+export function checkoutNoticeLead(localMinutes: number): CheckoutNoticeLead | null {
+  if (localMinutes >= 12 * 60) return 'eve'
+  if (localMinutes >= 6 * 60) return 'morning'
   return null
 }
 
-type Admin = ReturnType<typeof createAdminClient>
+export function checkoutNoticeDepartureDate(today: string, lead: CheckoutNoticeLead): string {
+  return lead === 'eve' ? addDaysISO(today, 1) : today
+}
 
 export async function processCheckoutNotices(
   now = new Date(),
@@ -43,17 +38,34 @@ export async function processCheckoutNotices(
     }
 
     const today = hotelTodayISO(tz, now)
+    const departure = checkoutNoticeDepartureDate(today, lead)
     const { data: rows } = await admin
       .from('reservations')
       .select('id, guest_id, guest_name, guests(phone), rooms(number)')
       .eq('hotel_id', hotel.id)
       .eq('status', 'checked_in')
-      .eq('check_out', today)
+      .eq('check_out', departure)
 
     for (const row of rows ?? []) {
       const guest = row.guests as { phone?: string | null } | null
       const room = row.rooms as { number?: string | null } | null
       const phone = guest?.phone?.trim() || null
+      const roomNumber = room?.number ?? null
+
+      runNotifyTask(
+        dispatchNotification({
+          event: 'checkout_approaching',
+          hotelId: hotel.id,
+          entityId: `${row.id}:${lead}`,
+          payload: {
+            guestName: row.guest_name,
+            roomNumber,
+            lead,
+          },
+        }),
+        { templateKey: 'checkout_approaching', hotelId: hotel.id },
+      )
+
       if (!phone) {
         skipped++
         continue
@@ -68,8 +80,8 @@ export async function processCheckoutNotices(
             guestId: row.guest_id,
             phone,
             guestName: row.guest_name,
-            roomNumber: room?.number ?? null,
-            leadHours: lead,
+            roomNumber,
+            lead,
           },
         }),
         { templateKey: 'guest_checkout_notice', hotelId: hotel.id },

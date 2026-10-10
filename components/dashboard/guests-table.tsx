@@ -47,7 +47,7 @@ import { TablePagination } from '@/components/dashboard/table-pagination'
 import { hasPhoneNumber, guestPortalWhatsAppMessage, whatsAppHref } from '@/lib/phone'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import { toast } from 'sonner'
-import { addDaysISO } from '@/lib/hotel-time'
+import { addDaysISO, checkoutTimingLabel, confirmCheckoutLabel } from '@/lib/hotel-time'
 import { todayISO } from '@/lib/stays/helpers'
 import { canReduceStay, maxReduceCheckOut, minReduceCheckOut, statusAfterStayExtension } from '@/lib/reservations/lifecycle'
 import { shouldCollectAfterStayExtension } from '@/lib/billing/invoice-payments'
@@ -94,6 +94,8 @@ interface GuestsTableProps {
   serverPagination?: GuestsServerPagination
   initialStatus?: GuestDirectoryFilter | null
   hotelName?: string
+  checkOutTime?: string
+  timezone?: string
 }
 
 function occupancyClass(occupancy: GuestOccupancy) {
@@ -184,6 +186,8 @@ export function GuestsTable({
   serverPagination,
   initialStatus = null,
   hotelName = '',
+  checkOutTime = '11:00 AM',
+  timezone = 'Africa/Accra',
 }: GuestsTableProps) {
   const canErase = canEraseGuestData(staffRole)
   const router = useRouter()
@@ -794,6 +798,8 @@ export function GuestsTable({
               {!readOnly && selectedGuest.canCheckOut && (
                 <GuestCheckoutPanel
                   guest={selectedGuest}
+                  checkOutTime={checkOutTime}
+                  timezone={timezone}
                   onDone={() => {
                     setSelectedGuest(null)
                     router.refresh()
@@ -1366,11 +1372,25 @@ function GuestReduceStayPanel({
 
 function GuestCheckoutPanel({
   guest,
+  checkOutTime,
+  timezone,
   onDone,
 }: {
   guest: GuestRow
+  checkOutTime: string
+  timezone: string
   onDone: () => void
 }) {
+  const checkoutLabel = checkoutTimingLabel({
+    checkOutDate: guest.checkOut ?? '',
+    checkOutTime,
+    timezone,
+  })
+  const confirmLabel = confirmCheckoutLabel({
+    checkOutDate: guest.checkOut ?? '',
+    checkOutTime,
+    timezone,
+  })
   const [open, setOpen] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash')
   const [earlyCheckout, setEarlyCheckout] = useState(false)
@@ -1418,7 +1438,7 @@ function GuestCheckoutPanel({
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-action)] py-3 text-sm font-semibold text-white shadow-elevation-1"
       >
         <LogOut className="h-4 w-4" />
-        Check out guest
+        {checkoutLabel}
       </button>
     )
   }
@@ -1488,7 +1508,7 @@ function GuestCheckoutPanel({
           onClick={submit}
           className="flex-[2] rounded-lg bg-[var(--brand-action)] py-2 text-sm font-semibold text-white disabled:opacity-50"
         >
-          {pending ? 'Processing…' : 'Confirm check-out'}
+          {pending ? 'Processing…' : confirmLabel}
         </button>
       </div>
     </div>

@@ -32,16 +32,74 @@ describe('no-show guards', () => {
 describe('overstay guards', () => {
   const today = '2026-06-15'
 
-  it('does not mark overstay when late checkout approved', () => {
+  it('does not mark overstay when late checkout is approved for the departure day', () => {
     expect(
       shouldMarkOverstay({
         status: 'checked_in',
         departureDate: today,
         today,
         pastCheckoutTime: true,
+        nowMinutes: 18 * 60,
         events: [{ event_type: 'late_checkout_approved', created_at: today }],
       }),
     ).toBe(false)
+  })
+
+  it('does not mark overstay before a still-future approved time', () => {
+    expect(
+      shouldMarkOverstay({
+        status: 'checked_in',
+        departureDate: today,
+        today,
+        pastCheckoutTime: true,
+        nowMinutes: 13 * 60,
+        events: [
+          {
+            event_type: 'late_checkout_approved',
+            created_at: today,
+            payload: { approvedUntil: '2:00 PM' },
+          },
+        ],
+      }),
+    ).toBe(false)
+  })
+
+  it('marks overstay once the approved time has passed', () => {
+    expect(
+      shouldMarkOverstay({
+        status: 'checked_in',
+        departureDate: today,
+        today,
+        pastCheckoutTime: true,
+        nowMinutes: 15 * 60,
+        events: [
+          {
+            event_type: 'late_checkout_approved',
+            created_at: today,
+            payload: { approvedUntil: '2:00 PM' },
+          },
+        ],
+      }),
+    ).toBe(true)
+  })
+
+  it('marks overstay the next hotel day even if yesterday was approved', () => {
+    expect(
+      shouldMarkOverstay({
+        status: 'checked_in',
+        departureDate: '2026-06-14',
+        today,
+        pastCheckoutTime: true,
+        nowMinutes: 12 * 60,
+        events: [
+          {
+            event_type: 'late_checkout_approved',
+            created_at: '2026-06-14',
+            payload: { approvedUntil: '11:59 PM' },
+          },
+        ],
+      }),
+    ).toBe(true)
   })
 
   it('marks overstay when past checkout with no approval or checkout start', () => {

@@ -80,7 +80,7 @@ export const managerHelpTopics: HelpTopic[] = [
       'Early checkout still charges the full booked stay and does not refund unused nights. The room waits for the cleaning task, same as a normal checkout.',
       'Emergency checkout (owner/manager): one-shot release of the departing guest (balance left due, full stay owed) plus a real gap stay on the same room. Collect gap payment at normal checkout.',
       'Shorten stay returns unused nights from tomorrow onward; extra collected stays as credit until the owner refunds. Review receptionist requests in the reservation drawer, then approve or reject with a reason.',
-      'Approve late checkout on overstay if the guest needs more time.',
+      'Approve late checkout to waive overstay until a time today (or the end of today). It does not add a night — use Extend stay if they remain overnight.',
       'Record walkout only if they left without paying.',
     ],
     href: '/manager/reservations',
