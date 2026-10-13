@@ -197,6 +197,7 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       checkoutsRes,
       checkoutEveRes,
       checkinsRes,
+      lateArrivalsRes,
       complaintsRes,
       requestsRes,
       housekeepingRes,
@@ -243,6 +244,16 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
           .eq('hotel_id', hotelId)
           .in('status', [...ARRIVING_STATUSES])
           .eq('check_in', today)
+      : Promise.resolve({ data: [] }),
+    includeFrontDesk
+      ? supabase
+          .from('reservations')
+          .select('id, guest_name, check_in, check_out, status, rooms(number)')
+          .eq('hotel_id', hotelId)
+          .in('status', [...ARRIVING_STATUSES, 'no_show'])
+          .lt('check_in', today)
+          .gt('check_out', today)
+          .limit(12)
       : Promise.resolve({ data: [] }),
     supabase
       .from('complaints')
@@ -379,6 +390,20 @@ export async function fetchStaffAlerts(limit = 30): Promise<StaffAlert[]> {
       badgeHref: `${prefix}/reservations`,
       urgent: awaiting,
       sort: awaiting ? 1 : 5,
+    })
+  }
+
+  for (const res of lateArrivalsRes.data ?? []) {
+    const room = res.rooms as { number?: string } | null
+    items.push({
+      id: `ci-late-${res.id}`,
+      kind: 'checkin_today',
+      title: res.status === 'no_show' ? 'No-show — guest can still check in' : 'Late arrival — check in',
+      subtitle: `${res.guest_name}${room?.number ? ` · Room ${room.number}` : ''}`,
+      href: `${prefix}/reservations?open=${encodeURIComponent(res.id)}`,
+      badgeHref: `${prefix}/reservations`,
+      urgent: true,
+      sort: 1,
     })
   }
 

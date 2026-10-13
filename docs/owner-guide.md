@@ -154,12 +154,13 @@ Open a confirmed booking → **Collect payment before check-in**. This creates o
 
 ### Check in
 
-1. Open **Confirmed** / **Pre-arrival** → **Check in guest**.
+1. Open **Confirmed** / **Pre-arrival** → **Check in guest**. A **No-show** with nights left can check in on the same reservation.
 2. Phone required. Optional ID (Ghana Card, passport, or driver’s licence) for guest records — not used as invoice Tax ID.
 3. Tick **Include Ghana tax** when you need a GRA tax invoice.
-4. Stay invoice is created — collect in the dialog (full or partial; meet the check-in minimum unless waived).
-5. Share **portal link** or QR.
-6. If Hikvision is on, door access is queued automatically.
+4. If they arrive after the booked date, the stay starts today and missed nights come off the bill (check-out stays booked). Same-day arrivals are ordinary check-in. Auto no-show still runs on arrival day; arriving later recovers that booking. If the stay already ended, make a new reservation.
+5. Stay invoice is created — collect in the dialog (full or partial; meet the check-in minimum unless waived). Extra already collected stays as credit.
+6. Share **portal link** or QR.
+7. If Hikvision is on, door access is queued automatically.
 
 ### While in-house
 

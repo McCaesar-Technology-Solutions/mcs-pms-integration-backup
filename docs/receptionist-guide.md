@@ -92,6 +92,7 @@ Use Unpaid / Deposit paid / Paid / etc. to find balances before departure.
 |--------|------------|
 | **Provisional** | Hold — collect payment or cancel hold |
 | **Confirmed** / **Pre-arrival** | **Check in** |
+| **No-show** (still has remaining nights) | **Check in** — stay starts today; missed nights come off the bill |
 | **Checked in** | Extend, move room, or **Begin checkout** |
 | **Checkout in progress** | **Complete checkout** |
 | **Overstay** | Begin checkout urgently; approve late checkout if allowed |
@@ -105,14 +106,15 @@ Use Unpaid / Deposit paid / Paid / etc. to find balances before departure.
 
 ### Check in
 
-1. Open Confirmed / Pre-arrival → **Check in guest**.
+1. Open Confirmed / Pre-arrival → **Check in guest**. A **No-show** with nights left can also check in (same reservation — do not create a walk-in).
 2. Phone **required**. Optional ID (Ghana Card, passport, or driver’s licence) for guest records — not used as invoice Tax ID.
 3. Tick **Include Ghana tax** if the guest needs a GRA tax invoice.
 4. If the bill is not in the guest’s name, untick **Bill to person same as guest?** and enter the bill-to name.
-5. Stay invoice is created — **collect payment** in the dialog (pay before enter). You must record payment; you cannot issue an unpaid stay invoice.
-6. Give **portal link** or **QR**.
-7. Room should show **Occupied**.
-8. Door access queues automatically if Hikvision is on.
+5. If they arrive after the booked date, the stay starts today, missed nights come off the bill, and check-out stays as booked. Same-day late arrivals are ordinary check-in. If the booked stay already ended, make a new reservation.
+6. Stay invoice is created — **collect payment** in the dialog (pay before enter). You must record payment; you cannot issue an unpaid stay invoice. Extra already collected stays as credit.
+7. Give **portal link** or **QR**.
+8. Room should show **Occupied**.
+9. Door access queues automatically if Hikvision is on.
 
 You can also **Collect payment before check-in** on a confirmed booking.
 
@@ -153,7 +155,7 @@ Payment for the stay is taken **at check-in**. Checkout is departure + remaining
 
 ### Cancel / no-show
 
-- Only **Confirmed** / pre-arrival (never checked-in).
+- Only **Confirmed** / pre-arrival (never checked-in). Auto no-show still runs on arrival day. If they show up later with nights left, **Check in** on that reservation instead of a walk-in.
 - No payment collected → confirm cancel.
 - With payment collected → **Forfeit deposit** (you can) or **Refund deposit** (call owner).
 - Blocked if unpaid folio / invoice remains.

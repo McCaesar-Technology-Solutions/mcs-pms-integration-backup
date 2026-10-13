@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canCancelReservationStatus,
+  canCheckIn,
   canExtendStay,
   canMoveStayRoom,
   canReduceStay,
@@ -64,6 +65,16 @@ describe('reservation lifecycle groupings', () => {
     expect(isVoidedReservationStatus('no_show')).toBe(true)
     expect(isVoidedReservationStatus('released')).toBe(true)
     expect(isVoidedReservationStatus('confirmed')).toBe(false)
+  })
+
+  it('allows check-in from confirmed, pre-arrival, and no-show', () => {
+    expect(canCheckIn('confirmed')).toBe(true)
+    expect(canCheckIn('pre_arrival')).toBe(true)
+    expect(canCheckIn('no_show')).toBe(true)
+    expect(canCheckIn('checked_in')).toBe(false)
+    expect(canCheckIn('cancelled')).toBe(false)
+    expect(getAvailableActions('no_show', 'receptionist')).toContain('check_in')
+    expect(getAvailableActions('no_show', 'staff')).toContain('check_in')
   })
 
   it('allows cancellation from pipeline statuses before check-in', () => {
@@ -197,6 +208,8 @@ describe('reservation transition table', () => {
     expect(getTransitionDef('checked_in', 'checkout_in_progress')?.eventType).toBe('checkout_initiated')
     expect(getTransitionDef('confirmed', 'no_show')?.eventType).toBe('marked_no_show')
     expect(getTransitionDef('confirmed', 'no_show')?.requiredRole).toBe('staff')
+    expect(getTransitionDef('no_show', 'checked_in')?.eventType).toBe('checked_in')
+    expect(getTransitionDef('no_show', 'checked_in')?.requiredRole).toBe('staff')
     expect(getTransitionDef('checked_in', 'walkout')?.eventType).toBe('walkout_detected')
     expect(getTransitionDef('checked_in', 'dispute_hold')?.eventType).toBe('dispute_hold_started')
     expect(getTransitionDef('checkout_in_progress', 'dispute_hold')?.eventType).toBe('dispute_hold_started')

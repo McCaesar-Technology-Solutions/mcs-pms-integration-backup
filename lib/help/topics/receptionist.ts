@@ -38,9 +38,10 @@ export const receptionistHelpTopics: HelpTopic[] = [
     title: 'Check in a guest',
     summary: 'Turn a confirmed booking into an in-house stay and generate the stay invoice.',
     steps: [
-      'Open Reservations and find a Confirmed or Pre-arrival booking.',
+      'Open Reservations and find a Confirmed or Pre-arrival booking. A No-show with nights left can also check in.',
       'Tap Check in guest — phone number is required.',
       'If they arrive before the booked date, the stay starts today, extra nights are added at the room rate, and the previous guest must already be checked out.',
+      'If they arrive after the booked date, the stay starts today, missed nights come off the bill, and check-out stays as booked. Do not walk-in a second booking. If the stay already ended, make a new reservation.',
       'Optional: enter Ghana Card, passport, or driver’s licence for guest records (invoice Tax ID is always GHA-728071939-8 when taxed).',
       'A stay invoice is created automatically (pay before enter) — collect payment in the dialog. You cannot leave it unpaid.',
       'If the bill is not in the guest’s name, untick Bill to person same as guest and enter the bill-to name.',
@@ -49,7 +50,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
     ],
     href: '/receptionist/reservations',
     hrefLabel: 'Open reservations',
-    keywords: ['arrival', 'check in', 'check-in', 'portal', 'qr', 'ghana card', 'passport', 'licence', 'tax id'],
+    keywords: ['arrival', 'check in', 'check-in', 'late', 'no-show', 'portal', 'qr', 'ghana card', 'passport', 'licence', 'tax id'],
     pathPrefixes: ['/receptionist/reservations', '/receptionist/guests'],
   },
   {
@@ -188,6 +189,7 @@ export const receptionistHelpTopics: HelpTopic[] = [
       'Only for Confirmed or Pre-arrival bookings — not checked-in guests.',
       'If a deposit was collected, choose forfeit (you can) or refund (owner only).',
       'Tap Mark no-show on the reservation.',
+      'If they show up later with nights left, Check in on that reservation — missed nights come off the bill.',
       'If the guest is in-house, use Check out instead — never cancel or no-show.',
     ],
     href: '/receptionist/reservations',

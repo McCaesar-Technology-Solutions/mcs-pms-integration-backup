@@ -135,7 +135,7 @@ export function isHistorical(status: string | null | undefined): boolean {
 }
 
 export function canCheckIn(status: string | null | undefined): boolean {
-  return status === 'confirmed' || status === 'pre_arrival'
+  return status === 'confirmed' || status === 'pre_arrival' || status === 'no_show'
 }
 
 export function canCheckOut(status: string | null | undefined): boolean {
@@ -291,7 +291,7 @@ export function getAvailableActions(
       }
       break
     case 'no_show':
-      if (role !== 'guest') actions.push('release_no_show_room')
+      if (role !== 'guest') actions.push('check_in', 'release_no_show_room')
       break
     case 'checkout_in_progress':
       actions.push('complete_checkout', 'extend_stay', 'reduce_stay', 'change_room', 'record_walkout')

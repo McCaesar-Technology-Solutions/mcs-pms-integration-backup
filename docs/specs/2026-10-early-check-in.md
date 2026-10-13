@@ -17,7 +17,7 @@ Early check-in means the booked arrival is after hotel today (property timezone)
 3. **Money:** Recompute the room charge with the reservation’s stored rate (`nightly`, or weekly/monthly prorated the same way as a new booking). Extra nights are the difference. Tax follows the existing stay-invoice path. The client does not send a total.
 4. **Access:** Door credential `valid_from` is the new check-in date.
 
-Arrival on hotel today or later than booked (late) does not change dates or add nights.
+Arrival on hotel today does not change dates or add nights. Arrival after the booked date is late check-in ([2026-10-late-check-in.md](2026-10-late-check-in.md)).
 
 ## Out of scope
 

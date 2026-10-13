@@ -6,9 +6,13 @@ import {
   folioChargesWithoutOverstayFee,
   hasActiveOverstayCharge,
   isOverstayFeeCharge,
+  NO_SHOW_CHARGE_EVENT,
+  NO_SHOW_CHARGE_REVERSED_EVENT,
+  NO_SHOW_FEE_DESCRIPTION,
   OVERSTAY_CHARGE_EVENT,
   OVERSTAY_CHARGE_REVERSED_EVENT,
   OVERSTAY_FEE_DESCRIPTION,
+  reverseNoShowChargeOnLateCheckIn,
   reverseOverstayChargeOnExtend,
 } from '@/lib/reservations/lifecycle-charges'
 import { noTaxInvoice } from '@/lib/tax'
@@ -195,5 +199,55 @@ describe('overstay fee on stay extension', () => {
         guestId: 'g1',
       }),
     ).resolves.toEqual({ reversed: false, amount: 0 })
+  })
+})
+
+describe('no-show charge on late check-in', () => {
+  it('deletes the unbilled no-show fee and records a reversal', async () => {
+    const deletedIds: string[][] = []
+    const inserted: Array<Record<string, unknown>> = []
+
+    const admin = {
+      from: (table: string) => {
+        if (table === 'guest_charges') {
+          return {
+            select: () => thenable([
+              { id: 'chg-1', amount: 200, description: NO_SHOW_FEE_DESCRIPTION },
+            ]),
+            delete: () => ({
+              in: async (_col: string, ids: string[]) => {
+                deletedIds.push(ids)
+                return { error: null }
+              },
+            }),
+          }
+        }
+        if (table === 'reservation_events') {
+          return {
+            select: () => thenable([{ event_type: NO_SHOW_CHARGE_EVENT }]),
+            insert: async (payload: Record<string, unknown>) => {
+              inserted.push(payload)
+              return { error: null }
+            },
+          }
+        }
+        throw new Error(table)
+      },
+    }
+
+    const result = await reverseNoShowChargeOnLateCheckIn(admin as never, {
+      hotelId: 'h1',
+      reservationId: 'r1',
+      guestId: 'g1',
+      actorId: 'staff-1',
+    })
+
+    expect(result).toEqual({ reversed: true, amount: 200 })
+    expect(deletedIds).toEqual([['chg-1']])
+    expect(inserted[0]).toMatchObject({
+      reservation_id: 'r1',
+      event_type: NO_SHOW_CHARGE_REVERSED_EVENT,
+      payload: { amount: 200, source: 'late_check_in' },
+    })
   })
 })

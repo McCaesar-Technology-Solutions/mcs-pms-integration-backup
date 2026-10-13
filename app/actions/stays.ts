@@ -36,6 +36,14 @@ import {
   pulledForwardInvoiceStart,
   roomStillOccupied,
 } from '@/lib/reservations/early-check-in'
+import {
+  isLateCheckIn,
+  LATE_CHECK_IN_NO_SHOW_ENDED_ERROR,
+  lateCheckInEndedError,
+  lateCheckInOccupiedError,
+  lateCheckInQuote,
+  pushedForwardInvoiceStart,
+} from '@/lib/reservations/late-check-in'
 import { computeDiscountAmount } from '@/lib/billing/discount'
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
@@ -59,7 +67,7 @@ import { canCheckIn, canCheckOut, canExtendStay, canMoveStayRoom, canReduceStay,
 import { LATE_CHECKOUT_END_OF_DAY, lateCheckoutUntilMinutes } from '@/lib/cron/reservation-lifecycle-guards'
 import { validateCheckoutBalance, validateCheckoutPaymentAmount } from '@/lib/reservations/checkout-validation'
 import { applyStayPaymentWaterfall } from '@/lib/billing/apply-stay-payment'
-import { reverseOverstayChargeOnExtend } from '@/lib/reservations/lifecycle-charges'
+import { reverseNoShowChargeOnLateCheckIn, reverseOverstayChargeOnExtend } from '@/lib/reservations/lifecycle-charges'
 import { invoiceBalanceDue, stayCreditAfterShorten } from '@/lib/billing/invoice-payments'
 import { runNotifyTask } from '@/lib/notifications/notify-task'
 import {
@@ -387,7 +395,7 @@ export async function checkInStay(
 
   if (!reservation) return { success: false, error: 'Reservation not found.' }
   if (!canCheckIn(reservation.status)) {
-    return { success: false, error: 'Only confirmed or pre-arrival reservations can be checked in.' }
+    return { success: false, error: 'Only confirmed, pre-arrival, or recoverable no-show reservations can be checked in.' }
   }
   if (!reservation.room_id) return { success: false, error: 'Reservation has no room assigned.' }
 
@@ -419,9 +427,28 @@ export async function checkInStay(
     weeklyRate,
     monthlyRate,
   })
-  const effectiveCheckIn = earlyQuote?.effectiveCheckIn ?? reservation.check_in
+  // In-house enrollment (`quiet`) keeps the recorded past arrival; do not treat it as a late arrival.
+  const lateQuote = opts?.quiet
+    ? null
+    : lateCheckInQuote({
+        bookedCheckIn: reservation.check_in,
+        checkOut: reservation.check_out,
+        hotelToday,
+        rateType,
+        nightlyRate,
+        weeklyRate,
+        monthlyRate,
+      })
+  if (!opts?.quiet && isLateCheckIn(reservation.check_in, hotelToday) && !lateQuote) {
+    return { success: false, error: lateCheckInEndedError(reservation.check_out) }
+  }
+  if (reservation.status === 'no_show' && !lateQuote) {
+    return { success: false, error: LATE_CHECK_IN_NO_SHOW_ENDED_ERROR }
+  }
+  const dateQuote = earlyQuote ?? lateQuote
+  const effectiveCheckIn = dateQuote?.effectiveCheckIn ?? reservation.check_in
 
-  if (earlyQuote) {
+  if (dateQuote) {
     const { data: occupying } = await admin
       .from('reservations')
       .select('status, guest_name')
@@ -432,7 +459,12 @@ export async function checkInStay(
       .limit(1)
     const stillInRoom = occupying?.[0]
     if (stillInRoom && roomStillOccupied([stillInRoom.status])) {
-      return { success: false, error: earlyCheckInOccupiedError(stillInRoom.guest_name) }
+      return {
+        success: false,
+        error: earlyQuote
+          ? earlyCheckInOccupiedError(stillInRoom.guest_name)
+          : lateCheckInOccupiedError(stillInRoom.guest_name),
+      }
     }
   }
 
@@ -557,17 +589,19 @@ export async function checkInStay(
     await storeGuestPortalPin(guestId, portalPin)
   }
 
+  const checkInTotal = dateQuote?.newTotal
   const { error: resError } = await admin
     .from('reservations')
     .update({
       guest_id: guestId,
       guest_name: guestName,
-      ...(earlyQuote
+      ...(reservation.status === 'no_show' ? { room_held_until: null } : {}),
+      ...(dateQuote && checkInTotal != null
         ? {
             check_in: stayCheckIn,
-            total_amount: earlyQuote.newTotal,
+            total_amount: checkInTotal,
             discount_amount: computeDiscountAmount(
-              earlyQuote.newTotal,
+              checkInTotal,
               reservation.discount_type,
               reservation.discount_value,
             ),
@@ -619,7 +653,10 @@ export async function checkInStay(
       .from('reservations')
       .update({
         guest_id: guestWasCreated ? reservation.guest_id : guestId,
-        ...(earlyQuote
+        ...(reservation.status === 'no_show'
+          ? { room_held_until: reservation.room_held_until ?? null }
+          : {}),
+        ...(dateQuote
           ? {
               check_in: reservation.check_in,
               total_amount: reservation.total_amount,
@@ -655,10 +692,10 @@ export async function checkInStay(
     guestName,
     roomNumber: roomRow?.number ?? null,
     reservationId,
-    amount: earlyQuote?.addedAmount ?? null,
+    amount: earlyQuote?.addedAmount ?? lateQuote?.removedAmount ?? null,
   })
-  if (earlyQuote) {
-    putAmountChange(checkInAuditDetails, 'total', earlyQuote.previousTotal, earlyQuote.newTotal)
+  if (dateQuote) {
+    putAmountChange(checkInAuditDetails, 'total', dateQuote.previousTotal, dateQuote.newTotal)
   }
   void writeAuditLog({
     hotelId: profile.hotel_id,
@@ -672,6 +709,8 @@ export async function checkInStay(
       ? `${guestName} registered in house${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${stayCheckIn} → ${reservation.check_out})`
       : earlyQuote
         ? `${guestName} checked in early${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${reservation.check_in} moved to ${stayCheckIn}, +${earlyQuote.extraNights} night${earlyQuote.extraNights === 1 ? '' : 's'}, through ${reservation.check_out})`
+        : lateQuote
+          ? `${guestName} checked in late${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${reservation.check_in} moved to ${stayCheckIn}, −${lateQuote.droppedNights} night${lateQuote.droppedNights === 1 ? '' : 's'}, through ${reservation.check_out})`
         : `${guestName} checked in${roomRow?.number ? ` — Room ${roomRow.number}` : ''} (${stayCheckIn} → ${reservation.check_out})`,
   })
 
@@ -699,7 +738,16 @@ export async function checkInStay(
       : 'cash'
   ) as PaymentMethod
 
-  if (earlyQuote) {
+  if (lateQuote) {
+    await reverseNoShowChargeOnLateCheckIn(admin, {
+      hotelId: profile.hotel_id,
+      reservationId,
+      guestId,
+      actorId: userId,
+    })
+  }
+
+  if (earlyQuote || lateQuote) {
     const { data: priorInvoices } = await admin
       .from('invoices')
       .select('id, billing_period_start')
@@ -707,7 +755,9 @@ export async function checkInStay(
       .eq('hotel_id', profile.hotel_id)
       .order('billing_period_start', { ascending: true })
     const firstInvoice = priorInvoices?.[0]
-    const nextStart = pulledForwardInvoiceStart(firstInvoice?.billing_period_start, stayCheckIn)
+    const nextStart = earlyQuote
+      ? pulledForwardInvoiceStart(firstInvoice?.billing_period_start, stayCheckIn)
+      : pushedForwardInvoiceStart(firstInvoice?.billing_period_start, stayCheckIn)
     if (firstInvoice && nextStart) {
       await admin.from('invoices').update({ billing_period_start: nextStart }).eq('id', firstInvoice.id)
     }
@@ -720,12 +770,12 @@ export async function checkInStay(
         guest_id: guestId,
         guest_name: guestName,
         check_in: stayCheckIn,
-        total_amount: earlyQuote ? earlyQuote.newTotal : reservation.total_amount,
-        discount_amount: earlyQuote
-          ? computeDiscountAmount(earlyQuote.newTotal, reservation.discount_type, reservation.discount_value)
+        total_amount: dateQuote ? dateQuote.newTotal : reservation.total_amount,
+        discount_amount: dateQuote
+          ? computeDiscountAmount(dateQuote.newTotal, reservation.discount_type, reservation.discount_value)
           : reservation.discount_amount,
       },
-      repriceIssued: Boolean(earlyQuote),
+      repriceIssued: Boolean(dateQuote),
       paymentMethod,
       markAsPaid: false,
       includeTax: parsed.data.includeTax === true,
@@ -736,9 +786,15 @@ export async function checkInStay(
     })
     invoiceId = issued.invoiceId
     invoicePreview = issued.invoicePreview
+    if (dateQuote) {
+      await refreshPreCheckoutPaymentStatus(admin, reservationId)
+    }
     // Ensure Billing / reservation lists pick up the new stay invoice.
     revalidateStayViews()
   } catch (err) {
+    if (dateQuote) {
+      await refreshPreCheckoutPaymentStatus(admin, reservationId)
+    }
     invoiceError = err instanceof Error ? err.message : 'Could not create stay invoice.'
     void writeAuditLog({
       hotelId: profile.hotel_id,

@@ -85,6 +85,13 @@ export const ALLOWED_TRANSITIONS: Partial<
       sideEffects: ['inventory', 'hold-timer', 'notifications', 'channel'],
     },
   },
+  no_show: {
+    checked_in: {
+      eventType: 'checked_in',
+      requiredRole: 'staff',
+      sideEffects: ['folio', 'room-status', 'notifications'],
+    },
+  },
   checked_in: {
     checkout_in_progress: {
       eventType: 'checkout_initiated',

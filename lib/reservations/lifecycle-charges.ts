@@ -26,10 +26,16 @@ export interface ChargeableReservation {
   amount_paid?: number | null
 }
 
-const NO_SHOW_CHARGE_EVENT = 'no_show_charge_posted'
+export const NO_SHOW_CHARGE_EVENT = 'no_show_charge_posted'
+export const NO_SHOW_CHARGE_REVERSED_EVENT = 'no_show_charge_reversed'
+export const NO_SHOW_FEE_DESCRIPTION = 'No-show charge'
 export const OVERSTAY_CHARGE_EVENT = 'overstay_charge_posted'
 export const OVERSTAY_CHARGE_REVERSED_EVENT = 'overstay_charge_reversed'
 export const OVERSTAY_FEE_DESCRIPTION = 'Overstay fee (extra night)'
+
+export function isNoShowFeeCharge(charge: { description: string }): boolean {
+  return charge.description === NO_SHOW_FEE_DESCRIPTION
+}
 
 export function isOverstayFeeCharge(charge: { description: string }): boolean {
   return charge.description === OVERSTAY_FEE_DESCRIPTION
@@ -224,7 +230,7 @@ export async function applyNoShowCharge(
       hotel_id: reservation.hotel_id,
       guest_id: reservation.guest_id,
       reservation_id: reservation.id,
-      description: 'No-show charge',
+      description: NO_SHOW_FEE_DESCRIPTION,
       amount,
       charge_type: 'room',
       posted_by: actorId ?? null,
@@ -255,6 +261,67 @@ export async function applyNoShowCharge(
   })
 
   return { posted: true, amount }
+}
+
+export async function reverseNoShowChargeOnLateCheckIn(
+  admin: SupabaseClient,
+  input: {
+    hotelId: string
+    reservationId: string
+    guestId?: string | null
+    actorId?: string | null
+  },
+): Promise<{ reversed: boolean; amount: number }> {
+  let amount = 0
+
+  if (input.guestId) {
+    const { data: charges } = await admin
+      .from('guest_charges')
+      .select('id, amount, description')
+      .eq('hotel_id', input.hotelId)
+      .eq('guest_id', input.guestId)
+      .eq('reservation_id', input.reservationId)
+      .eq('description', NO_SHOW_FEE_DESCRIPTION)
+      .is('invoice_id', null)
+
+    const toRemove = (charges ?? []).filter(isNoShowFeeCharge)
+    amount = round2(toRemove.reduce((sum, row) => sum + Number(row.amount), 0))
+    if (toRemove.length) {
+      await admin
+        .from('guest_charges')
+        .delete()
+        .in(
+          'id',
+          toRemove.map((row) => row.id),
+        )
+    }
+  }
+
+  const { data: events } = await admin
+    .from('reservation_events')
+    .select('event_type')
+    .eq('reservation_id', input.reservationId)
+    .in('event_type', [NO_SHOW_CHARGE_EVENT, NO_SHOW_CHARGE_REVERSED_EVENT])
+    .order('created_at', { ascending: false })
+    .limit(1)
+
+  const hadActive = events?.[0]?.event_type === NO_SHOW_CHARGE_EVENT
+  if (!hadActive && amount <= 0) {
+    return { reversed: false, amount: 0 }
+  }
+
+  await admin.from('reservation_events').insert({
+    reservation_id: input.reservationId,
+    hotel_id: input.hotelId,
+    event_type: NO_SHOW_CHARGE_REVERSED_EVENT,
+    from_status: 'no_show',
+    to_status: 'checked_in',
+    actor_id: input.actorId ?? null,
+    actor_role: input.actorId ? 'staff' : 'system',
+    payload: { amount, source: 'late_check_in' },
+  })
+
+  return { reversed: true, amount }
 }
 
 export async function applyOverstayCharge(

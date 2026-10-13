@@ -118,6 +118,8 @@ Owners configure hold timers and automated jobs under **Settings → Reservation
 
 Phone required → optional ID (Ghana Card, passport, or driver’s licence) → optional **Include Ghana tax** → stay invoice created → collect payment (you may leave unpaid) → share portal link / QR → room **Occupied**. Door access queues if Hikvision is enabled.
 
+If they arrive after the booked date, check-in starts the stay today and drops missed nights (check-out stays booked). Recover a **No-show** the same way when nights remain; do not walk-in a second booking. If the booked window already ended, make a new reservation. Extra already collected stays as credit.
+
 ### While in-house
 
 - **Extend stay**, **Shorten stay**, **Move room**, **Edit** (confirmed only). Receptionist shorten-stay requests appear in the reservation drawer: review the requested date, then **Approve & shorten stay** or reject with a reason. Approval rechecks the stay and updates invoices, credit, access, and total; before approval, nothing financial changes.

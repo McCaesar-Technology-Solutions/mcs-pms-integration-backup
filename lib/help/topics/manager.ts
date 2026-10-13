@@ -154,6 +154,7 @@ export const managerHelpTopics: HelpTopic[] = [
     steps: [
       'Open a confirmed booking → Collect payment before check-in (creates/refreshes the stay invoice).',
       'Or check in first — walk-in / check-in now also creates the stay invoice (optional Include Ghana tax on the form) and opens collect.',
+      'If they arrive after the booked date, Check in on that reservation (including a No-show with nights left). Missed nights come off the bill; do not walk-in a second booking.',
       'Already in house without an invoice? Guests → open guest → Generate stay invoice & collect (uses check-in dates).',
       'Apply % or fixed guest discounts before tax when creating/editing a booking or refreshing the invoice. You may post current-stay folio discount credits; prior-stay charges are excluded. Reception cannot.',
       'You can issue stay invoices unpaid (balance due) or create ad-hoc bills from Billing. Reception records payment when issuing.',
@@ -176,6 +177,8 @@ export const managerHelpTopics: HelpTopic[] = [
       'whatsapp',
       'void',
       'extension',
+      'late',
+      'no-show',
       'print original',
     ],
     pathPrefixes: ['/manager/invoices', '/manager/reservations'],

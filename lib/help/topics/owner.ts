@@ -224,7 +224,7 @@ export const ownerHelpTopics: HelpTopic[] = [
       'Settings → Property → Reservation lifecycle.',
       'Enable lifecycle v2 to run cron jobs (hold expiry, no-show, overstay, etc.).',
       'Set check-in payment minimum — percent (default 50%), fixed ₵, first night, or none. Reception must collect at least this before the guest enters; you and managers can waive.',
-      'Set no-show charge policy, hold durations, and archive delay.',
+      'Set no-show charge policy, hold durations, and archive delay. Auto no-show still runs on arrival day; if the guest shows up later with nights left, staff check in on that reservation and missed nights come off the bill.',
       'Staff checkout always uses the state machine; crons are optional automation.',
     ],
     href: '/owner/settings',

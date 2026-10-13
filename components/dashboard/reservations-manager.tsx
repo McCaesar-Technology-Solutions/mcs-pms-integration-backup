@@ -83,6 +83,7 @@ import {
 import type { RoomOption } from '@/lib/data/dashboard'
 import { addDaysISO, checkoutTimingLabel, confirmCheckoutLabel, hotelTodayISO } from '@/lib/hotel-time'
 import { earlyCheckInQuote } from '@/lib/reservations/early-check-in'
+import { lateCheckInQuote } from '@/lib/reservations/late-check-in'
 import {
   defaultEmergencyGapCheckOut,
   maxEmergencyGapCheckOut,
@@ -975,6 +976,15 @@ function ReservationDrawer({
     weeklyRate: reservation.weeklyRate,
     monthlyRate: reservation.monthlyRate,
   })
+  const lateArrival = lateCheckInQuote({
+    bookedCheckIn: reservation.checkInDate,
+    checkOut: reservation.checkOutDate,
+    hotelToday: hotelTodayISO(timezone),
+    rateType: reservation.rateType,
+    nightlyRate: reservation.nightlyRate,
+    weeklyRate: reservation.weeklyRate,
+    monthlyRate: reservation.monthlyRate,
+  })
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   const [checkingOut, setCheckingOut] = useState(false)
@@ -1388,7 +1398,9 @@ function ReservationDrawer({
     reservation.checkInDate <= today
   const canCancel = canCancelReservationStatus(reservation.status)
   const canEdit = canUpdateReservationFields(reservation.status)
-  const canCheckInNow = canCheckIn(reservation.status)
+  const canCheckInNow =
+    canCheckIn(reservation.status) &&
+    (reservation.status !== 'no_show' || Boolean(lateArrival))
   const canExtendNow = canExtendStay(reservation.status)
   const canReduceNow = canReduceStay(
     reservation.status,
@@ -1858,7 +1870,6 @@ function ReservationDrawer({
             reservation.status !== 'post_stay' &&
             reservation.status !== 'archived' &&
             reservation.status !== 'cancelled' &&
-            reservation.status !== 'no_show' &&
             reservation.status !== 'released' && (
             <div className="space-y-2">
               {canEdit && !checkingIn && !editing && (
@@ -2148,6 +2159,14 @@ function ReservationDrawer({
                       ), adding {earlyArrival.extraNights} night
                       {earlyArrival.extraNights === 1 ? '' : 's'} ({formatGhs(earlyArrival.addedAmount)}
                       ). Check-out stays {reservation.checkOutDate}. The previous guest must already be checked out.
+                    </p>
+                  )}
+                  {lateArrival && (
+                    <p className="text-sm text-foreground">
+                      This guest is late. The stay starts today ({lateArrival.effectiveCheckIn}
+                      ), dropping {lateArrival.droppedNights} night
+                      {lateArrival.droppedNights === 1 ? '' : 's'} ({formatGhs(lateArrival.removedAmount)}
+                      ). Check-out stays {reservation.checkOutDate}. Extra already collected stays as credit.
                     </p>
                   )}
                   <div className="flex gap-2">
