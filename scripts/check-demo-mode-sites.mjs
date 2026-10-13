@@ -32,6 +32,8 @@ function isAllowed(rel) {
   if (rel === 'lib/property-context.tsx') return true
   if (rel === 'lib/monitoring/sentry-init-options.ts') return true
   if (rel === 'lib/monitoring/sentry.ts') return true
+  if (rel === 'components/pwa/service-worker-register.tsx') return true
+  if (rel === 'lib/pwa/desktop-install.ts') return true
   if (rel === 'app/actions/demo.ts') return true
   if (rel === 'app/actions/auth.ts') return true
   if (rel === 'app/api/ready/route.ts') return true
