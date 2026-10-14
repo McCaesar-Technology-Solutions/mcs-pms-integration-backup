@@ -74,6 +74,7 @@ export const ownerHelpTopics: HelpTopic[] = [
       'Open Billing → find leftovers, walkouts, partials, refunds, and mistaken paid flags. Staff can void a mistaken desk payment; you are notified on this dashboard. Refunds (real money back) stay owner-only.',
       'If a stay was marked paid without collecting, open the invoice → Void mistaken desk payment. The same bill goes back to unpaid so the desk can collect. Use refund only when money actually left (Paystack).',
       'Tax is optional on issue — check Include Ghana tax for GRA tax invoices.',
+      'On Billing, Edit details corrects the guest name, bill-to, due date, and Include VAT & GRA levies. The total is recalculated; money already collected stays.',
       'Download PDF or WhatsApp invoices for guests or GRA filing. After an extension, print the original stay invoice from Stay invoices on the reservation or guest card — it is not rewritten.',
     ],
     href: '/owner/billing',

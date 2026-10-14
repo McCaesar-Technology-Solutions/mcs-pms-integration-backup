@@ -39,7 +39,7 @@ The owner assigns you to properties. If you manage more than one, use the sideba
 | Access | `/manager/access` | Unlock, cards, staff access, attendance |
 | Housekeeping | `/manager/housekeeping` | Full cleaning board |
 | Complaints | `/manager/complaints` | Assign technicians and close work |
-| Billing | `/manager/invoices` | Issue invoices, record payments, print / WhatsApp |
+| Billing | `/manager/invoices` | Issue invoices, correct name, due date, and VAT/GRA, record payments, print / WhatsApp |
 | Expenses | `/manager/expenses` | Log operating costs and pending bills |
 | Payroll | `/manager/payroll` | Prepare **draft** pay runs |
 | Guest portal | `/manager/dashboard#guest-portal` | Portal copy, rules, requests |

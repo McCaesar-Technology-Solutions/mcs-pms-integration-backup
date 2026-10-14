@@ -23,3 +23,5 @@ Early check-in pulls the stay start to hotel today and charges the extra nights:
 
 Late check-in pulls the stay start to hotel today and drops missed nights: [2026-10-late-check-in.md](2026-10-late-check-in.md) (**Implemented**).
 
+Managers and owners can correct an invoice’s name, due date, and VAT/GRA flag: [2026-10-invoice-corrections.md](2026-10-invoice-corrections.md) (**Implemented**).
+

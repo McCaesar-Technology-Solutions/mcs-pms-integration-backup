@@ -158,6 +158,7 @@ export const managerHelpTopics: HelpTopic[] = [
       'Already in house without an invoice? Guests → open guest → Generate stay invoice & collect (uses check-in dates).',
       'Apply % or fixed guest discounts before tax when creating/editing a booking or refreshing the invoice. You may post current-stay folio discount credits; prior-stay charges are excluded. Reception cannot.',
       'You can issue stay invoices unpaid (balance due) or create ad-hoc bills from Billing. Reception records payment when issuing.',
+      'On Billing, Edit details corrects the guest name, bill-to, due date, and Include VAT & GRA levies. The total is recalculated; money already collected stays.',
       'Tax is optional on issue/refresh — check Include Ghana tax when you need VAT & GRA levies (Tax ID GHA-728071939-8).',
       'Guest ID (Ghana Card, passport, or driver’s licence) remains optional on the guest record and is not the invoice Tax ID.',
       'Record full or partial payments at the desk; the check-in minimum is configured under Settings → Reservation lifecycle (ask the owner to change it). Waive the minimum for channel prepaid or approved exceptions. You can void a mistaken paid flag (the owner sees it on their dashboard). Refunds stay owner-only. WhatsApp or print the PDF.',

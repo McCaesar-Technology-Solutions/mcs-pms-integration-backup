@@ -19,7 +19,9 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { allocateInvoiceNumber } from '@/lib/invoices/numbering'
 import {
   computeInvoiceTaxesWithOption,
+  invoiceHasTaxBreakdown,
   parseTaxSnapshot,
+  resolveInvoiceTaxRates,
   taxSnapshotFromRates,
 } from '@/lib/tax'
 import { resolveInvoiceTaxId } from '@/lib/billing/ghana-card'
@@ -53,6 +55,10 @@ import {
   visibleStayInvoices,
 } from '@/lib/billing/stay-periods'
 import { resolveBillToName } from '@/lib/billing/bill-to'
+import {
+  canCorrectInvoiceDetails,
+  planInvoiceCorrection,
+} from '@/lib/billing/invoice-correction'
 import { computeDiscountAmount, normalizeDiscountType } from '@/lib/billing/discount'
 import { syncReservationPaymentFromInvoice } from '@/lib/billing/reservation-payment'
 import { applyStayPayment, applyStayPaymentWaterfall, findStayInvoicesForReservation } from '@/lib/billing/apply-stay-payment'
@@ -1613,6 +1619,157 @@ export async function createManualInvoice(
   })
 
   if (error) return { success: false, error: error.message }
+
+  revalidateBilling()
+  return { success: true }
+}
+
+const updateInvoiceDetailsSchema = z.object({
+  invoiceId: z.string().uuid(),
+  guestName: z.string().trim().min(2, 'Enter the guest name.').max(120),
+  billToSameAsGuest: z.boolean(),
+  billToName: z.string().max(120).optional().or(z.literal('')),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a due date.'),
+  includeTax: z.boolean(),
+})
+
+export async function updateInvoiceDetails(
+  input: z.infer<typeof updateInvoiceDetailsSchema>,
+): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
+  const parsed = updateInvoiceDetailsSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid input.' }
+  }
+
+  const profile = await requireManualInvoiceStaff()
+  if (!profile?.hotel_id || !canCorrectInvoiceDetails(profile.role)) {
+    return { success: false, error: 'Not authorized.' }
+  }
+
+  const admin = createAdminClient()
+  const { data: invoice, error: loadError } = await admin
+    .from('invoices')
+    .select(
+      'id, hotel_id, reservation_id, guest_name, bill_to_name, subtotal, discount_amount, vat_amount, nhil_amount, getfund_amount, covid_levy_amount, elevy_amount, tourism_levy_amount, tax_snapshot, guest_tax_id, total_amount, amount_paid, payment_status, due_at',
+    )
+    .eq('id', parsed.data.invoiceId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (loadError || !invoice) {
+    return { success: false, error: 'Invoice not found.' }
+  }
+
+  const billTo = resolveBillToName({
+    guestName: parsed.data.guestName,
+    billToSameAsGuest: parsed.data.billToSameAsGuest,
+    billToName: parsed.data.billToName,
+  })
+  if (!billTo.ok) return { success: false, error: billTo.error }
+
+  const currentlyIncludesTax = Boolean(
+    invoice.guest_tax_id ||
+      invoiceHasTaxBreakdown({
+        nhil_amount: invoice.nhil_amount,
+        getfund_amount: invoice.getfund_amount,
+        covid_levy_amount: invoice.covid_levy_amount,
+        vat_amount: invoice.vat_amount,
+        elevy_amount: invoice.elevy_amount,
+        tourism_levy_amount: invoice.tourism_levy_amount,
+      }),
+  )
+
+  const { vatMode, rates: hotelRates } = await getHotelTaxConfig(profile.hotel_id)
+  const resolved = resolveInvoiceTaxRates(invoice.tax_snapshot, hotelRates)
+  const subtotal = Number(invoice.subtotal ?? 0)
+  const plan = planInvoiceCorrection({
+    paymentStatus: invoice.payment_status,
+    subtotal,
+    totalAmount: Number(invoice.total_amount ?? 0),
+    amountPaid: Number(invoice.amount_paid ?? 0),
+    includeTax: parsed.data.includeTax,
+    currentlyIncludesTax,
+    dueDate: parsed.data.dueDate,
+    today: new Date().toISOString().slice(0, 10),
+    vatMode,
+    rates: resolved.rates,
+    vatBase: resolved.vatBase,
+    existingTaxes: {
+      subtotal,
+      nhil: Number(invoice.nhil_amount ?? 0),
+      getfund: Number(invoice.getfund_amount ?? 0),
+      covid: Number(invoice.covid_levy_amount ?? 0),
+      vat: Number(invoice.vat_amount ?? 0),
+      elevy: Number(invoice.elevy_amount ?? 0),
+      tourism: Number(invoice.tourism_levy_amount ?? 0),
+      total: Number(invoice.total_amount ?? 0),
+    },
+  })
+  if (!plan.ok) return { success: false, error: plan.error }
+
+  const now = new Date().toISOString()
+  const taxChanged = parsed.data.includeTax !== currentlyIncludesTax
+  const guestName = parsed.data.guestName.trim()
+  const patch = {
+    guest_name: guestName,
+    bill_to_name: billTo.value,
+    due_at: `${parsed.data.dueDate}T12:00:00.000Z`,
+    payment_status: plan.paymentStatus,
+    ...(plan.paidAt === 'keep' ? {} : { paid_at: plan.paidAt === 'set' ? now : null }),
+    ...(taxChanged
+      ? {
+          subtotal: plan.taxes.subtotal,
+          nhil_amount: plan.taxes.nhil,
+          getfund_amount: plan.taxes.getfund,
+          covid_levy_amount: plan.taxes.covid,
+          vat_amount: plan.taxes.vat,
+          elevy_amount: plan.taxes.elevy,
+          tourism_levy_amount: plan.taxes.tourism,
+          total_amount: plan.taxes.total,
+          guest_tax_id: resolveInvoiceTaxId(parsed.data.includeTax),
+          ...(!invoice.tax_snapshot ? { tax_snapshot: resolved.snapshot } : {}),
+        }
+      : {}),
+  }
+
+  const { error: updateError } = await admin
+    .from('invoices')
+    .update(patch)
+    .eq('id', invoice.id)
+    .eq('hotel_id', profile.hotel_id)
+  if (updateError) return { success: false, error: updateError.message }
+
+  if (
+    invoice.reservation_id &&
+    (taxChanged || plan.paymentStatus !== invoice.payment_status)
+  ) {
+    await syncReservationPaymentFromInvoice(admin, invoice.reservation_id)
+  }
+
+  const details = moneyAuditContext({
+    actorRole: profile.role,
+    guestName,
+    invoiceId: invoice.id,
+    reservationId: invoice.reservation_id,
+    amount: plan.taxes.total,
+  })
+  details.includeTax = parsed.data.includeTax
+  details.guestNameBefore = invoice.guest_name
+  details.dueDate = parsed.data.dueDate
+  putAmountChange(details, 'total', Number(invoice.total_amount ?? 0), plan.taxes.total)
+
+  await writeAuditLog({
+    hotelId: profile.hotel_id,
+    actorId: profile.id,
+    actorName: profile.name,
+    entityType: 'invoice',
+    entityId: invoice.id,
+    action: 'invoice_details_corrected',
+    summary: `Corrected invoice for ${guestName}`,
+    details,
+  })
 
   revalidateBilling()
   return { success: true }

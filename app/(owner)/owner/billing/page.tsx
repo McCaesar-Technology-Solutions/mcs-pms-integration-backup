@@ -29,7 +29,7 @@ export default async function BillingPage({
       <PageHeader
         badge="Finance"
         title="Billing & Invoices"
-        description="Manage invoices, reconcile payments, and monitor revenue collection."
+        description="Manage invoices, correct the guest name, due date, and VAT/GRA, reconcile payments, and monitor revenue collection."
       />
 
       <PageTabShell

@@ -52,7 +52,7 @@ Grouped in the sidebar as **Operations** and **Finance & admin**.
 | Access | `/owner/access` | Hikvision: Today · Guests · Staff · Attendance · Setup |
 | Housekeeping | `/owner/housekeeping` | Full cleaning board |
 | Complaints | `/owner/complaints` | Log + **read-only** lifecycle (managers assign/close) |
-| Billing | `/owner/billing` | Invoices, pay, refund, ledger |
+| Billing | `/owner/billing` | Invoices, correct name, due date, and VAT/GRA, pay, refund, ledger |
 | Expenses | `/owner/expenses` | Property expenses |
 | Payroll | `/owner/payroll` | Pay runs, commissions, payslips |
 | Inventory | `/owner/inventory` | Stock + delete + link to expense |

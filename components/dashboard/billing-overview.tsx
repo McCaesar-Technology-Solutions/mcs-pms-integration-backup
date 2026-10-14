@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Copy, Download, MessageCircle, Plus, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
-import { createManualInvoice, recordInvoicePayment, recordPartialInvoicePayment, refundInvoicePayment, voidMistakenInvoicePayment } from '@/app/actions/invoices'
+import { createManualInvoice, recordInvoicePayment, recordPartialInvoicePayment, refundInvoicePayment, updateInvoiceDetails, voidMistakenInvoicePayment } from '@/app/actions/invoices'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
 import { initiateStaffPayment } from '@/app/actions/payments'
-import { invoiceBalanceDue } from '@/lib/billing/invoice-payments'
+import { invoiceBalanceDue, stayCreditAfterShorten } from '@/lib/billing/invoice-payments'
 import { BulkActionBar } from '@/components/dashboard/bulk-action-bar'
 import { BulkSelectCheckbox } from '@/components/dashboard/bulk-select-checkbox'
 import { TablePagination } from '@/components/dashboard/table-pagination'
@@ -24,6 +24,7 @@ import {
   formatTaxPercent,
   invoiceHasTaxBreakdown,
   parseTaxSnapshot,
+  parseVatBase,
   type HotelTaxRates,
   type VatMode,
 } from '@/lib/tax'
@@ -195,6 +196,12 @@ export function BillingOverview({
   const [newIncludeTax, setNewIncludeTax] = useState(false)
   const [newBillToSameAsGuest, setNewBillToSameAsGuest] = useState(true)
   const [newBillToName, setNewBillToName] = useState('')
+  const [editingDetails, setEditingDetails] = useState(false)
+  const [editGuestName, setEditGuestName] = useState('')
+  const [editBillToSame, setEditBillToSame] = useState(true)
+  const [editBillToName, setEditBillToName] = useState('')
+  const [editDueDate, setEditDueDate] = useState('')
+  const [editIncludeTax, setEditIncludeTax] = useState(false)
   const [partialAmount, setPartialAmount] = useState('')
   const [partialMethod, setPartialMethod] = useState<PaymentMethod>('cash')
   const [voidReason, setVoidReason] = useState('')
@@ -350,6 +357,36 @@ export function BillingOverview({
     })
   }
 
+  function openEditDetails(invoice: InvoiceWithRoom) {
+    setEditGuestName(invoice.guest_name)
+    setEditBillToSame(!invoice.bill_to_name?.trim())
+    setEditBillToName(invoice.bill_to_name?.trim() ?? '')
+    setEditDueDate((invoice.due_at ?? invoice.issued_at ?? '').slice(0, 10))
+    setEditIncludeTax(invoiceHasTaxBreakdown(invoice) || Boolean(invoice.guest_tax_id))
+    setEditingDetails(true)
+  }
+
+  function submitEditDetails(invoice: InvoiceWithRoom) {
+    startTransition(async () => {
+      const result = await updateInvoiceDetails({
+        invoiceId: invoice.id,
+        guestName: editGuestName,
+        billToSameAsGuest: editBillToSame,
+        billToName: editBillToSame ? undefined : editBillToName,
+        dueDate: editDueDate,
+        includeTax: editIncludeTax,
+      })
+      if (result.success) {
+        toast.success('Invoice updated')
+        setEditingDetails(false)
+        setDetail(null)
+        router.refresh()
+      } else {
+        toast.error(result.error)
+      }
+    })
+  }
+
   function markPaid(inv: InvoiceWithRoom) {
     startTransition(async () => {
       const result = await recordInvoicePayment(inv.id, inv.payment_method ?? undefined)
@@ -402,6 +439,7 @@ export function BillingOverview({
   function closeDetail() {
     setConfirmVoid(false)
     setVoidReason('')
+    setEditingDetails(false)
     setDetail(null)
   }
 
@@ -793,6 +831,98 @@ export function BillingOverview({
                   </div>
                 )}
               </div>
+
+              {allowCreateInvoice && detail.payment_status !== 'refunded' && (
+                editingDetails ? (
+                  <div className="space-y-3 rounded-xl surface-inset p-4">
+                    <p className="text-xs font-medium text-muted-foreground">Edit details</p>
+                    <div>
+                      <label className="text-sm font-semibold" htmlFor="edit-guest-name">Guest name</label>
+                      <input
+                        id="edit-guest-name"
+                        value={editGuestName}
+                        onChange={(e) => setEditGuestName(e.target.value)}
+                        className={`${APP_FIELD_CLASS} mt-1`}
+                      />
+                    </div>
+                    <BillToFields
+                      guestName={editGuestName}
+                      sameAsGuest={editBillToSame}
+                      onSameAsGuestChange={setEditBillToSame}
+                      billToName={editBillToName}
+                      onBillToNameChange={setEditBillToName}
+                    />
+                    <div>
+                      <label className="text-sm font-semibold" htmlFor="edit-due-date">Due date</label>
+                      <input
+                        id="edit-due-date"
+                        type="date"
+                        value={editDueDate}
+                        onChange={(e) => setEditDueDate(e.target.value)}
+                        className={`${APP_FIELD_CLASS} mt-1`}
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={editIncludeTax}
+                        onChange={(e) => setEditIncludeTax(e.target.checked)}
+                      />
+                      Include VAT &amp; GRA levies
+                    </label>
+                    {(() => {
+                      const taxedNow =
+                        invoiceHasTaxBreakdown(detail) || Boolean(detail.guest_tax_id)
+                      const nextTotal =
+                        editIncludeTax === taxedNow
+                          ? Number(detail.total_amount ?? 0)
+                          : computeInvoiceTaxesWithOption(
+                              Number(detail.subtotal ?? 0),
+                              vatMode,
+                              editIncludeTax,
+                              parseTaxSnapshot(detail.tax_snapshot) ?? previewRates,
+                              parseVatBase(detail.tax_snapshot),
+                            ).total
+                      const credit = stayCreditAfterShorten(
+                        nextTotal,
+                        Number(detail.amount_paid ?? 0),
+                      )
+                      return (
+                        <p className="text-xs text-muted-foreground">
+                          New total {money(nextTotal)}. Collected {money(detail.amount_paid ?? 0)} stays.
+                          {credit > 0 ? ` Credit ${money(credit)}.` : ''}
+                        </p>
+                      )
+                    })()}
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => submitEditDetails(detail)}
+                        className="app-btn app-btn-primary flex-1"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => setEditingDetails(false)}
+                        className="app-btn app-btn-secondary flex-1"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openEditDetails(detail)}
+                    className="app-btn w-full"
+                  >
+                    Edit details
+                  </button>
+                )
+              )}
 
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="surface-inset rounded-xl p-3">
