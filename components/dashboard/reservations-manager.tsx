@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { ChevronRight, LogIn, LogOut, Plus, Receipt, Search, X, XCircle, CalendarPlus, CalendarMinus, ArrowRightLeft, UserX, Pencil, Unlock, Siren } from 'lucide-react'
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
+import { TaxPreviewLines } from '@/components/dashboard/tax-preview-lines'
 import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
 import { StayHistorySplitPanel } from '@/components/dashboard/stay-history-split-panel'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
@@ -90,7 +91,7 @@ import {
 } from '@/lib/reservations/emergency-gap'
 import type { OccupancySpan } from '@/lib/data/occupancy'
 import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
-import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
+import { PAYMENT_METHOD_LABELS, type HotelTaxRates, type VatMode } from '@/lib/tax'
 import { calculateStayTotal, rateTypeLabel } from '@/lib/pricing/stay-totals'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import {
@@ -216,6 +217,8 @@ interface ReservationsManagerProps {
   hotelName?: string
   checkOutTime?: string
   timezone?: string
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
 }
 
 function isSecuredReservationPayment(res: Reservation): boolean {
@@ -241,6 +244,8 @@ export function ReservationsManager({
   hotelName = '',
   checkOutTime = '11:00 AM',
   timezone = 'Africa/Accra',
+  vatMode = 'exclusive',
+  taxRates,
   serverPagination,
   onlinePaymentsEnabled = false,
 }: ReservationsManagerProps) {
@@ -793,6 +798,8 @@ export function ReservationsManager({
           onCheckoutInvoice={openStayInvoice}
           checkOutTime={checkOutTime}
           timezone={timezone}
+          vatMode={vatMode}
+          taxRates={taxRates}
         />
       )}
 
@@ -804,6 +811,8 @@ export function ReservationsManager({
           reservationId={checkoutInvoice.reservationId}
           mode={checkoutInvoice.mode}
           requireMinimumBeforeClose={checkoutInvoice.requireMinimumBeforeClose}
+          vatMode={vatMode}
+          taxRates={taxRates}
           onClose={() => {
             setCheckoutInvoice(null)
             setSelectedId(null)
@@ -827,6 +836,8 @@ export function ReservationsManager({
             router.refresh()
           }}
           onCheckoutInvoice={openStayInvoice}
+          vatMode={vatMode}
+          taxRates={taxRates}
         />
       )}
     </>
@@ -930,6 +941,8 @@ interface ReservationDrawerProps {
   onGuestRequestHandled?: () => void
   checkOutTime?: string
   timezone?: string
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
 }
 
 const PAYMENT_METHODS: PaymentMethod[] = [
@@ -956,6 +969,8 @@ function ReservationDrawer({
   onGuestRequestHandled,
   checkOutTime = '11:00 AM',
   timezone = 'Africa/Accra',
+  vatMode = 'exclusive',
+  taxRates,
 }: ReservationDrawerProps) {
   const checkoutLabel = checkoutTimingLabel({
     checkOutDate: reservation.checkOutDate,
@@ -1378,6 +1393,19 @@ function ReservationDrawer({
 
   const balance = reservation.balanceDue
   const stayInvoiceRows = reservation.stayInvoices ?? []
+  const splitBills = stayInvoiceRows.length > 1
+  const taxableStay = Math.max(
+    0,
+    reservation.totalPrice -
+      (canApplyGuestDiscount(staffRole)
+        ? computeDiscountAmount(
+            reservation.totalPrice,
+            issueDiscountType,
+            Number(issueDiscountValue || 0),
+          )
+        : (reservation.discountAmount ?? 0)),
+  )
+  const taxPreviewAmount = splitBills ? balance : taxableStay
   const hasStayInvoice = stayInvoiceRows.length > 0 || Boolean(reservation.invoiceId)
   const hasCollectedDeposit = reservation.paidAmount > 0.009
   const canRefundDeposit = staffRole === 'owner'
@@ -1676,6 +1704,13 @@ function ReservationDrawer({
                   />
                   Include Ghana tax
                 </label>
+                <TaxPreviewLines
+                  amount={taxPreviewAmount}
+                  includeTax={includeTax}
+                  vatMode={vatMode}
+                  taxRates={taxRates}
+                  splitBills={splitBills}
+                />
                 <BillToFields
                   guestName={reservation.guestName}
                   sameAsGuest={billToSameAsGuest}
@@ -2146,6 +2181,18 @@ function ReservationDrawer({
                       </span>
                     </span>
                   </label>
+                  <TaxPreviewLines
+                    amount={Math.max(
+                      0,
+                      taxPreviewAmount +
+                        (earlyArrival?.addedAmount ?? 0) -
+                        (lateArrival?.removedAmount ?? 0),
+                    )}
+                    includeTax={includeTax}
+                    vatMode={vatMode}
+                    taxRates={taxRates}
+                    splitBills={splitBills}
+                  />
                   <BillToFields
                     guestName={guestName}
                     sameAsGuest={billToSameAsGuest}
@@ -2984,6 +3031,13 @@ function ReservationDrawer({
                     />
                     Include VAT &amp; GRA levies on invoice refresh
                   </label>
+                  <TaxPreviewLines
+                    amount={taxPreviewAmount}
+                    includeTax={includeTax}
+                    vatMode={vatMode}
+                    taxRates={taxRates}
+                    splitBills={splitBills}
+                  />
                   <BillToFields
                     guestName={reservation.guestName}
                     sameAsGuest={billToSameAsGuest}
@@ -3271,6 +3325,8 @@ interface ReservationFormModalProps {
       requireMinimumBeforeClose?: boolean
     },
   ) => void
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
 }
 
 function ReservationFormModal({
@@ -3281,6 +3337,8 @@ function ReservationFormModal({
   onClose,
   onDone,
   onCheckoutInvoice,
+  vatMode = 'exclusive',
+  taxRates,
 }: ReservationFormModalProps) {
   const canDiscount = canApplyGuestDiscount(staffRole)
   const today = new Date().toISOString().slice(0, 10)
@@ -3700,6 +3758,18 @@ function ReservationFormModal({
                 </span>
               </span>
             </label>
+            <TaxPreviewLines
+              amount={Math.max(
+                0,
+                total -
+                  (canDiscount
+                    ? computeDiscountAmount(total, discountType, Number(discountValue || 0))
+                    : 0),
+              )}
+              includeTax={includeTax}
+              vatMode={vatMode}
+              taxRates={taxRates}
+            />
             <BillToFields
               guestName={guestName}
               sameAsGuest={billToSameAsGuest}

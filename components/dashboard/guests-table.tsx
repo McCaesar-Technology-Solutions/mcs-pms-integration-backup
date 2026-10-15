@@ -39,6 +39,7 @@ import {
 } from '@/app/actions/guest-privacy'
 import { issueStayInvoice } from '@/app/actions/invoices'
 import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-dialog'
+import { TaxPreviewLines } from '@/components/dashboard/tax-preview-lines'
 import { StayInvoicesList } from '@/components/dashboard/stay-invoices-list'
 import { StayHistorySplitPanel } from '@/components/dashboard/stay-history-split-panel'
 import { GuestFolioPanel } from '@/components/dashboard/guest-folio-panel'
@@ -51,7 +52,7 @@ import { addDaysISO, checkoutTimingLabel, confirmCheckoutLabel } from '@/lib/hot
 import { todayISO } from '@/lib/stays/helpers'
 import { canReduceStay, maxReduceCheckOut, minReduceCheckOut, statusAfterStayExtension } from '@/lib/reservations/lifecycle'
 import { shouldCollectAfterStayExtension } from '@/lib/billing/invoice-payments'
-import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
+import { PAYMENT_METHOD_LABELS, type HotelTaxRates, type VatMode } from '@/lib/tax'
 import { BillToFields } from '@/components/dashboard/bill-to-fields'
 import { APP_FIELD_CLASS, FormField } from '@/components/ui/form-field'
 import {
@@ -96,6 +97,8 @@ interface GuestsTableProps {
   hotelName?: string
   checkOutTime?: string
   timezone?: string
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
 }
 
 function occupancyClass(occupancy: GuestOccupancy) {
@@ -188,6 +191,8 @@ export function GuestsTable({
   hotelName = '',
   checkOutTime = '11:00 AM',
   timezone = 'Africa/Accra',
+  vatMode = 'exclusive',
+  taxRates,
 }: GuestsTableProps) {
   const canErase = canEraseGuestData(staffRole)
   const router = useRouter()
@@ -711,6 +716,8 @@ export function GuestsTable({
               {!readOnly && selectedGuest.isInHouse && selectedGuest.reservationId && (
                 <GuestStayInvoicePanel
                   guest={selectedGuest}
+                  vatMode={vatMode}
+                  taxRates={taxRates}
                   onIssued={(invoiceId, preview, mode) => {
                     setStayInvoice({
                       id: invoiceId,
@@ -800,6 +807,8 @@ export function GuestsTable({
                   guest={selectedGuest}
                   checkOutTime={checkOutTime}
                   timezone={timezone}
+                  vatMode={vatMode}
+                  taxRates={taxRates}
                   onDone={() => {
                     setSelectedGuest(null)
                     router.refresh()
@@ -844,6 +853,8 @@ export function GuestsTable({
           requireMinimumBeforeClose={
             (stayInvoice.mode ?? 'collect') === 'collect' && staffRole === 'receptionist'
           }
+          vatMode={vatMode}
+          taxRates={taxRates}
           onClose={() => {
             setStayInvoice(null)
             router.refresh()
@@ -857,9 +868,13 @@ export function GuestsTable({
 
 function GuestStayInvoicePanel({
   guest,
+  vatMode,
+  taxRates,
   onIssued,
 }: {
   guest: GuestRow
+  vatMode: VatMode
+  taxRates?: HotelTaxRates
   onIssued: (
     invoiceId: string,
     preview?: InvoiceExportRow,
@@ -929,6 +944,17 @@ function GuestStayInvoicePanel({
         />
         Include VAT &amp; GRA levies
       </label>
+      <TaxPreviewLines
+        amount={
+          (guest.stayInvoices?.length ?? 0) > 1
+            ? (guest.stayInvoices ?? []).reduce((sum, row) => sum + row.balanceDue, 0)
+            : (guest.stayChargeAmount ?? 0)
+        }
+        includeTax={includeTax}
+        vatMode={vatMode}
+        taxRates={taxRates}
+        splitBills={(guest.stayInvoices?.length ?? 0) > 1}
+      />
       <BillToFields
         guestName={guest.name}
         sameAsGuest={billToSameAsGuest}
@@ -1374,11 +1400,15 @@ function GuestCheckoutPanel({
   guest,
   checkOutTime,
   timezone,
+  vatMode,
+  taxRates,
   onDone,
 }: {
   guest: GuestRow
   checkOutTime: string
   timezone: string
+  vatMode: VatMode
+  taxRates?: HotelTaxRates
   onDone: () => void
 }) {
   const checkoutLabel = checkoutTimingLabel({
@@ -1459,6 +1489,17 @@ function GuestCheckoutPanel({
         />
         Include VAT &amp; GRA levies on invoice refresh
       </label>
+      <TaxPreviewLines
+        amount={
+          (guest.stayInvoices?.length ?? 0) > 1
+            ? (guest.stayInvoices ?? []).reduce((sum, row) => sum + row.balanceDue, 0)
+            : (guest.stayChargeAmount ?? 0)
+        }
+        includeTax={includeTax}
+        vatMode={vatMode}
+        taxRates={taxRates}
+        splitBills={(guest.stayInvoices?.length ?? 0) > 1}
+      />
       <BillToFields
         guestName={guest.name}
         sameAsGuest={billToSameAsGuest}

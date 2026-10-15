@@ -129,6 +129,7 @@ async function mapGuestRows(
         portalPin: await revealStoredPortalPin(guest.portal_pin),
         reservationId: derived.reservationId,
         invoiceBillToName: null as string | null,
+        stayChargeAmount: stayChargeFor(byGuest.get(guest.id) ?? [], derived.reservationId),
         stayInvoices: [] as GuestRow['stayInvoices'],
         isInHouse: derived.isInHouse,
         canCheckOut: derived.canCheckOut,
@@ -138,6 +139,13 @@ async function mapGuestRows(
   )
 
   return attachInvoiceBillTo(supabase, hotelId, sortGuestDirectory(rows), role)
+}
+
+function stayChargeFor(reservations: DbReservation[], reservationId: string | null): number {
+  if (!reservationId) return 0
+  const stay = reservations.find((row) => row.id === reservationId)
+  if (!stay) return 0
+  return Math.max(0, Number(stay.total_amount ?? 0) - Number(stay.discount_amount ?? 0))
 }
 
 async function attachInvoiceBillTo(

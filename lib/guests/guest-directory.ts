@@ -118,6 +118,8 @@ export interface GuestRow {
   reservationId: string | null
   /** Bill-to name on the stay invoice when it differs from the guest. */
   invoiceBillToName: string | null
+  /** Room charge after discount for the current stay. Preview only. */
+  stayChargeAmount?: number
   /** Original stay plus each unique extension invoice for the current reservation. */
   stayInvoices?: StayInvoiceSummary[]
   isInHouse: boolean

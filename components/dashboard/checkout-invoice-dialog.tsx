@@ -12,6 +12,7 @@ import {
   updateDeskPaymentMethod,
 } from '@/app/actions/invoices'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
+import { TaxPreviewLines } from '@/components/dashboard/tax-preview-lines'
 import { StayPaymentHistoryList } from '@/components/dashboard/stay-payment-history-list'
 import type { StayPaymentHistoryRow } from '@/lib/data/stay-payment-history'
 import { InvoiceWhatsAppShare } from '@/components/dashboard/invoice-whatsapp-share'
@@ -19,7 +20,7 @@ import { stayInvoicePeriodDates } from '@/components/dashboard/stay-invoices-lis
 import { CenteredModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/centered-modal'
 import { APP_FIELD_CLASS } from '@/components/ui/form-field'
 import { downloadInvoicePdf, printInvoicePdf } from '@/lib/export/invoice-pdf'
-import { invoiceHasTaxBreakdown, DESK_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/lib/tax'
+import { invoiceHasTaxBreakdown, DESK_PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type HotelTaxRates, type VatMode } from '@/lib/tax'
 import { displayBillToName } from '@/lib/billing/bill-to'
 import { invoiceProductLabel } from '@/lib/invoices/product-label'
 import type { ExportHotelInfo, InvoiceExportRow } from '@/lib/export/types'
@@ -40,6 +41,8 @@ interface CheckoutInvoiceDialogProps {
   reservationId?: string
   /** When true, reception cannot dismiss until check-in minimum is met (or manager waives). */
   requireMinimumBeforeClose?: boolean
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
   onClose: () => void
   onSettled?: () => void
 }
@@ -65,6 +68,8 @@ export function CheckoutInvoiceDialog({
   mode = 'view',
   reservationId,
   requireMinimumBeforeClose = false,
+  vatMode = 'exclusive',
+  taxRates,
   onClose,
   onSettled,
 }: CheckoutInvoiceDialogProps) {
@@ -668,6 +673,13 @@ export function CheckoutInvoiceDialog({
                     </span>
                   </span>
                 </label>
+                <TaxPreviewLines
+                  amount={stayInvoices.length > 1 ? formBalanceDue : (invoice?.subtotal ?? 0)}
+                  includeTax={includeTax && !taxLockedOn}
+                  vatMode={vatMode}
+                  taxRates={taxRates}
+                  splitBills={stayInvoices.length > 1}
+                />
                 {canWaiveMinimum && (
                   <label className="flex items-start gap-2 text-sm text-amber-950">
                     <input

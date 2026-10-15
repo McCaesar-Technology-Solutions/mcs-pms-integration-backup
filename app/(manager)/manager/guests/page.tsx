@@ -4,7 +4,8 @@ import { WalkInCheckInCta } from '@/components/guest/walk-in-check-in-cta'
 import { RegisterInHouseGuestCta } from '@/components/guest/register-in-house-guest'
 import { PropertyPortalQrPanel } from '@/components/guest/property-portal-qr-panel'
 import { getGuestsPage, parseGuestDirectoryFilter } from '@/lib/data/guests'
-import { getActiveHotelCheckoutClock, getActiveHotelName } from '@/lib/data/settings'
+import { getActiveHotelCheckoutClock, getActiveHotelName, getHotelExportInfo, getHotelTaxRates } from '@/lib/data/settings'
+import { getProfile } from '@/lib/auth/get-profile'
 import { parsePageParam } from '@/lib/data/pagination'
 
 export default async function ManagerGuestsPage({
@@ -15,10 +16,13 @@ export default async function ManagerGuestsPage({
   const { q, open, page: pageParam, status: statusParam } = await searchParams
   const page = parsePageParam(pageParam)
   const status = parseGuestDirectoryFilter(statusParam)
-  const [guestsPage, hotelName, checkoutClock] = await Promise.all([
+  const profile = await getProfile()
+  const [guestsPage, hotelName, checkoutClock, hotelExport, taxRates] = await Promise.all([
     getGuestsPage({ page, search: q, status }),
     getActiveHotelName(),
     getActiveHotelCheckoutClock(),
+    getHotelExportInfo(),
+    profile?.hotel_id ? getHotelTaxRates(profile.hotel_id) : Promise.resolve(undefined),
   ])
 
   return (
@@ -29,7 +33,7 @@ export default async function ManagerGuestsPage({
         description="In-house stays first, then past guests. Loyalty (first stay, returning, VIP) is separate from occupancy."
       />
       <PropertyPortalQrPanel />
-      <RegisterInHouseGuestCta />
+      <RegisterInHouseGuestCta vatMode={hotelExport?.vatMode ?? 'exclusive'} taxRates={taxRates} />
       <WalkInCheckInCta reservationsHref="/manager/reservations" />
       <GuestsTable
         guests={guestsPage.guests}
@@ -46,6 +50,8 @@ export default async function ManagerGuestsPage({
         hotelName={hotelName}
         checkOutTime={checkoutClock.checkOutTime}
         timezone={checkoutClock.timezone}
+        vatMode={hotelExport?.vatMode ?? 'exclusive'}
+        taxRates={taxRates}
       />
     </div>
   )

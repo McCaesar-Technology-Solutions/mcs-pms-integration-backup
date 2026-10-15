@@ -8,6 +8,7 @@ import { CheckoutInvoiceDialog } from '@/components/dashboard/checkout-invoice-d
 import { PortalLinkPanel } from '@/components/dashboard/portal-link-panel'
 import { FormField, APP_FIELD_CLASS } from '@/components/ui/form-field'
 import { BillToFields } from '@/components/dashboard/bill-to-fields'
+import { TaxPreviewLines } from '@/components/dashboard/tax-preview-lines'
 import {
   GuestIdDocumentFields,
   useGuestIdDocumentFields,
@@ -21,6 +22,7 @@ import {
   ModalHeader,
 } from '@/components/ui/centered-modal'
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import type { HotelTaxRates, VatMode } from '@/lib/tax'
 import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import { phoneSchema } from '@/lib/phone'
 
@@ -43,7 +45,13 @@ function addDaysISO(iso: string, days: number) {
   return d.toISOString().slice(0, 10)
 }
 
-export function RegisterInHouseGuestCta() {
+export function RegisterInHouseGuestCta({
+  vatMode = 'exclusive',
+  taxRates,
+}: {
+  vatMode?: VatMode
+  taxRates?: HotelTaxRates
+}) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -68,12 +76,26 @@ export function RegisterInHouseGuestCta() {
           </button>
         </div>
       </div>
-      {open && <RegisterInHouseGuestModal onClose={() => setOpen(false)} />}
+      {open && (
+        <RegisterInHouseGuestModal
+          vatMode={vatMode}
+          taxRates={taxRates}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   )
 }
 
-function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
+function RegisterInHouseGuestModal({
+  vatMode,
+  taxRates,
+  onClose,
+}: {
+  vatMode: VatMode
+  taxRates?: HotelTaxRates
+  onClose: () => void
+}) {
   const router = useRouter()
   const today = todayISO()
   const [pending, startTransition] = useTransition()
@@ -301,6 +323,8 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
             initialInvoice={collectInvoice.preview}
             reservationId={collectInvoice.reservationId}
             mode="collect"
+            vatMode={vatMode}
+            taxRates={taxRates}
             onClose={() => setCollectInvoice(null)}
             onSettled={() => router.refresh()}
           />
@@ -370,6 +394,12 @@ function RegisterInHouseGuestModal({ onClose }: { onClose: () => void }) {
             </span>
           </span>
         </label>
+        <TaxPreviewLines
+          amount={total}
+          includeTax={includeTax}
+          vatMode={vatMode}
+          taxRates={taxRates}
+        />
 
         <BillToFields
           guestName={name}

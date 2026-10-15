@@ -224,6 +224,7 @@ function demoGuestRows(): GuestRow[] {
       portalPin: null,
       reservationId: inHouse?.id ?? 'demo-res-001',
       invoiceBillToName: null,
+      stayChargeAmount: Math.max(0, (inHouse?.totalPrice ?? 0) - (inHouse?.discountAmount ?? 0)),
       isInHouse: true,
       canCheckOut: true,
       doNotDisturb: false,

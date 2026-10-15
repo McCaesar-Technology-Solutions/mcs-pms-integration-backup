@@ -8,7 +8,7 @@ import {
 import { getProfile } from '@/lib/auth/get-profile'
 import { parseReservationSearchParams } from '@/lib/reservations/search-params'
 import { isPaymentsEnabled } from '@/lib/payments/enabled'
-import { getActiveHotelCheckoutClock, getActiveHotelName } from '@/lib/data/settings'
+import { getActiveHotelCheckoutClock, getActiveHotelName, getHotelExportInfo, getHotelTaxRates } from '@/lib/data/settings'
 
 interface StaffReservationsPageProps {
   badge: string
@@ -39,13 +39,16 @@ export async function StaffReservationsPage({
   const { open, extend, extendDate, guestRequest } = params
   const parsed = parseReservationSearchParams(params)
 
-  const [profile, workspace, reservationsPage, hotelName, checkoutClock] = await Promise.all([
-    getProfile(),
-    getReservationWorkspaceData(),
-    getReservationsPage(parsed.filters, { includeReservationId: open }),
-    getActiveHotelName(),
-    getActiveHotelCheckoutClock(),
-  ])
+  const profile = await getProfile()
+  const [workspace, reservationsPage, hotelName, checkoutClock, hotelExport, taxRates] =
+    await Promise.all([
+      getReservationWorkspaceData(),
+      getReservationsPage(parsed.filters, { includeReservationId: open }),
+      getActiveHotelName(),
+      getActiveHotelCheckoutClock(),
+      getHotelExportInfo(),
+      profile?.hotel_id ? getHotelTaxRates(profile.hotel_id) : Promise.resolve(undefined),
+    ])
 
   return (
     <div className="page-shell page-content-stack">
@@ -79,6 +82,8 @@ export async function StaffReservationsPage({
             hotelName={hotelName}
             checkOutTime={checkoutClock.checkOutTime}
             timezone={checkoutClock.timezone}
+            vatMode={hotelExport?.vatMode ?? 'exclusive'}
+            taxRates={taxRates}
           />
         </div>
         <div className="order-2 md:order-1">
