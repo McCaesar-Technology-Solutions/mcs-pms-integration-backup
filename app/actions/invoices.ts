@@ -21,6 +21,7 @@ import {
   computeInvoiceTaxesWithOption,
   invoiceHasTaxBreakdown,
   parseTaxSnapshot,
+  PAYMENT_METHOD_LABELS,
   resolveInvoiceTaxRates,
   taxSnapshotFromRates,
 } from '@/lib/tax'
@@ -72,6 +73,7 @@ import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
 import { refundOnlineInvoicePayments } from '@/lib/payments/refund-online'
 import { applyVoidMistakenDeskPayment } from '@/lib/billing/void-mistaken-payment'
+import { correctDeskPaymentMethod } from '@/lib/billing/correct-payment-method'
 import { writeAuditLog } from '@/lib/audit/log'
 import { moneyAuditContext, putAmountChange } from '@/lib/audit/money'
 import { requireAuditReason } from '@/lib/audit/reason'
@@ -206,6 +208,19 @@ const refundSchema = z.object({
 const voidMistakenPaymentSchema = z.object({
   invoiceId: z.string().uuid(),
   reason: z.string().max(200).optional(),
+})
+
+const correctPaymentMethodSchema = z.object({
+  paymentRecordId: z.string().uuid(),
+  paymentMethod: z.enum([
+    'mtn_momo',
+    'telecel_cash',
+    'airteltigo',
+    'visa',
+    'mastercard',
+    'cash',
+    'bank_transfer',
+  ]),
 })
 
 const issueStayInvoiceSchema = z
@@ -763,6 +778,70 @@ export async function voidMistakenInvoicePayment(input: unknown): Promise<Invoic
       voidedAmount: voided,
       remainingPaid: result.remainingPaid,
       paymentStatus: result.paymentStatus,
+    },
+  })
+
+  revalidateBilling()
+  return { success: true }
+}
+
+export async function updateDeskPaymentMethod(input: unknown): Promise<InvoiceActionResult> {
+  const blocked = demoWriteBlocked()
+  if (blocked) return blocked
+  const parsed = correctPaymentMethodSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? 'Invalid payment method.' }
+  }
+
+  const profile = await requirePaymentStaff()
+  if (!profile?.hotel_id) return { success: false, error: 'Not authorized.' }
+
+  const admin = createAdminClient()
+  const { data: peek } = await admin
+    .from('payment_records')
+    .select('invoice_id, reservation_id')
+    .eq('id', parsed.data.paymentRecordId)
+    .eq('hotel_id', profile.hotel_id)
+    .maybeSingle()
+
+  if (!peek) return { success: false, error: 'Payment not found.' }
+  if (peek.invoice_id) {
+    if (
+      !(await receptionistMayReadInvoice(
+        admin,
+        profile.hotel_id,
+        profile.role,
+        peek.invoice_id,
+      ))
+    ) {
+      return { success: false, error: 'Payment not found.' }
+    }
+  } else if (profile.role === 'receptionist') {
+    return { success: false, error: 'Payment not found.' }
+  }
+
+  const result = await correctDeskPaymentMethod(admin, {
+    hotelId: profile.hotel_id,
+    paymentRecordId: parsed.data.paymentRecordId,
+    paymentMethod: parsed.data.paymentMethod,
+  })
+  if (!result.ok) return { success: false, error: result.error }
+  if (!result.changed) return { success: true }
+
+  void writeAuditLog({
+    hotelId: profile.hotel_id,
+    actorId: profile.id,
+    actorName: profile.name,
+    entityType: 'payment',
+    entityId: parsed.data.paymentRecordId,
+    action: 'payment_method_corrected',
+    summary: `Corrected desk payment method to ${PAYMENT_METHOD_LABELS[parsed.data.paymentMethod] ?? parsed.data.paymentMethod}`,
+    details: {
+      actorRole: profile.role,
+      from: result.previousMethod,
+      to: parsed.data.paymentMethod,
+      invoiceId: result.syncInvoiceId,
+      reservationId: result.syncReservationId,
     },
   })
 

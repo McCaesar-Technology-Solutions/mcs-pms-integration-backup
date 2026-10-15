@@ -9,18 +9,25 @@ export type StayPaymentHistoryRow = {
   amount: number
   provider: string
   providerReference: string | null
+  invoiceId: string | null
+  /** Display label. */
   paymentMethod: string | null
+  /** Stored method code when it is one of the desk methods. */
+  paymentMethodCode: PaymentMethod | null
   completedAt: string | null
   metadata: Record<string, unknown> | null
 }
 
-function paymentMethodFromMetadata(metadata: unknown): string | null {
+function paymentMethodCodeFromMetadata(metadata: unknown): PaymentMethod | null {
   if (!metadata || typeof metadata !== 'object') return null
   const method = (metadata as { paymentMethod?: string }).paymentMethod
-  if (method && method in PAYMENT_METHOD_LABELS) {
-    return PAYMENT_METHOD_LABELS[method as PaymentMethod]
-  }
+  if (method && method in PAYMENT_METHOD_LABELS) return method as PaymentMethod
   return null
+}
+
+function paymentMethodFromMetadata(metadata: unknown): string | null {
+  const method = paymentMethodCodeFromMetadata(metadata)
+  return method ? PAYMENT_METHOD_LABELS[method] : null
 }
 
 export async function getStayPaymentHistory(
@@ -57,7 +64,9 @@ export async function getStayPaymentHistory(
     amount: Number(row.amount),
     provider: row.provider,
     providerReference: row.provider_reference,
+    invoiceId: row.invoice_id,
     paymentMethod: paymentMethodFromMetadata(row.metadata),
+    paymentMethodCode: paymentMethodCodeFromMetadata(row.metadata),
     completedAt: row.completed_at,
     metadata: (row.metadata as Record<string, unknown> | null) ?? null,
   }))

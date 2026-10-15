@@ -1,17 +1,7 @@
 'use client'
 
-import { PAYMENT_METHOD_LABELS } from '@/lib/tax'
+import { DESK_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import type { PaymentMethod } from '@/types'
-
-const PAYMENT_METHODS: PaymentMethod[] = [
-  'cash',
-  'mtn_momo',
-  'telecel_cash',
-  'airteltigo',
-  'visa',
-  'mastercard',
-  'bank_transfer',
-]
 
 function money(value: number) {
   return `₵${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -94,7 +84,7 @@ export function InvoicePaymentForm({
           disabled={disabled}
           className="mt-1 w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm"
         >
-          {PAYMENT_METHODS.map((m) => (
+          {DESK_PAYMENT_METHODS.map((m) => (
             <option key={m} value={m}>
               {PAYMENT_METHOD_LABELS[m] ?? m}
             </option>
@@ -141,5 +131,3 @@ export function InvoicePaymentForm({
     </div>
   )
 }
-
-export { PAYMENT_METHODS }

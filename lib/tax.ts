@@ -291,6 +291,16 @@ export const VAT_MODE_LABELS: Record<VatMode, string> = {
   inclusive: 'Rates include VAT & levies',
 }
 
+export const DESK_PAYMENT_METHODS = [
+  'cash',
+  'mtn_momo',
+  'telecel_cash',
+  'airteltigo',
+  'visa',
+  'mastercard',
+  'bank_transfer',
+] as const
+
 export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   mtn_momo: 'MTN MoMo',
   telecel_cash: 'Telecel Cash',

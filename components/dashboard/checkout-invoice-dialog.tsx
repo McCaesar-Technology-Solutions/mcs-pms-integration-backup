@@ -9,6 +9,7 @@ import {
   getStayCollectContext,
   getStayPaymentHistoryForStay,
   recordInvoicePayment,
+  updateDeskPaymentMethod,
 } from '@/app/actions/invoices'
 import { InvoicePaymentForm } from '@/components/dashboard/invoice-payment-form'
 import { StayPaymentHistoryList } from '@/components/dashboard/stay-payment-history-list'
@@ -18,7 +19,7 @@ import { stayInvoicePeriodDates } from '@/components/dashboard/stay-invoices-lis
 import { CenteredModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/centered-modal'
 import { APP_FIELD_CLASS } from '@/components/ui/form-field'
 import { downloadInvoicePdf, printInvoicePdf } from '@/lib/export/invoice-pdf'
-import { invoiceHasTaxBreakdown, PAYMENT_METHOD_LABELS } from '@/lib/tax'
+import { invoiceHasTaxBreakdown, DESK_PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '@/lib/tax'
 import { displayBillToName } from '@/lib/billing/bill-to'
 import { invoiceProductLabel } from '@/lib/invoices/product-label'
 import type { ExportHotelInfo, InvoiceExportRow } from '@/lib/export/types'
@@ -207,8 +208,55 @@ export function CheckoutInvoiceDialog({
     onClose()
   }
 
+  const newestFirst = [...paymentHistory].reverse()
+  const latestOnInvoice = newestFirst.find(
+    (row) => row.provider === 'manual' && row.invoiceId === activeInvoiceId,
+  )
+  const latestOverall = newestFirst[0]
+  const latestDeskPayment =
+    latestOnInvoice ??
+    (latestOverall?.provider === 'manual' && !latestOverall.invoiceId ? latestOverall : null)
+
+  function correctMethod(paymentRecordId: string, method: PaymentMethod) {
+    setError(null)
+    const previousHistory = paymentHistory
+    setPaymentHistory((rows) =>
+      rows.map((row) =>
+        row.id === paymentRecordId
+          ? {
+              ...row,
+              paymentMethodCode: method,
+              paymentMethod: PAYMENT_METHOD_LABELS[method] ?? method,
+            }
+          : row,
+      ),
+    )
+    startTransition(async () => {
+      const result = await updateDeskPaymentMethod({
+        paymentRecordId,
+        paymentMethod: method,
+      })
+      if (!result.success) {
+        setPaymentHistory(previousHistory)
+        setError(result.error)
+        return
+      }
+      toast.success('Payment method updated')
+      const refreshed = await getStaffInvoiceExport(activeInvoiceId)
+      if (refreshed.success) {
+        setHotel(refreshed.data.hotel)
+        setInvoice(refreshed.data.invoice)
+      }
+      if (reservationId) {
+        const history = await getStayPaymentHistoryForStay(reservationId, activeInvoiceId)
+        if (history.success) setPaymentHistory(history.data)
+      }
+      onSettled?.()
+    })
+  }
+
   useEffect(() => {
-    if (!showCollect || !reservationId) {
+    if (!reservationId) {
       setPaymentHistory([])
       return
     }
@@ -222,7 +270,7 @@ export function CheckoutInvoiceDialog({
     return () => {
       cancelled = true
     }
-  }, [showCollect, reservationId, activeInvoiceId, invoice?.amountPaid])
+  }, [reservationId, activeInvoiceId, invoice?.amountPaid, invoice?.paymentMethod])
 
   async function handleDownload() {
     if (!hotel || !invoice) {
@@ -540,10 +588,40 @@ export function CheckoutInvoiceDialog({
                 </div>
               )}
               {!showCollect && (
-                <div className="flex justify-between pt-1">
+                <div className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-muted-foreground">Payment method</span>
-                  <span className="font-medium">{formatMethod(invoice.paymentMethod)}</span>
+                  {latestDeskPayment ? (
+                    <select
+                      value={latestDeskPayment.paymentMethodCode ?? ''}
+                      disabled={pending}
+                      onChange={(event) =>
+                        correctMethod(latestDeskPayment.id, event.target.value as PaymentMethod)
+                      }
+                      className="rounded-lg bg-white px-2 py-1 text-sm font-medium text-foreground shadow-elevation-1"
+                    >
+                      {latestDeskPayment.paymentMethodCode ? null : (
+                        <option value="" disabled>
+                          Choose method
+                        </option>
+                      )}
+                      {DESK_PAYMENT_METHODS.map((method) => (
+                        <option key={method} value={method}>
+                          {PAYMENT_METHOD_LABELS[method]}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="font-medium">{formatMethod(invoice.paymentMethod)}</span>
+                  )}
                 </div>
+              )}
+              {!showCollect && reservationId && (loadingHistory || paymentHistory.length > 0) && (
+                <StayPaymentHistoryList
+                  rows={paymentHistory}
+                  loading={loadingHistory}
+                  disabled={pending}
+                  onMethodChange={correctMethod}
+                />
               )}
             </div>
 
@@ -551,7 +629,12 @@ export function CheckoutInvoiceDialog({
               <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/80 p-4">
                 <p className="text-sm font-semibold text-amber-950">Pay before enter</p>
                 {reservationId && (
-                  <StayPaymentHistoryList rows={paymentHistory} loading={loadingHistory} />
+                  <StayPaymentHistoryList
+                    rows={paymentHistory}
+                    loading={loadingHistory}
+                    disabled={pending}
+                    onMethodChange={correctMethod}
+                  />
                 )}
                 <InvoicePaymentForm
                   balanceDue={formBalanceDue}
