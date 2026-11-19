@@ -44,7 +44,7 @@ Do **not** set `PAYMENTS_ENABLED=true`. Online checkout stays off until the chec
 
 ## 1. Supabase migrations
 
-Apply all **99** migrations in `supabase/migrations/` (`001` → `099`) in order. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`. Staff data access before OTP needs `094` (`auth_mfa_ok()`). Stay, folio, and payment-record writes need `095` (service role only). Staff chat cannot change hotel or membership keys without `096`. Pay-run totals and line amounts need `097` (service role only; approve and mark-paid recompute figures in the status update). `/api/ready` checks `app_schema_revision()` from `099`. Receptionist invoice reads are limited to the latest issued invoice by `099`.
+Apply all **100** migrations in `supabase/migrations/` (`001` → `100`) in order. Migration `100` adds optional annual rates. It does not change `app_schema_revision()`, so `/api/ready` still reports schema `099` after `100` is applied. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`. Staff data access before OTP needs `094` (`auth_mfa_ok()`). Stay, folio, and payment-record writes need `095` (service role only). Staff chat cannot change hotel or membership keys without `096`. Pay-run totals and line amounts need `097` (service role only; approve and mark-paid recompute figures in the status update). `/api/ready` checks `app_schema_revision()` from `099`. Receptionist invoice reads are limited to the latest issued invoice by `099`.
 
 **Fresh project:**
 
@@ -142,7 +142,60 @@ WHERE t.relname = 'payment_records' AND c.conname = 'payment_records_status_chec
 -- Realtime (015)
 SELECT tablename FROM pg_publication_tables
 WHERE pubname = 'supabase_realtime' ORDER BY tablename;
+
+-- Annual rates (100). Ready schema stays 099; this query is the annual check.
+SELECT column_name FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND (
+    (table_name = 'room_categories' AND column_name = 'default_annual_rate')
+    OR (table_name = 'rooms' AND column_name = 'annual_rate')
+    OR (table_name = 'reservations' AND column_name = 'annual_rate')
+  );
+-- Expect 3 rows.
+
+SELECT pg_get_constraintdef(c.oid)
+FROM pg_constraint c
+JOIN pg_class t ON t.oid = c.conrelid
+WHERE t.relname = 'reservations'
+  AND c.conname IN (
+    'reservations_rate_type_check',
+    'reservations_annual_rate_when_selected_check'
+  );
+-- rate_type must allow nightly, weekly, monthly, and annual.
+-- annual must require a non-null annual_rate greater than 0.
 ```
+
+### Annual-only release (`100`)
+
+Use this when production already has `001`–`099`. The annual code is commit `9fd162e`. Do not deploy the website category-integration branch with it.
+
+`100` is backward-compatible with the app that is already deployed. It adds nullable rate columns and allows `annual` on `reservations.rate_type`. Existing nightly, weekly, and monthly rows stay valid. It replaces `reservations_rate_type_check` only. It replaces no functions. It takes `ACCESS EXCLUSIVE` locks on `room_categories`, `rooms`, and `reservations`, and stops if it cannot lock them within 15 seconds.
+
+Apply the database **before** the app. The new app reads `annual_rate`. The current app does not.
+
+**Before deployment**
+
+1. Follow the operator checklist in [RECOVERY.md](RECOVERY.md). Record one live reservation id and guest name. Do not restore over production.
+2. Confirm `/api/ready` is `200` with schema `099`.
+3. Confirm a nightly, weekly, and monthly quote on the current app.
+
+**Deploy**
+
+1. In a low-traffic window, apply only `supabase/migrations/100_annual_rates.sql`.
+2. Run the annual-rate SQL above. Expect 3 columns and both constraints.
+3. Deploy commit `9fd162e`. Do not set new environment variables.
+
+**After deployment**
+
+1. `/api/health` is `200`. `/api/ready` is still schema `099`.
+2. Staff can save an optional category annual default and a room annual override.
+3. A reservation becomes annual only when staff select Annual. A blank or zero annual rate is rejected.
+4. A stay of many nights left on nightly, weekly, or monthly prices the same way it did before `100`.
+5. The annual reservation total, folio room charge, and invoice total match.
+
+**Rollback**
+
+If no reservation has `rate_type = 'annual'`, redeploy the previous app (`0960399`), then run the column-drop script in [RECOVERY.md](RECOVERY.md). If an annual reservation exists, do not drop the columns. Use the recovery checklist instead.
 
 **Phase 0 operator verify (live app)**
 

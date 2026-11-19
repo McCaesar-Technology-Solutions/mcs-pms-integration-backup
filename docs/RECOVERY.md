@@ -56,15 +56,98 @@ When invoices or tax figures were exposed, the owner tells the accountant in the
 |------------|---------------|-----------|-------------------|
 | | | | |
 
-## Restore proof
+## What is known about backups
 
-This row stays blank until a backup has been restored to a **staging** project and a known reservation is readable there. Do not restore over production.
+The production Supabase plan was **not** inspected. No hosted project was opened. These capabilities are still unknown until an operator looks at the production project's Database → Backups page:
 
-1. Pick a live reservation id and the guest's last name. Write them down before you restore.
-2. Supabase Dashboard → Database → Backups. Restore into a new project, not the production project.
-3. In that project's SQL editor, run `select id, guest_name, status from reservations where id = '<the id>';` using the column names that exist on `reservations`. The row should show the guest you wrote down.
-4. Record the result below. Pause or delete the staging project when you are done.
+- whether a backup list exists
+- whether backups can be downloaded
+- whether point-in-time recovery exists
+- whether restore into a **new** project exists
+- whether the only restore action replaces the production database
 
-| Date (UTC) | Staging project ref | Reservation id | Readable | Operator |
-|------------|---------------------|----------------|----------|----------|
-| | | | | |
+Do not assume a restore-to-new-project button is available. Do not restore over production.
+
+The annual-rate rollback below does not need a full restore when no reservation uses `rate_type = 'annual'`.
+
+## Operator checklist
+
+Do this before applying migration `100`. Write the answers in the proof table. Leave a cell blank if the dashboard does not offer that step.
+
+1. Open the production project → Database → Backups. Record the backup type you can actually see (scheduled backup, downloadable dump, point-in-time, or none).
+2. Pick one live reservation. Write down its `id`, `guest_name`, `status`, `check_in`, and `check_out` before changing anything.
+3. If the dashboard can restore into a **new** project, restore the latest backup there. If it cannot, download a logical backup and restore it only into a database you control that is not production. If neither exists, stop and record "restore unavailable".
+4. On the isolated database, confirm the known reservation:
+
+```sql
+SELECT id, guest_name, status, check_in, check_out
+FROM public.reservations
+WHERE id = '<the id>';
+```
+
+5. Confirm migration history includes the latest applied version and does not include `100` yet:
+
+```sql
+SELECT version FROM supabase_migrations.schema_migrations
+ORDER BY version DESC
+LIMIT 5;
+```
+
+6. Confirm the room-overlap constraint, `btree_gist`, `auth.uid()`, and row security on `reservations`:
+
+```sql
+SELECT extname FROM pg_extension WHERE extname = 'btree_gist';
+SELECT conname FROM pg_constraint
+WHERE conname = 'reservations_no_double_booking';
+SELECT proname FROM pg_proc
+WHERE pronamespace = 'auth'::regnamespace AND proname = 'uid';
+SELECT relrowsecurity FROM pg_class WHERE relname = 'reservations';
+```
+
+`relrowsecurity` must be true. `btree_gist` and `reservations_no_double_booking` must both be present. A restore that brings back the guest but drops the overlap constraint is not a successful recovery.
+
+7. Record the outcome below. Pause or delete the isolated project when you are done. Do not point Vercel at it.
+
+| Date (UTC) | Where restored | Backup type seen | Reservation id | Guest readable | Overlap constraint present | Operator |
+|------------|----------------|------------------|----------------|----------------|----------------------------|----------|
+| | | | | | | |
+
+## Annual-rate rollback
+
+Use this only when `SELECT count(*) FROM reservations WHERE rate_type = 'annual'` is 0.
+
+1. Redeploy the app at `0960399`.
+2. Run:
+
+```sql
+ALTER TABLE reservations DROP CONSTRAINT IF EXISTS reservations_annual_rate_when_selected_check;
+ALTER TABLE reservations DROP CONSTRAINT IF EXISTS reservations_rate_type_check;
+ALTER TABLE reservations ADD CONSTRAINT reservations_rate_type_check
+  CHECK (rate_type IN ('nightly', 'weekly', 'monthly'));
+ALTER TABLE reservations DROP CONSTRAINT IF EXISTS reservations_annual_rate_check;
+ALTER TABLE rooms DROP CONSTRAINT IF EXISTS rooms_annual_rate_check;
+ALTER TABLE room_categories DROP CONSTRAINT IF EXISTS room_categories_default_annual_rate_check;
+ALTER TABLE reservations DROP COLUMN IF EXISTS annual_rate;
+ALTER TABLE rooms DROP COLUMN IF EXISTS annual_rate;
+ALTER TABLE room_categories DROP COLUMN IF EXISTS default_annual_rate;
+```
+
+If an annual reservation exists, do not drop those columns. Recover from the isolated restore in the checklist, or leave `100` in place and fix the app forward.
+
+## Incident recovery
+
+1. Stop the change. Do not run a second migration and do not restore over production.
+2. If staff cannot sign in, use [Freeze sign-in](#freeze-sign-in) and [Rotate keys](#rotate-keys).
+3. If reservation totals are wrong after the annual release, stop creating annual reservations. Compare one nightly, one weekly, and one monthly stay with the pre-deployment quotes. Use the rollback only when no annual row exists.
+4. If the database itself is damaged, use the operator checklist and restore only into an isolated target. Repoint production only after the known reservation, migration history, overlap constraint, `auth.uid()`, and reservation RLS match.
+5. If personal data was exposed, follow [72-hour notice](#72-hour-notice).
+
+## Local restore rehearsal (not production recovery)
+
+2026-11-19 UTC. This was a local dump of a disposable database, restored into a second disposable container. It is **not** a production backup, **not** a Supabase project restore, and **not** enough to fill the proof table.
+
+- Source: `mojo-annual-backup-src`. Target: `mojo-annual-backup-dst`.
+- Known row: `bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb`, guest `Mensah`, status `confirmed`, nightly total `300.00`. That row was readable on the target.
+- `pg_restore` ignored 7 errors. The room-overlap GiST constraint was **not** recreated, because the target had no `btree_gist` operator class. Privilege defaults for `supabase_admin` also failed.
+
+A restore that loses `reservations_no_double_booking` fails the operator checklist even if the guest row is readable.
