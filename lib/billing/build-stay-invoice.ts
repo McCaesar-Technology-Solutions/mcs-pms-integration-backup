@@ -91,6 +91,7 @@ export interface StayInvoiceReservation {
   nightly_rate: number | null
   weekly_rate: number | null
   monthly_rate: number | null
+  annual_rate?: number | null
   total_amount: number | null
   amount_paid: number | null
   payment_method?: string | null
@@ -117,6 +118,8 @@ async function computeRoomChargeAmount(
       reservation.weekly_rate != null ? Number(reservation.weekly_rate) : roomRates.weeklyRate
     const monthlyRate =
       reservation.monthly_rate != null ? Number(reservation.monthly_rate) : roomRates.monthlyRate
+    const annualRate =
+      reservation.annual_rate != null ? Number(reservation.annual_rate) : roomRates.annualRate
     return calculateStayTotal(
       rateType,
       periodStart,
@@ -124,6 +127,7 @@ async function computeRoomChargeAmount(
       nightlyRate,
       monthlyRate,
       weeklyRate,
+      annualRate,
     )
   }
 

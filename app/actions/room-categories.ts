@@ -33,6 +33,7 @@ export async function createRoomCategory(input: {
   defaultNightlyRate: number
   defaultWeeklyRate?: number | ''
   defaultMonthlyRate?: number | ''
+  defaultAnnualRate?: number | ''
 }): Promise<RoomCategoryActionResult> {
   const blocked = demoWriteBlocked()
   if (blocked) return blocked
@@ -54,6 +55,10 @@ export async function createRoomCategory(input: {
     parsed.data.defaultMonthlyRate === '' || parsed.data.defaultMonthlyRate === undefined
       ? null
       : parsed.data.defaultMonthlyRate
+  const annualRate =
+    parsed.data.defaultAnnualRate === '' || parsed.data.defaultAnnualRate === undefined
+      ? null
+      : parsed.data.defaultAnnualRate
 
   const admin = createAdminClient()
   const { data, error } = await admin
@@ -64,6 +69,7 @@ export async function createRoomCategory(input: {
       default_nightly_rate: parsed.data.defaultNightlyRate,
       default_weekly_rate: weeklyRate,
       default_monthly_rate: monthlyRate,
+      default_annual_rate: annualRate,
     })
     .select('id')
     .single()
@@ -86,6 +92,7 @@ export async function updateRoomCategory(
     defaultNightlyRate?: number
     defaultWeeklyRate?: number | ''
     defaultMonthlyRate?: number | ''
+    defaultAnnualRate?: number | ''
   },
 ): Promise<RoomCategoryActionResult> {
   const blocked = demoWriteBlocked()
@@ -105,6 +112,7 @@ export async function updateRoomCategory(
     default_nightly_rate?: number
     default_weekly_rate?: number | null
     default_monthly_rate?: number | null
+    default_annual_rate?: number | null
   } = {}
   if (parsed.data.name !== undefined) payload.name = parsed.data.name.trim()
   if (parsed.data.defaultNightlyRate !== undefined) {
@@ -118,10 +126,14 @@ export async function updateRoomCategory(
     payload.default_monthly_rate =
       parsed.data.defaultMonthlyRate === '' ? null : parsed.data.defaultMonthlyRate
   }
+  if (parsed.data.defaultAnnualRate !== undefined) {
+    payload.default_annual_rate =
+      parsed.data.defaultAnnualRate === '' ? null : parsed.data.defaultAnnualRate
+  }
 
   const { data: existing } = await supabase
     .from('room_categories')
-    .select('name, default_nightly_rate, default_weekly_rate, default_monthly_rate')
+    .select('name, default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate')
     .eq('id', id)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
@@ -161,6 +173,12 @@ export async function updateRoomCategory(
       const monthlyDelta = moneyDelta('Default monthly rate', existing.default_monthly_rate, nextMonthly)
       if (monthlyDelta) changes.push(monthlyDelta)
     }
+    if (parsed.data.defaultAnnualRate !== undefined) {
+      const nextAnnual =
+        parsed.data.defaultAnnualRate === '' ? 0 : Number(parsed.data.defaultAnnualRate ?? 0)
+      const annualDelta = moneyDelta('Default annual rate', existing.default_annual_rate, nextAnnual)
+      if (annualDelta) changes.push(annualDelta)
+    }
     if (parsed.data.name !== undefined && parsed.data.name.trim() !== existing.name) {
       changes.push(`Name: ${existing.name} → ${parsed.data.name.trim()}`)
     }
@@ -184,6 +202,11 @@ export async function updateRoomCategory(
         const nextMonthly =
           parsed.data.defaultMonthlyRate === '' ? 0 : Number(parsed.data.defaultMonthlyRate ?? 0)
         putAmountChange(details, 'monthly', existing.default_monthly_rate, nextMonthly)
+      }
+      if (parsed.data.defaultAnnualRate !== undefined) {
+        const nextAnnual =
+          parsed.data.defaultAnnualRate === '' ? 0 : Number(parsed.data.defaultAnnualRate ?? 0)
+        putAmountChange(details, 'annual', existing.default_annual_rate, nextAnnual)
       }
       void writeAuditLog({
         hotelId: profile.hotel_id,

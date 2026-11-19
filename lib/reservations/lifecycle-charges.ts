@@ -21,6 +21,7 @@ export interface ChargeableReservation {
   nightly_rate?: number | null
   weekly_rate?: number | null
   monthly_rate?: number | null
+  annual_rate?: number | null
   rate_type?: string | null
   total_amount?: number | null
   amount_paid?: number | null
@@ -52,13 +53,14 @@ export function calculateNoShowChargeAmount(
   nightlyRate: number,
   monthlyRate: number,
   weeklyRate = 0,
+  annualRate = 0,
 ): number {
   if (policy === 'none') return 0
 
   const rateType = (reservation.rate_type ?? 'nightly') as RateType
 
   if (policy === 'one_night') {
-    return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate)
+    return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate, annualRate)
   }
 
   const bookedTotal = Number(reservation.total_amount ?? 0)
@@ -71,6 +73,7 @@ export function calculateNoShowChargeAmount(
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
 }
 
@@ -80,9 +83,10 @@ export function calculateOverstayChargeAmount(
   nightlyRate: number,
   monthlyRate: number,
   weeklyRate = 0,
+  annualRate = 0,
 ): number {
   const rateType = (reservation.rate_type ?? 'nightly') as RateType
-  return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate)
+  return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate, annualRate)
 }
 
 export async function hasLifecycleChargeEvent(
@@ -176,33 +180,38 @@ export async function reverseOverstayChargeOnExtend(
 async function resolveRoomRates(
   admin: SupabaseClient,
   reservation: ChargeableReservation,
-): Promise<{ nightlyRate: number; weeklyRate: number; monthlyRate: number }> {
+): Promise<{ nightlyRate: number; weeklyRate: number; monthlyRate: number; annualRate: number }> {
   let nightlyRate = Number(reservation.nightly_rate ?? 0)
   let weeklyRate = Number(reservation.weekly_rate ?? 0)
   let monthlyRate = Number(reservation.monthly_rate ?? 0)
+  let annualRate = Number(reservation.annual_rate ?? 0)
 
   if (reservation.room_id && nightlyRate <= 0) {
     const { data } = await admin
       .from('rooms')
       .select(
-        'nightly_rate, weekly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
+        'nightly_rate, weekly_rate, monthly_rate, annual_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate)',
       )
       .eq('id', reservation.room_id)
       .maybeSingle()
 
     if (data?.nightly_rate != null) nightlyRate = Number(data.nightly_rate)
     if (data?.weekly_rate != null && weeklyRate <= 0) weeklyRate = Number(data.weekly_rate)
+    if (data?.monthly_rate != null && monthlyRate <= 0) monthlyRate = Number(data.monthly_rate)
+    if (data?.annual_rate != null && annualRate <= 0) annualRate = Number(data.annual_rate)
     const cat = data?.room_categories as {
       default_nightly_rate?: number
       default_weekly_rate?: number
       default_monthly_rate?: number
+      default_annual_rate?: number
     } | null
     if (nightlyRate <= 0) nightlyRate = Number(cat?.default_nightly_rate ?? 0)
     if (weeklyRate <= 0) weeklyRate = Number(cat?.default_weekly_rate ?? nightlyRate * 7)
     if (monthlyRate <= 0) monthlyRate = Number(cat?.default_monthly_rate ?? nightlyRate * 30)
+    if (annualRate <= 0) annualRate = Number(cat?.default_annual_rate ?? 0)
   }
 
-  return { nightlyRate, weeklyRate, monthlyRate }
+  return { nightlyRate, weeklyRate, monthlyRate, annualRate }
 }
 
 export async function applyNoShowCharge(
@@ -215,13 +224,14 @@ export async function applyNoShowCharge(
     return { posted: false, amount: 0 }
   }
 
-  const { nightlyRate, weeklyRate, monthlyRate } = await resolveRoomRates(admin, reservation)
+  const { nightlyRate, weeklyRate, monthlyRate, annualRate } = await resolveRoomRates(admin, reservation)
   const amount = calculateNoShowChargeAmount(
     reservation,
     policy,
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   if (amount <= 0) return { posted: false, amount: 0 }
 
@@ -335,12 +345,13 @@ export async function applyOverstayCharge(
 
   if (!reservation.guest_id) return { posted: false, amount: 0 }
 
-  const { nightlyRate, weeklyRate, monthlyRate } = await resolveRoomRates(admin, reservation)
+  const { nightlyRate, weeklyRate, monthlyRate, annualRate } = await resolveRoomRates(admin, reservation)
   const amount = calculateOverstayChargeAmount(
     reservation,
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   if (amount <= 0) return { posted: false, amount: 0 }
 

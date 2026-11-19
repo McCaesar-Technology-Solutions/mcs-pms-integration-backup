@@ -32,6 +32,7 @@ type EnrollRoom = {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
   status?: string | null
 }
 
@@ -120,6 +121,7 @@ function RegisterInHouseGuestModal({
   const [nightlyRate, setNightlyRate] = useState('')
   const [weeklyRate, setWeeklyRate] = useState('')
   const [monthlyRate, setMonthlyRate] = useState('')
+  const [annualRate, setAnnualRate] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const [result, setResult] = useState<{
@@ -141,6 +143,7 @@ function RegisterInHouseGuestModal({
     setNightlyRate(String(room.nightlyRate))
     setWeeklyRate(String(room.weeklyRate))
     setMonthlyRate(String(room.monthlyRate))
+    setAnnualRate(String(room.annualRate))
   }
 
   useEffect(() => {
@@ -199,6 +202,7 @@ function RegisterInHouseGuestModal({
     Number(nightlyRate || 0),
     Number(monthlyRate || 0),
     Number(weeklyRate || 0),
+    Number(annualRate || 0),
   )
 
   function onRoomChange(nextId: string) {
@@ -227,6 +231,7 @@ function RegisterInHouseGuestModal({
         nightlyRate: Number(nightlyRate || 0),
         weeklyRate: Number(weeklyRate || 0),
         monthlyRate: Number(monthlyRate || 0),
+        annualRate: Number(annualRate || 0),
         includeTax,
         billToSameAsGuest,
         billToName: billToSameAsGuest ? undefined : billToName,
@@ -266,6 +271,7 @@ function RegisterInHouseGuestModal({
     phoneValid &&
     (rateType !== 'weekly' || Number(weeklyRate) > 0) &&
     (rateType !== 'monthly' || Number(monthlyRate) > 0) &&
+    (rateType !== 'annual' || Number(annualRate) > 0) &&
     (billToSameAsGuest || billToName.trim().length >= 2)
 
   if (result) {
@@ -461,6 +467,7 @@ function RegisterInHouseGuestModal({
             <option value="nightly">Nightly</option>
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
           </select>
         </FormField>
 
@@ -484,6 +491,18 @@ function RegisterInHouseGuestModal({
               step="0.01"
               value={weeklyRate}
               onChange={(e) => setWeeklyRate(e.target.value)}
+              className={APP_FIELD_CLASS}
+            />
+          </FormField>
+        )}
+        {rateType === 'annual' && (
+          <FormField label="Annual rate (GHS)" required>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={annualRate}
+              onChange={(e) => setAnnualRate(e.target.value)}
               className={APP_FIELD_CLASS}
             />
           </FormField>

@@ -45,6 +45,7 @@ export interface RoomOption {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
   status?: string | null
 }
 
@@ -130,9 +131,18 @@ function mapReservation(row: ReservationRow, folioMap: Map<string, number>): Res
   const nightlyRate = Number(row.nightly_rate ?? 0)
   const weeklyRate = Number(row.weekly_rate ?? 0)
   const monthlyRate = Number(row.monthly_rate ?? 0)
+  const annualRate = Number(row.annual_rate ?? 0)
   const total =
     row.total_amount ??
-    calculateStayTotal(rateType, row.check_in, row.check_out, nightlyRate, monthlyRate, weeklyRate)
+    calculateStayTotal(
+      rateType,
+      row.check_in,
+      row.check_out,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
   const status = (row.status ?? 'confirmed') as Reservation['status']
   const paidAmount = Number(row.amount_paid ?? 0)
   const paymentStatus = (row.payment_status ?? 'unpaid') as ReservationPaymentStatus
@@ -177,6 +187,7 @@ function mapReservation(row: ReservationRow, folioMap: Map<string, number>): Res
     nightlyRate,
     weeklyRate,
     monthlyRate,
+    annualRate,
     createdAt: row.created_at ?? new Date().toISOString(),
     updatedAt: row.created_at ?? new Date().toISOString(),
     guestDoNotDisturb: Boolean(row.guests?.do_not_disturb),
@@ -405,6 +416,10 @@ export async function getDashboardData(): Promise<DashboardData> {
           r.monthly_rate != null
             ? Number(r.monthly_rate)
             : Number(r.room_categories?.default_monthly_rate ?? 0),
+        annualRate:
+          r.annual_rate != null
+            ? Number(r.annual_rate)
+            : Number(r.room_categories?.default_annual_rate ?? 0),
       })),
       occupancySpans,
       timelineRooms: timeline.rooms,
@@ -501,6 +516,10 @@ export async function getStaffReservationsPageData(): Promise<StaffReservationsP
           r.monthly_rate != null
             ? Number(r.monthly_rate)
             : Number(r.room_categories?.default_monthly_rate ?? 0),
+        annualRate:
+          r.annual_rate != null
+            ? Number(r.annual_rate)
+            : Number(r.room_categories?.default_annual_rate ?? 0),
       })),
       occupancySpans,
       timelineRooms: timeline.rooms,

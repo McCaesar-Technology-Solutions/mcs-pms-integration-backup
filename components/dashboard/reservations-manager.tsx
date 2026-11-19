@@ -990,6 +990,7 @@ function ReservationDrawer({
     nightlyRate: reservation.nightlyRate,
     weeklyRate: reservation.weeklyRate,
     monthlyRate: reservation.monthlyRate,
+    annualRate: reservation.annualRate,
   })
   const lateArrival = lateCheckInQuote({
     bookedCheckIn: reservation.checkInDate,
@@ -999,6 +1000,7 @@ function ReservationDrawer({
     nightlyRate: reservation.nightlyRate,
     weeklyRate: reservation.weeklyRate,
     monthlyRate: reservation.monthlyRate,
+    annualRate: reservation.annualRate,
   })
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -1044,6 +1046,7 @@ function ReservationDrawer({
   const [editNightlyRate, setEditNightlyRate] = useState(String(reservation.nightlyRate))
   const [editWeeklyRate, setEditWeeklyRate] = useState(String(reservation.weeklyRate))
   const [editMonthlyRate, setEditMonthlyRate] = useState(String(reservation.monthlyRate))
+  const [editAnnualRate, setEditAnnualRate] = useState(String(reservation.annualRate ?? 0))
   const [editDiscountType, setEditDiscountType] = useState<DiscountType>(
     reservation.discountType ?? 'none',
   )
@@ -1470,6 +1473,7 @@ function ReservationDrawer({
     Number(editNightlyRate || 0),
     Number(editMonthlyRate || 0),
     Number(editWeeklyRate || 0),
+    Number(editAnnualRate || 0),
   )
 
   function openStayCollectFlow() {
@@ -1940,6 +1944,7 @@ function ReservationDrawer({
                           setEditNightlyRate(String(room.nightlyRate))
                           setEditWeeklyRate(String(room.weeklyRate))
                           setEditMonthlyRate(String(room.monthlyRate))
+                          setEditAnnualRate(String(room.annualRate ?? 0))
                         }
                       }}
                       className={APP_FIELD_CLASS}
@@ -1994,6 +1999,7 @@ function ReservationDrawer({
                       <option value="nightly">Nightly</option>
                       <option value="weekly">Weekly (prorated)</option>
                       <option value="monthly">Monthly (prorated)</option>
+              <option value="annual">Annual (prorated)</option>
                     </select>
                   </FormField>
                   {editRateType === 'nightly' ? (
@@ -2016,13 +2022,23 @@ function ReservationDrawer({
                         className={APP_FIELD_CLASS}
                       />
                     </FormField>
-                  ) : (
+                  ) : editRateType === 'monthly' ? (
                     <FormField label="Monthly rate (₵)">
                       <input
                         type="number"
                         min={0}
                         value={editMonthlyRate}
                         onChange={(e) => setEditMonthlyRate(e.target.value)}
+                        className={APP_FIELD_CLASS}
+                      />
+                    </FormField>
+                  ) : (
+                    <FormField label="Annual rate (₵)">
+                      <input
+                        type="number"
+                        min={0}
+                        value={editAnnualRate}
+                        onChange={(e) => setEditAnnualRate(e.target.value)}
                         className={APP_FIELD_CLASS}
                       />
                     </FormField>
@@ -2072,6 +2088,7 @@ function ReservationDrawer({
                         !editGuestName.trim() ||
                         (editRateType === 'weekly' && Number(editWeeklyRate) <= 0) ||
                         (editRateType === 'monthly' && Number(editMonthlyRate) <= 0) ||
+                        (editRateType === 'annual' && Number(editAnnualRate) <= 0) ||
                         (canDiscount && discountNeedsReason(editDiscountType, editDiscountReason))
                       }
                       onClick={() =>
@@ -2087,6 +2104,7 @@ function ReservationDrawer({
                               nightlyRate: Number(editNightlyRate || 0),
                               weeklyRate: Number(editWeeklyRate || 0),
                               monthlyRate: Number(editMonthlyRate || 0),
+                              annualRate: Number(editAnnualRate || 0),
                               ...(canDiscount
                                 ? {
                                     discountType: editDiscountType,
@@ -3359,6 +3377,7 @@ function ReservationFormModal({
   const [nightlyRate, setNightlyRate] = useState(String(roomOptions[0]?.nightlyRate ?? 0))
   const [weeklyRate, setWeeklyRate] = useState(String(roomOptions[0]?.weeklyRate ?? 0))
   const [monthlyRate, setMonthlyRate] = useState(String(roomOptions[0]?.monthlyRate ?? 0))
+  const [annualRate, setAnnualRate] = useState(String(roomOptions[0]?.annualRate ?? 0))
   const [discountType, setDiscountType] = useState<DiscountType>('none')
   const [discountValue, setDiscountValue] = useState('0')
   const [discountReason, setDiscountReason] = useState('')
@@ -3382,6 +3401,7 @@ function ReservationFormModal({
       setNightlyRate(String(room.nightlyRate))
       setWeeklyRate(String(room.weeklyRate))
       setMonthlyRate(String(room.monthlyRate))
+      setAnnualRate(String(room.annualRate ?? 0))
     }
   }, [roomId, roomOptions])
 
@@ -3436,6 +3456,7 @@ function ReservationFormModal({
     Number(nightlyRate || 0),
     Number(monthlyRate || 0),
     Number(weeklyRate || 0),
+    Number(annualRate || 0),
   )
 
   function submit() {
@@ -3451,6 +3472,7 @@ function ReservationFormModal({
         nightlyRate: Number(nightlyRate || 0),
         weeklyRate: Number(weeklyRate || 0),
         monthlyRate: Number(monthlyRate || 0),
+        annualRate: Number(annualRate || 0),
         guestId: selectedGuestId ?? undefined,
         ...(canDiscount
           ? {
@@ -3527,6 +3549,7 @@ function ReservationFormModal({
     (flowMode !== 'check_in_now' || billToSameAsGuest || billToName.trim().length >= 2) &&
     (rateType !== 'weekly' || Number(weeklyRate) > 0) &&
     (rateType !== 'monthly' || Number(monthlyRate) > 0) &&
+    (rateType !== 'annual' || Number(annualRate) > 0) &&
     (!canDiscount || !discountNeedsReason(discountType, discountReason))
 
   if (portalUrl) {
@@ -3804,6 +3827,7 @@ function ReservationFormModal({
               <option value="nightly">Nightly</option>
               <option value="weekly">Weekly (prorated)</option>
               <option value="monthly">Monthly (prorated)</option>
+              <option value="annual">Annual (prorated)</option>
             </select>
           </FormField>
         </div>
@@ -3828,12 +3852,22 @@ function ReservationFormModal({
               className={APP_FIELD_CLASS}
             />
           </FormField>
-        ) : (
+        ) : rateType === 'monthly' ? (
           <FormField label="Monthly rate (₵)">
             <input
               type="number"
               value={monthlyRate}
               onChange={(e) => setMonthlyRate(e.target.value)}
+              min={0}
+              className={APP_FIELD_CLASS}
+            />
+          </FormField>
+        ) : (
+          <FormField label="Annual rate (₵)">
+            <input
+              type="number"
+              value={annualRate}
+              onChange={(e) => setAnnualRate(e.target.value)}
               min={0}
               className={APP_FIELD_CLASS}
             />

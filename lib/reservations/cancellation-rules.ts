@@ -52,6 +52,7 @@ export interface CancellationRulesInput {
     nightly_rate?: number | null
     weekly_rate?: number | null
     monthly_rate?: number | null
+    annual_rate?: number | null
   }
   hotelSettings: HotelCancellationDefaults
   cancelledAt: Date
@@ -90,6 +91,7 @@ export async function applyCancellationRules(
     Number(input.reservation.nightly_rate ?? 0),
     Number(input.reservation.monthly_rate ?? 0),
     Number(input.reservation.weekly_rate ?? 0),
+    Number(input.reservation.annual_rate ?? 0),
   )
   const roomRateCents = cents(dailyRate)
   const penaltyNights = input.hotelSettings.default_penalty_nights ?? 1

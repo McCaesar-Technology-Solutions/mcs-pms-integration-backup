@@ -498,6 +498,13 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
         '',
     ),
   )
+  const [annualRate, setAnnualRate] = useState(
+    String(
+      room?.annual_rate ??
+        categories.find((c) => c.id === defaultCategoryId)?.default_annual_rate ??
+        '',
+    ),
+  )
   const [status, setStatus] = useState<DbRoomStatus>((room?.status ?? 'available') as DbRoomStatus)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -513,6 +520,9 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
       setMonthlyRate(
         category.default_monthly_rate != null ? String(category.default_monthly_rate) : '',
       )
+      setAnnualRate(
+        category.default_annual_rate != null ? String(category.default_annual_rate) : '',
+      )
     }
   }, [categoryId, categories, isEdit])
 
@@ -526,6 +536,9 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
       )
       setMonthlyRate(
         category.default_monthly_rate != null ? String(category.default_monthly_rate) : '',
+      )
+      setAnnualRate(
+        category.default_annual_rate != null ? String(category.default_annual_rate) : '',
       )
     }
   }
@@ -543,6 +556,8 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
         weeklyRate.trim() === '' ? '' : Number(weeklyRate)
       const monthlyRateValue: number | '' =
         monthlyRate.trim() === '' ? '' : Number(monthlyRate)
+      const annualRateValue: number | '' =
+        annualRate.trim() === '' ? '' : Number(annualRate)
       const payload = {
         number,
         floor: Number(floor),
@@ -550,6 +565,7 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
         nightlyRate: Number(nightlyRate),
         weeklyRate: weeklyRateValue,
         monthlyRate: monthlyRateValue,
+        annualRate: annualRateValue,
       }
       const result = isEdit
         ? await updateRoom(room!.id, { ...payload, status })
@@ -704,6 +720,18 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
                 value={monthlyRate}
                 onChange={(e) => setMonthlyRate(e.target.value)}
                 placeholder="Prorated ÷ 30 per night"
+                className={APP_FIELD_CLASS}
+              />
+            </FormField>
+
+            <FormField label="Annual rate (₵, optional)">
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={annualRate}
+                onChange={(e) => setAnnualRate(e.target.value)}
+                placeholder="Prorated ÷ 365 per night"
                 className={APP_FIELD_CLASS}
               />
             </FormField>

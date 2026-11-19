@@ -152,6 +152,9 @@ export async function createReservation(
   if (rateType === 'monthly' && (data.monthlyRate ?? 0) <= 0) {
     return { success: false, error: 'Enter a monthly rate.' }
   }
+  if (rateType === 'annual' && (data.annualRate ?? 0) <= 0) {
+    return { success: false, error: 'Enter an annual rate.' }
+  }
 
   if (await roomHasClash(supabase, profile.hotel_id, data.roomId, data.checkIn, data.checkOut)) {
     const suggestions = await findAvailableRooms(
@@ -174,6 +177,8 @@ export async function createReservation(
     rateType === 'weekly' ? (data.weeklyRate ?? roomRates.weeklyRate) : roomRates.weeklyRate
   const monthlyRate =
     rateType === 'monthly' ? (data.monthlyRate ?? roomRates.monthlyRate) : roomRates.monthlyRate
+  const annualRate =
+    rateType === 'annual' ? (data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
 
   const total = calculateStayTotal(
     rateType,
@@ -182,6 +187,7 @@ export async function createReservation(
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   const requestedDiscount =
     (data.discountType != null && data.discountType !== 'none') ||
@@ -217,6 +223,7 @@ export async function createReservation(
       nightly_rate: nightlyRate,
       weekly_rate: weeklyRate,
       monthly_rate: monthlyRate,
+      annual_rate: annualRate,
       total_amount: total,
       discount_type: discountType,
       discount_value: discountValue,
@@ -448,12 +455,18 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
   const monthlyRate =
     parsed.data.monthlyRate ??
     (existing.monthly_rate != null ? Number(existing.monthly_rate) : roomRates.monthlyRate)
+  const annualRate =
+    parsed.data.annualRate ??
+    (existing.annual_rate != null ? Number(existing.annual_rate) : roomRates.annualRate)
 
   if (rateType === 'weekly' && weeklyRate <= 0) {
     return { success: false, error: 'Enter a weekly rate.' }
   }
   if (rateType === 'monthly' && monthlyRate <= 0) {
     return { success: false, error: 'Enter a monthly rate.' }
+  }
+  if (rateType === 'annual' && annualRate <= 0) {
+    return { success: false, error: 'Enter an annual rate.' }
   }
 
   if (
@@ -479,6 +492,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   const discountFieldsProvided =
     parsed.data.discountType !== undefined ||
@@ -518,6 +532,7 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
       nightly_rate: nightlyRate,
       weekly_rate: weeklyRate,
       monthly_rate: monthlyRate,
+      annual_rate: annualRate,
       total_amount: total,
       discount_type: discountType,
       discount_value: discountValue,
@@ -555,6 +570,8 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
   if (weeklyDelta) changes.push(weeklyDelta)
   const monthlyDelta = moneyDelta('Monthly rate', existing.monthly_rate, monthlyRate)
   if (monthlyDelta) changes.push(monthlyDelta)
+  const annualDelta = moneyDelta('Annual rate', existing.annual_rate, annualRate)
+  if (annualDelta) changes.push(annualDelta)
   if ((existing.rate_type ?? 'nightly') !== rateType) {
     changes.push(`Rate type: ${existing.rate_type ?? 'nightly'} → ${rateType}`)
   }
@@ -815,7 +832,7 @@ export async function cancelReservation(
   const { data: reservation } = await supabase
     .from('reservations')
     .select(
-      'hotel_id, guest_name, check_in, check_out, status, guest_id, room_id, amount_paid, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, guests(phone)',
+      'hotel_id, guest_name, check_in, check_out, status, guest_id, room_id, amount_paid, rate_type, nightly_rate, weekly_rate, monthly_rate, annual_rate, total_amount, guests(phone)',
     )
     .eq('id', id)
     .eq('hotel_id', profile.hotel_id!)
@@ -1094,7 +1111,7 @@ export async function recordReservationPayment(input: unknown): Promise<Reservat
     const { data: stayRow } = await admin
       .from('reservations')
       .select(
-        'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, amount_paid, payment_method, discount_type, discount_value, discount_amount, discount_reason',
+        'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, annual_rate, total_amount, amount_paid, payment_method, discount_type, discount_value, discount_amount, discount_reason',
       )
       .eq('id', reservation.id)
       .maybeSingle()

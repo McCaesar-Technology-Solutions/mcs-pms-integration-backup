@@ -81,10 +81,11 @@ export const enrollGuestSchema = z.object({
   roomId: z.string().uuid(),
   checkIn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter arrival date'),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter departure date'),
-  rateType: z.enum(['nightly', 'weekly', 'monthly']).default('nightly'),
+  rateType: z.enum(['nightly', 'weekly', 'monthly', 'annual']).default('nightly'),
   nightlyRate: z.coerce.number().min(0).optional(),
   weeklyRate: z.coerce.number().min(0).optional(),
   monthlyRate: z.coerce.number().min(0).optional(),
+  annualRate: z.coerce.number().min(0).optional(),
   includeTax: z.boolean().optional(),
   billToSameAsGuest: z.boolean().optional(),
   billToName: z.string().max(120).optional().or(z.literal('')),
@@ -174,10 +175,11 @@ const createReservationObjectSchema = z
     checkIn: z.string().min(1),
     checkOut: z.string().min(1),
     channel: z.enum(['airbnb', 'booking_com', 'direct', 'walk_in', 'other', 'emergency_gap']),
-    rateType: z.enum(['nightly', 'weekly', 'monthly']).default('nightly'),
+    rateType: z.enum(['nightly', 'weekly', 'monthly', 'annual']).default('nightly'),
     nightlyRate: z.coerce.number().min(0, 'Rate cannot be negative'),
     weeklyRate: z.coerce.number().min(0, 'Rate cannot be negative').optional(),
     monthlyRate: z.coerce.number().min(0, 'Rate cannot be negative').optional(),
+    annualRate: z.coerce.number().min(0, 'Rate cannot be negative').optional(),
     guestId: z.string().uuid().optional(),
   })
   .merge(reservationDiscountFields)
@@ -318,6 +320,7 @@ export const createRoomCategorySchema = z.object({
   defaultNightlyRate: z.coerce.number().min(0, 'Rate cannot be negative'),
   defaultWeeklyRate: z.coerce.number().min(0, 'Rate cannot be negative').optional().or(z.literal('')),
   defaultMonthlyRate: z.coerce.number().min(0, 'Rate cannot be negative').optional().or(z.literal('')),
+  defaultAnnualRate: z.coerce.number().min(0, 'Rate cannot be negative').optional().or(z.literal('')),
 })
 
 export const updateRoomCategorySchema = createRoomCategorySchema.partial()
@@ -329,6 +332,7 @@ export const createRoomSchema = z.object({
   nightlyRate: z.coerce.number().min(0, 'Price cannot be negative'),
   weeklyRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),
   monthlyRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),
+  annualRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),
 })
 
 export const updateRoomSchema = createRoomSchema

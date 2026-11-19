@@ -26,6 +26,7 @@ export const DEMO_DB_ROOMS = [
     nightly_rate: 450,
     weekly_rate: 2800,
     monthly_rate: 10000,
+    annual_rate: null,
     category_id: 'demo-cat-deluxe',
     updated_at: null,
     updated_by: null,
@@ -34,6 +35,7 @@ export const DEMO_DB_ROOMS = [
       default_nightly_rate: 450,
       default_weekly_rate: 2800,
       default_monthly_rate: 10000,
+      default_annual_rate: null,
     },
   },
   {
@@ -45,6 +47,7 @@ export const DEMO_DB_ROOMS = [
     nightly_rate: 450,
     weekly_rate: 2800,
     monthly_rate: 10000,
+    annual_rate: null,
     category_id: 'demo-cat-deluxe',
     updated_at: null,
     updated_by: null,
@@ -53,6 +56,7 @@ export const DEMO_DB_ROOMS = [
       default_nightly_rate: 450,
       default_weekly_rate: 2800,
       default_monthly_rate: 10000,
+      default_annual_rate: null,
     },
   },
   {
@@ -64,6 +68,7 @@ export const DEMO_DB_ROOMS = [
     nightly_rate: 650,
     weekly_rate: 4000,
     monthly_rate: 14000,
+    annual_rate: null,
     category_id: 'demo-cat-suite',
     updated_at: null,
     updated_by: null,
@@ -72,6 +77,7 @@ export const DEMO_DB_ROOMS = [
       default_nightly_rate: 650,
       default_weekly_rate: 4000,
       default_monthly_rate: 14000,
+      default_annual_rate: null,
     },
   },
   {
@@ -83,6 +89,7 @@ export const DEMO_DB_ROOMS = [
     nightly_rate: 650,
     weekly_rate: 4000,
     monthly_rate: 14000,
+    annual_rate: null,
     category_id: 'demo-cat-suite',
     updated_at: null,
     updated_by: null,
@@ -91,6 +98,7 @@ export const DEMO_DB_ROOMS = [
       default_nightly_rate: 650,
       default_weekly_rate: 4000,
       default_monthly_rate: 14000,
+      default_annual_rate: null,
     },
   },
 ] as DbRoom[]
@@ -344,6 +352,7 @@ export function getDemoDashboardData(): DashboardData {
       nightlyRate: Number(r.nightly_rate ?? 0),
       weeklyRate: Number(r.weekly_rate ?? 0),
       monthlyRate: Number(r.monthly_rate ?? 0),
+      annualRate: Number(r.annual_rate ?? 0),
     })),
     occupancySpans,
     timelineRooms: DEMO_DB_ROOMS.map((r) => ({

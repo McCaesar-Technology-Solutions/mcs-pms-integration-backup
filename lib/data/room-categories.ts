@@ -34,6 +34,8 @@ export async function getRoomCategories(): Promise<RoomCategory[]> {
       row.default_weekly_rate != null ? Number(row.default_weekly_rate) : null,
     default_monthly_rate:
       row.default_monthly_rate != null ? Number(row.default_monthly_rate) : null,
+    default_annual_rate:
+      row.default_annual_rate != null ? Number(row.default_annual_rate) : null,
     created_at: row.created_at,
   }))
 }

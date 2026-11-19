@@ -197,6 +197,7 @@ export interface Reservation {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate?: number
   notes?: string
   createdAt: string
   updatedAt: string
@@ -208,7 +209,7 @@ export interface Reservation {
   roomHeldUntil?: string | null
 }
 
-export type RateType = 'nightly' | 'weekly' | 'monthly'
+export type RateType = 'nightly' | 'weekly' | 'monthly' | 'annual'
 
 // Housekeeping
 export type TaskStatus = 'todo' | 'in_progress' | 'done'
@@ -315,6 +316,7 @@ export interface RoomCategory {
   default_nightly_rate: number
   default_weekly_rate: number | null
   default_monthly_rate: number | null
+  default_annual_rate: number | null
   created_at: string | null
 }
 
@@ -420,13 +422,18 @@ export interface DbRoom {
   nightly_rate: number | null
   weekly_rate: number | null
   monthly_rate: number | null
+  annual_rate: number | null
   status: DbRoomStatus | null
   updated_at: string | null
   updated_by: string | null
   profile_image_path?: string | null
   room_categories?: Pick<
     RoomCategory,
-    'name' | 'default_nightly_rate' | 'default_weekly_rate' | 'default_monthly_rate'
+    | 'name'
+    | 'default_nightly_rate'
+    | 'default_weekly_rate'
+    | 'default_monthly_rate'
+    | 'default_annual_rate'
   > | null
 }
 
@@ -468,6 +475,7 @@ export interface DbReservation {
   nightly_rate: number | null
   weekly_rate: number | null
   monthly_rate: number | null
+  annual_rate: number | null
   total_amount: number | null
   discount_type?: 'none' | 'percent' | 'fixed' | null
   discount_value?: number | null

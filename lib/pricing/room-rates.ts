@@ -7,18 +7,21 @@ export interface RoomRates {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
 }
 
 export type RoomRateSource = {
   nightly_rate?: number | null
   weekly_rate?: number | null
   monthly_rate?: number | null
+  annual_rate?: number | null
 }
 
 export type CategoryRateSource = {
   default_nightly_rate?: number | null
   default_weekly_rate?: number | null
   default_monthly_rate?: number | null
+  default_annual_rate?: number | null
 } | null
 
 /**
@@ -41,6 +44,10 @@ export function resolveRoomRates(
       room?.monthly_rate != null
         ? Number(room.monthly_rate)
         : Number(category?.default_monthly_rate ?? 0),
+    annualRate:
+      room?.annual_rate != null
+        ? Number(room.annual_rate)
+        : Number(category?.default_annual_rate ?? 0),
   }
 }
 
@@ -48,7 +55,7 @@ export async function getRoomRates(admin: AdminClient, roomId: string): Promise<
   const { data } = await admin
     .from('rooms')
     .select(
-      'nightly_rate, weekly_rate, monthly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
+      'nightly_rate, weekly_rate, monthly_rate, annual_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate)',
     )
     .eq('id', roomId)
     .maybeSingle()
@@ -64,10 +71,12 @@ export function effectiveRatesForBooking(
   weeklyRate: number,
   monthlyRate: number,
   roomRates: RoomRates,
+  annualRate = 0,
 ): RoomRates {
   return {
     nightlyRate: rateType === 'nightly' ? nightlyRate : roomRates.nightlyRate,
     weeklyRate: rateType === 'weekly' ? weeklyRate : roomRates.weeklyRate,
     monthlyRate: rateType === 'monthly' ? monthlyRate : roomRates.monthlyRate,
+    annualRate: rateType === 'annual' ? annualRate : roomRates.annualRate,
   }
 }

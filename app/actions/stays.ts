@@ -139,10 +139,11 @@ const walkInCheckInSchema = z.object({
   ...guestIdDocumentFieldShape,
   roomId: z.string().uuid(),
   checkOut: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  rateType: z.enum(['nightly', 'weekly', 'monthly']).optional(),
+  rateType: z.enum(['nightly', 'weekly', 'monthly', 'annual']).optional(),
   nightlyRate: z.coerce.number().min(0).optional(),
   weeklyRate: z.coerce.number().min(0).optional(),
   monthlyRate: z.coerce.number().min(0).optional(),
+  annualRate: z.coerce.number().min(0).optional(),
   includeTax: z.boolean().optional(),
   billToSameAsGuest: z.boolean().optional(),
   billToName: z.string().max(120).optional().or(z.literal('')),
@@ -228,6 +229,7 @@ async function computeCheckoutTaxes(
   plannedCheckOut?: string | null,
   includeTax = false,
   weeklyRateInput?: number | null,
+  annualRateInput?: number | null,
 ) {
   const { vatMode, rates } = await getHotelTaxConfig(hotelId)
 
@@ -247,6 +249,8 @@ async function computeCheckoutTaxes(
       weeklyRateInput != null ? Number(weeklyRateInput) : roomRates.weeklyRate
     const monthlyRate =
       monthlyRateInput != null ? Number(monthlyRateInput) : roomRates.monthlyRate
+    const annualRate =
+      annualRateInput != null ? Number(annualRateInput) : roomRates.annualRate
     chargeAmount = calculateStayTotal(
       rateType,
       checkIn,
@@ -254,6 +258,7 @@ async function computeCheckoutTaxes(
       nightlyRate,
       monthlyRate,
       weeklyRate,
+      annualRate,
     )
   }
 
@@ -409,7 +414,8 @@ export async function checkInStay(
   const roomRates =
     reservation.nightly_rate == null ||
     reservation.weekly_rate == null ||
-    reservation.monthly_rate == null
+    reservation.monthly_rate == null ||
+    reservation.annual_rate == null
       ? await getRoomRates(admin, reservation.room_id)
       : null
   const nightlyRate =
@@ -418,6 +424,8 @@ export async function checkInStay(
     reservation.weekly_rate != null ? Number(reservation.weekly_rate) : (roomRates?.weeklyRate ?? 0)
   const monthlyRate =
     reservation.monthly_rate != null ? Number(reservation.monthly_rate) : (roomRates?.monthlyRate ?? 0)
+  const annualRate =
+    reservation.annual_rate != null ? Number(reservation.annual_rate) : (roomRates?.annualRate ?? 0)
   const earlyQuote = earlyCheckInQuote({
     bookedCheckIn: reservation.check_in,
     checkOut: reservation.check_out,
@@ -426,6 +434,7 @@ export async function checkInStay(
     nightlyRate,
     weeklyRate,
     monthlyRate,
+    annualRate,
   })
   // In-house enrollment (`quiet`) keeps the recorded past arrival; do not treat it as a late arrival.
   const lateQuote = opts?.quiet
@@ -438,6 +447,7 @@ export async function checkInStay(
         nightlyRate,
         weeklyRate,
         monthlyRate,
+        annualRate,
       })
   if (!opts?.quiet && isLateCheckIn(reservation.check_in, hotelToday) && !lateQuote) {
     return { success: false, error: lateCheckInEndedError(reservation.check_out) }
@@ -860,6 +870,9 @@ export async function walkInCheckIn(input: unknown): Promise<
   if (rateType === 'monthly' && (parsed.data.monthlyRate ?? 0) <= 0) {
     return { success: false, error: 'Enter a monthly rate.' }
   }
+  if (rateType === 'annual' && (parsed.data.annualRate ?? 0) <= 0) {
+    return { success: false, error: 'Enter an annual rate.' }
+  }
   const roomRates = await getRoomRates(admin, parsed.data.roomId)
   const nightlyRate =
     rateType === 'nightly' ? (parsed.data.nightlyRate ?? roomRates.nightlyRate) : roomRates.nightlyRate
@@ -867,6 +880,8 @@ export async function walkInCheckIn(input: unknown): Promise<
     rateType === 'weekly' ? (parsed.data.weeklyRate ?? roomRates.weeklyRate) : roomRates.weeklyRate
   const monthlyRate =
     rateType === 'monthly' ? (parsed.data.monthlyRate ?? roomRates.monthlyRate) : roomRates.monthlyRate
+  const annualRate =
+    rateType === 'annual' ? (parsed.data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
   const total = calculateStayTotal(
     rateType,
     checkIn,
@@ -874,6 +889,7 @@ export async function walkInCheckIn(input: unknown): Promise<
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
 
   const { data: reservation, error: resError } = await admin
@@ -890,6 +906,7 @@ export async function walkInCheckIn(input: unknown): Promise<
       nightly_rate: nightlyRate,
       weekly_rate: weeklyRate,
       monthly_rate: monthlyRate,
+      annual_rate: annualRate,
       total_amount: total,
       created_by: userId,
     })
@@ -980,6 +997,7 @@ async function executeStayCheckout(
       nightly_rate: number | null
       weekly_rate: number | null
       monthly_rate: number | null
+      annual_rate?: number | null
       rate_type: string | null
       total_amount: number | null
       amount_paid: number | null
@@ -1805,6 +1823,7 @@ export async function emergencyCheckoutWithGapStay(input: unknown): Promise<
       nightly_rate: nightlyRate,
       weekly_rate: roomRates.weeklyRate,
       monthly_rate: roomRates.monthlyRate,
+      annual_rate: roomRates.annualRate,
       total_amount: total,
       created_by: userId,
     })
@@ -2046,6 +2065,8 @@ export async function extendStay(
     reservation.weekly_rate != null ? Number(reservation.weekly_rate) : roomRates.weeklyRate
   const monthlyRate =
     reservation.monthly_rate != null ? Number(reservation.monthly_rate) : roomRates.monthlyRate
+  const annualRate =
+    reservation.annual_rate != null ? Number(reservation.annual_rate) : roomRates.annualRate
   const total = calculateStayTotal(
     rateType,
     reservation.check_in,
@@ -2053,6 +2074,7 @@ export async function extendStay(
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   const tokenExpiresAt = tokenExpiryISO(newCheckOut)
 
@@ -2557,6 +2579,8 @@ export async function reduceStay(
     reservation.weekly_rate != null ? Number(reservation.weekly_rate) : roomRates.weeklyRate
   const monthlyRate =
     reservation.monthly_rate != null ? Number(reservation.monthly_rate) : roomRates.monthlyRate
+  const annualRate =
+    reservation.annual_rate != null ? Number(reservation.annual_rate) : roomRates.annualRate
   const total = calculateStayTotal(
     rateType,
     reservation.check_in,
@@ -2564,6 +2588,7 @@ export async function reduceStay(
     nightlyRate,
     monthlyRate,
     weeklyRate,
+    annualRate,
   )
   const tokenExpiresAt = tokenExpiryISO(newCheckOut)
   const previousStatus = reservation.status
@@ -3276,7 +3301,14 @@ export async function releaseNoShowRoomHold(reservationId: string): Promise<Stay
 
 export async function getRoomsWithRates(): Promise<
   StayActionResult<
-    { id: string; number: string; nightlyRate: number; weeklyRate: number; monthlyRate: number }[]
+    {
+      id: string
+      number: string
+      nightlyRate: number
+      weeklyRate: number
+      monthlyRate: number
+      annualRate: number
+    }[]
   >
 > {
   const { profile } = await requireManager()
@@ -3286,7 +3318,7 @@ export async function getRoomsWithRates(): Promise<
   const { data, error } = await admin
     .from('rooms')
     .select(
-      'id, number, nightly_rate, weekly_rate, monthly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
+      'id, number, nightly_rate, weekly_rate, monthly_rate, annual_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate)',
     )
     .eq('hotel_id', profile.hotel_id)
     .order('number')
@@ -3298,6 +3330,7 @@ export async function getRoomsWithRates(): Promise<
       default_nightly_rate?: number
       default_weekly_rate?: number | null
       default_monthly_rate?: number | null
+      default_annual_rate?: number | null
     } | null
     const nightlyRate =
       r.nightly_rate != null ? Number(r.nightly_rate) : Number(cat?.default_nightly_rate ?? 0)
@@ -3307,7 +3340,9 @@ export async function getRoomsWithRates(): Promise<
       r.monthly_rate != null
         ? Number(r.monthly_rate)
         : Number(cat?.default_monthly_rate ?? 0)
-    return { id: r.id, number: r.number, nightlyRate, weeklyRate, monthlyRate }
+    const annualRate =
+      r.annual_rate != null ? Number(r.annual_rate) : Number(cat?.default_annual_rate ?? 0)
+    return { id: r.id, number: r.number, nightlyRate, weeklyRate, monthlyRate, annualRate }
   })
 
   return { success: true, data: rooms }

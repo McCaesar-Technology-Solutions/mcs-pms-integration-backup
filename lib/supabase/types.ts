@@ -257,6 +257,7 @@ export type Database = {
           nightly_rate: number | null
           weekly_rate: number | null
           monthly_rate: number | null
+          annual_rate: number | null
           status:
             | 'available'
             | 'occupied'
@@ -277,6 +278,7 @@ export type Database = {
           nightly_rate?: number | null
           weekly_rate?: number | null
           monthly_rate?: number | null
+          annual_rate?: number | null
           status?:
             | 'available'
             | 'occupied'
@@ -297,6 +299,7 @@ export type Database = {
           nightly_rate?: number | null
           weekly_rate?: number | null
           monthly_rate?: number | null
+          annual_rate?: number | null
           status?:
             | 'available'
             | 'occupied'
@@ -333,6 +336,7 @@ export type Database = {
           default_nightly_rate: number
           default_weekly_rate: number | null
           default_monthly_rate: number | null
+          default_annual_rate: number | null
           created_at: string | null
         }
         Insert: {
@@ -342,6 +346,7 @@ export type Database = {
           default_nightly_rate?: number
           default_weekly_rate?: number | null
           default_monthly_rate?: number | null
+          default_annual_rate?: number | null
           created_at?: string | null
         }
         Update: {
@@ -351,6 +356,7 @@ export type Database = {
           default_nightly_rate?: number
           default_weekly_rate?: number | null
           default_monthly_rate?: number | null
+          default_annual_rate?: number | null
           created_at?: string | null
         }
         Relationships: [
@@ -719,10 +725,11 @@ export type Database = {
             | 'other'
             | 'emergency_gap'
             | null
-          rate_type: 'nightly' | 'weekly' | 'monthly' | null
+          rate_type: 'nightly' | 'weekly' | 'monthly' | 'annual' | null
           nightly_rate: number | null
           weekly_rate: number | null
           monthly_rate: number | null
+          annual_rate: number | null
           total_amount: number | null
           discount_type: 'none' | 'percent' | 'fixed'
           discount_value: number
@@ -792,10 +799,11 @@ export type Database = {
             | 'other'
             | 'emergency_gap'
             | null
-          rate_type?: 'nightly' | 'weekly' | 'monthly' | null
+          rate_type?: 'nightly' | 'weekly' | 'monthly' | 'annual' | null
           nightly_rate?: number | null
           weekly_rate?: number | null
           monthly_rate?: number | null
+          annual_rate?: number | null
           total_amount?: number | null
           discount_type?: 'none' | 'percent' | 'fixed'
           discount_value?: number
@@ -865,10 +873,11 @@ export type Database = {
             | 'other'
             | 'emergency_gap'
             | null
-          rate_type?: 'nightly' | 'weekly' | 'monthly' | null
+          rate_type?: 'nightly' | 'weekly' | 'monthly' | 'annual' | null
           nightly_rate?: number | null
           weekly_rate?: number | null
           monthly_rate?: number | null
+          annual_rate?: number | null
           total_amount?: number | null
           discount_type?: 'none' | 'percent' | 'fixed'
           discount_value?: number

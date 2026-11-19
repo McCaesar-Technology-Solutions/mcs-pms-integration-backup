@@ -156,6 +156,7 @@ export function getDemoReservationWorkspace(): ReservationWorkspaceData {
       nightlyRate: Number(r.nightly_rate ?? r.room_categories?.default_nightly_rate ?? 0),
       weeklyRate: Number(r.weekly_rate ?? r.room_categories?.default_weekly_rate ?? 0),
       monthlyRate: Number(r.monthly_rate ?? r.room_categories?.default_monthly_rate ?? 0),
+      annualRate: Number(r.annual_rate ?? r.room_categories?.default_annual_rate ?? 0),
     })),
     occupancySpans,
     timelineRooms: DEMO_DB_ROOMS.map((r) => ({
@@ -792,6 +793,7 @@ export function getDemoRoomCategories(): RoomCategory[] {
       default_nightly_rate: 450,
       default_weekly_rate: 2800,
       default_monthly_rate: 10000,
+      default_annual_rate: null,
       created_at: demoIso(-90),
     },
     {
@@ -801,6 +803,7 @@ export function getDemoRoomCategories(): RoomCategory[] {
       default_nightly_rate: 650,
       default_weekly_rate: 4000,
       default_monthly_rate: 14000,
+      default_annual_rate: null,
       created_at: demoIso(-90),
     },
   ]

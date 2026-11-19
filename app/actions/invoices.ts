@@ -868,7 +868,7 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
   const { data: reservation } = await admin
     .from('reservations')
     .select(
-      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, amount_paid, payment_method, status, discount_type, discount_value, discount_amount, discount_reason',
+      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, annual_rate, total_amount, amount_paid, payment_method, status, discount_type, discount_value, discount_amount, discount_reason',
     )
     .eq('id', parsed.data.reservationId)
     .eq('hotel_id', hotelId)
@@ -920,6 +920,9 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
         reservation.weekly_rate != null
           ? Number(reservation.weekly_rate)
           : roomRates.weeklyRate,
+        reservation.annual_rate != null
+          ? Number(reservation.annual_rate)
+          : roomRates.annualRate,
       )
     }
     const discountAmount = computeDiscountAmount(roomBase, discountType, discountValue)
@@ -1256,7 +1259,7 @@ export async function splitStayInvoicesFromStayHistory(
   const { data: reservation } = await admin
     .from('reservations')
     .select(
-      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, amount_paid, payment_method, status, discount_type, discount_value, discount_amount, discount_reason',
+      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, annual_rate, total_amount, amount_paid, payment_method, status, discount_type, discount_value, discount_amount, discount_reason',
     )
     .eq('id', reservationId)
     .eq('hotel_id', hotelId)
@@ -1386,7 +1389,7 @@ export async function collectStayPayment(input: unknown): Promise<CollectStayPay
   const { data: reservation } = await admin
     .from('reservations')
     .select(
-      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, total_amount, amount_paid, payment_method, payment_status, status, channel, discount_type, discount_value, discount_amount, discount_reason',
+      'id, hotel_id, guest_id, guest_name, room_id, check_in, check_out, rate_type, nightly_rate, weekly_rate, monthly_rate, annual_rate, total_amount, amount_paid, payment_method, payment_status, status, channel, discount_type, discount_value, discount_amount, discount_reason',
     )
     .eq('id', parsed.data.reservationId)
     .eq('hotel_id', profile.hotel_id)

@@ -328,6 +328,7 @@ export interface EnrollRoomOption {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
   status?: string | null
 }
 
@@ -364,7 +365,7 @@ export async function getEnrollmentRooms(): Promise<
     admin
       .from('rooms')
       .select(
-        'id, number, status, nightly_rate, weekly_rate, monthly_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate)',
+        'id, number, status, nightly_rate, weekly_rate, monthly_rate, annual_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate)',
       )
       .eq('hotel_id', profile.hotel_id)
       .order('number'),
@@ -379,6 +380,7 @@ export async function getEnrollmentRooms(): Promise<
           default_nightly_rate?: number
           default_weekly_rate?: number | null
           default_monthly_rate?: number | null
+          default_annual_rate?: number | null
         } | null
         return {
           id: r.id,
@@ -392,6 +394,10 @@ export async function getEnrollmentRooms(): Promise<
             r.monthly_rate != null
               ? Number(r.monthly_rate)
               : Number(cat?.default_monthly_rate ?? 0),
+          annualRate:
+            r.annual_rate != null
+              ? Number(r.annual_rate)
+              : Number(cat?.default_annual_rate ?? 0),
         }
       }),
       stays: spans.map((s) => ({ roomId: s.roomId, checkIn: s.checkIn, checkOut: s.checkOut })),
@@ -409,10 +415,11 @@ export async function enrollGuest(input: {
   roomId: string
   checkIn: string
   checkOut: string
-  rateType?: 'nightly' | 'weekly' | 'monthly'
+  rateType?: 'nightly' | 'weekly' | 'monthly' | 'annual'
   nightlyRate?: number
   weeklyRate?: number
   monthlyRate?: number
+  annualRate?: number
   includeTax?: boolean
   billToSameAsGuest?: boolean
   billToName?: string
@@ -448,6 +455,9 @@ export async function enrollGuest(input: {
   if (rateType === 'monthly' && (parsed.data.monthlyRate ?? 0) <= 0) {
     return { success: false, error: 'Enter a monthly rate.' }
   }
+  if (rateType === 'annual' && (parsed.data.annualRate ?? 0) <= 0) {
+    return { success: false, error: 'Enter an annual rate.' }
+  }
 
   const admin = createAdminClient()
   const { getRoomRates } = await import('@/lib/pricing/room-rates')
@@ -469,6 +479,10 @@ export async function enrollGuest(input: {
     rateType === 'monthly'
       ? (parsed.data.monthlyRate ?? roomRates.monthlyRate)
       : roomRates.monthlyRate
+  const annualRate =
+    rateType === 'annual'
+      ? (parsed.data.annualRate ?? roomRates.annualRate)
+      : roomRates.annualRate
 
   const { bookAndCheckIn } = await import('@/app/actions/reservations')
   const result = await bookAndCheckIn({
@@ -486,6 +500,7 @@ export async function enrollGuest(input: {
     nightlyRate,
     weeklyRate,
     monthlyRate,
+    annualRate,
     includeTax: parsed.data.includeTax === true,
     billToSameAsGuest: parsed.data.billToSameAsGuest,
     billToName: parsed.data.billToName,
@@ -502,6 +517,7 @@ export async function enrollGuest(input: {
         nightlyRate: 0,
         weeklyRate: 0,
         monthlyRate: 0,
+        annualRate: 0,
       })),
     }
   }

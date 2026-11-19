@@ -122,6 +122,9 @@ function CategoryModal({ category, onClose, onDone }: CategoryModalProps) {
   const [monthlyRate, setMonthlyRate] = useState(
     category?.default_monthly_rate != null ? String(category.default_monthly_rate) : '',
   )
+  const [annualRate, setAnnualRate] = useState(
+    category?.default_annual_rate != null ? String(category.default_annual_rate) : '',
+  )
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
@@ -133,18 +136,22 @@ function CategoryModal({ category, onClose, onDone }: CategoryModalProps) {
         weeklyRate.trim() === '' ? '' : Number(weeklyRate)
       const defaultMonthlyRate: number | '' =
         monthlyRate.trim() === '' ? '' : Number(monthlyRate)
+      const defaultAnnualRate: number | '' =
+        annualRate.trim() === '' ? '' : Number(annualRate)
       const result = isEdit
         ? await updateRoomCategory(category!.id, {
             name,
             defaultNightlyRate,
             defaultWeeklyRate,
             defaultMonthlyRate,
+            defaultAnnualRate,
           })
         : await createRoomCategory({
             name,
             defaultNightlyRate,
             defaultWeeklyRate,
             defaultMonthlyRate,
+            defaultAnnualRate,
           })
       if (result.success) {
         onDone()
@@ -221,6 +228,18 @@ function CategoryModal({ category, onClose, onDone }: CategoryModalProps) {
             value={monthlyRate}
             onChange={(e) => setMonthlyRate(e.target.value)}
             placeholder="6000"
+            className={APP_FIELD_CLASS}
+          />
+        </FormField>
+
+        <FormField label="Default annual rate (₵, optional)">
+          <input
+            type="number"
+            min={0}
+            step="0.01"
+            value={annualRate}
+            onChange={(e) => setAnnualRate(e.target.value)}
+            placeholder="72000"
             className={APP_FIELD_CLASS}
           />
         </FormField>

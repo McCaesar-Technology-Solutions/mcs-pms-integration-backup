@@ -26,10 +26,12 @@ export function earlyCheckInQuote(input: {
   nightlyRate: number
   weeklyRate?: number
   monthlyRate?: number
+  annualRate?: number
 }): EarlyCheckInQuote | null {
   if (!isEarlyCheckIn(input.bookedCheckIn, input.hotelToday)) return null
   const weekly = input.weeklyRate ?? 0
   const monthly = input.monthlyRate ?? 0
+  const annual = input.annualRate ?? 0
   const previousTotal = calculateStayTotal(
     input.rateType,
     input.bookedCheckIn,
@@ -37,6 +39,7 @@ export function earlyCheckInQuote(input: {
     input.nightlyRate,
     monthly,
     weekly,
+    annual,
   )
   const newTotal = calculateStayTotal(
     input.rateType,
@@ -45,6 +48,7 @@ export function earlyCheckInQuote(input: {
     input.nightlyRate,
     monthly,
     weekly,
+    annual,
   )
   return {
     effectiveCheckIn: input.hotelToday,

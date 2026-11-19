@@ -83,6 +83,10 @@ export async function createRoom(input: {
     parsed.data.monthlyRate === '' || parsed.data.monthlyRate === undefined
       ? null
       : parsed.data.monthlyRate
+  const annualRate =
+    parsed.data.annualRate === '' || parsed.data.annualRate === undefined
+      ? null
+      : parsed.data.annualRate
 
   const { data: category } = await supabase
     .from('room_categories')
@@ -99,6 +103,7 @@ export async function createRoom(input: {
     nightly_rate: parsed.data.nightlyRate,
     weekly_rate: weeklyRate,
     monthly_rate: monthlyRate,
+    annual_rate: annualRate,
     status: 'available',
     updated_by: profile.id,
   })
@@ -150,6 +155,7 @@ export async function updateRoom(
     nightlyRate?: number
     weeklyRate?: number | ''
     monthlyRate?: number | ''
+    annualRate?: number | ''
     status?: DbRoomStatus
   },
 ): Promise<RoomActionResult> {
@@ -179,6 +185,7 @@ export async function updateRoom(
     nightly_rate?: number
     weekly_rate?: number | null
     monthly_rate?: number | null
+    annual_rate?: number | null
     status?: DbRoomStatus
     updated_by: string
     updated_at: string
@@ -194,11 +201,14 @@ export async function updateRoom(
   if (parsed.data.monthlyRate !== undefined) {
     payload.monthly_rate = parsed.data.monthlyRate === '' ? null : parsed.data.monthlyRate
   }
+  if (parsed.data.annualRate !== undefined) {
+    payload.annual_rate = parsed.data.annualRate === '' ? null : parsed.data.annualRate
+  }
   if (parsed.data.status !== undefined) payload.status = parsed.data.status
 
   const { data: existing } = await supabase
     .from('rooms')
-    .select('number, nightly_rate, weekly_rate, monthly_rate, status')
+    .select('number, nightly_rate, weekly_rate, monthly_rate, annual_rate, status')
     .eq('id', id)
     .eq('hotel_id', profile.hotel_id)
     .maybeSingle()
@@ -239,6 +249,11 @@ export async function updateRoom(
       const monthlyDelta = moneyDelta('Monthly rate', existing.monthly_rate, nextMonthly)
       if (monthlyDelta) changes.push(monthlyDelta)
     }
+    if (parsed.data.annualRate !== undefined) {
+      const nextAnnual = parsed.data.annualRate === '' ? 0 : Number(parsed.data.annualRate ?? 0)
+      const annualDelta = moneyDelta('Annual rate', existing.annual_rate, nextAnnual)
+      if (annualDelta) changes.push(annualDelta)
+    }
 
     if (changes.length > 0) {
       const details = moneyAuditContext({
@@ -255,6 +270,10 @@ export async function updateRoom(
       if (parsed.data.monthlyRate !== undefined) {
         const nextMonthly = parsed.data.monthlyRate === '' ? 0 : Number(parsed.data.monthlyRate ?? 0)
         putAmountChange(details, 'monthly', existing.monthly_rate, nextMonthly)
+      }
+      if (parsed.data.annualRate !== undefined) {
+        const nextAnnual = parsed.data.annualRate === '' ? 0 : Number(parsed.data.annualRate ?? 0)
+        putAmountChange(details, 'annual', existing.annual_rate, nextAnnual)
       }
       void writeAuditLog({
         hotelId: profile.hotel_id!,
