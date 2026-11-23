@@ -25,40 +25,34 @@ export type CategoryRateSource = {
 } | null
 
 /**
- * Room override, else category default, else 0 — same numbers booking / walk-in use.
+ * Category rates are the standard price. Room rate columns are retained for history
+ * and are not applied to new quotations.
  */
 export function resolveRoomRates(
-  room: RoomRateSource | null | undefined,
+  _room: RoomRateSource | null | undefined,
   category: CategoryRateSource = null,
 ): RoomRates {
   return {
-    nightlyRate:
-      room?.nightly_rate != null
-        ? Number(room.nightly_rate)
-        : Number(category?.default_nightly_rate ?? 0),
-    weeklyRate:
-      room?.weekly_rate != null
-        ? Number(room.weekly_rate)
-        : Number(category?.default_weekly_rate ?? 0),
-    monthlyRate:
-      room?.monthly_rate != null
-        ? Number(room.monthly_rate)
-        : Number(category?.default_monthly_rate ?? 0),
-    annualRate:
-      room?.annual_rate != null
-        ? Number(room.annual_rate)
-        : Number(category?.default_annual_rate ?? 0),
+    nightlyRate: Number(category?.default_nightly_rate ?? 0),
+    weeklyRate: Number(category?.default_weekly_rate ?? 0),
+    monthlyRate: Number(category?.default_monthly_rate ?? 0),
+    annualRate: Number(category?.default_annual_rate ?? 0),
   }
 }
 
-export async function getRoomRates(admin: AdminClient, roomId: string): Promise<RoomRates> {
-  const { data } = await admin
+export async function getRoomRates(
+  admin: AdminClient,
+  roomId: string,
+  hotelId?: string,
+): Promise<RoomRates> {
+  let query = admin
     .from('rooms')
     .select(
       'nightly_rate, weekly_rate, monthly_rate, annual_rate, room_categories(default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate)',
     )
     .eq('id', roomId)
-    .maybeSingle()
+  if (hotelId) query = query.eq('hotel_id', hotelId)
+  const { data } = await query.maybeSingle()
 
   const cat = data?.room_categories as CategoryRateSource
 
@@ -73,10 +67,10 @@ export function effectiveRatesForBooking(
   roomRates: RoomRates,
   annualRate = 0,
 ): RoomRates {
-  return {
-    nightlyRate: rateType === 'nightly' ? nightlyRate : roomRates.nightlyRate,
-    weeklyRate: rateType === 'weekly' ? weeklyRate : roomRates.weeklyRate,
-    monthlyRate: rateType === 'monthly' ? monthlyRate : roomRates.monthlyRate,
-    annualRate: rateType === 'annual' ? annualRate : roomRates.annualRate,
-  }
+  void rateType
+  void nightlyRate
+  void weeklyRate
+  void monthlyRate
+  void annualRate
+  return { ...roomRates }
 }

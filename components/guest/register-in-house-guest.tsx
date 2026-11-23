@@ -478,7 +478,7 @@ function RegisterInHouseGuestModal({
               min={0}
               step="0.01"
               value={nightlyRate}
-              onChange={(e) => setNightlyRate(e.target.value)}
+              readOnly
               className={APP_FIELD_CLASS}
             />
           </FormField>
@@ -490,7 +490,7 @@ function RegisterInHouseGuestModal({
               min={0}
               step="0.01"
               value={weeklyRate}
-              onChange={(e) => setWeeklyRate(e.target.value)}
+              readOnly
               className={APP_FIELD_CLASS}
             />
           </FormField>
@@ -502,7 +502,7 @@ function RegisterInHouseGuestModal({
               min={0}
               step="0.01"
               value={annualRate}
-              onChange={(e) => setAnnualRate(e.target.value)}
+              readOnly
               className={APP_FIELD_CLASS}
             />
           </FormField>
@@ -514,7 +514,7 @@ function RegisterInHouseGuestModal({
               min={0}
               step="0.01"
               value={monthlyRate}
-              onChange={(e) => setMonthlyRate(e.target.value)}
+              readOnly
               className={APP_FIELD_CLASS}
             />
           </FormField>

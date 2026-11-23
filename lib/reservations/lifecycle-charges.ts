@@ -203,10 +203,6 @@ async function resolveRoomRates(
       .eq('id', reservation.room_id)
       .maybeSingle()
 
-    if (data?.nightly_rate != null) nightlyRate = Number(data.nightly_rate)
-    if (data?.weekly_rate != null && weeklyRate <= 0) weeklyRate = Number(data.weekly_rate)
-    if (data?.monthly_rate != null && monthlyRate <= 0) monthlyRate = Number(data.monthly_rate)
-    if (data?.annual_rate != null && annualRate <= 0) annualRate = Number(data.annual_rate)
     const cat = data?.room_categories as {
       default_nightly_rate?: number
       default_weekly_rate?: number
@@ -214,8 +210,8 @@ async function resolveRoomRates(
       default_annual_rate?: number
     } | null
     if (nightlyRate <= 0) nightlyRate = Number(cat?.default_nightly_rate ?? 0)
-    if (weeklyRate <= 0) weeklyRate = Number(cat?.default_weekly_rate ?? nightlyRate * 7)
-    if (monthlyRate <= 0) monthlyRate = Number(cat?.default_monthly_rate ?? nightlyRate * 30)
+    if (weeklyRate <= 0) weeklyRate = Number(cat?.default_weekly_rate ?? 0)
+    if (monthlyRate <= 0) monthlyRate = Number(cat?.default_monthly_rate ?? 0)
     if (annualRate <= 0) annualRate = Number(cat?.default_annual_rate ?? 0)
   }
 

@@ -329,7 +329,7 @@ export const createRoomSchema = z.object({
   number: z.string().min(1, 'Room number is required'),
   floor: z.coerce.number().int().min(0),
   categoryId: z.string().uuid('Select a room category'),
-  nightlyRate: z.coerce.number().min(0, 'Price cannot be negative'),
+  nightlyRate: z.coerce.number().min(0, 'Price cannot be negative').optional(),
   weeklyRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),
   monthlyRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),
   annualRate: z.coerce.number().min(0, 'Price cannot be negative').optional().or(z.literal('')),

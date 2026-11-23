@@ -211,7 +211,6 @@ async function getRoomNightlyRate(
     .eq('id', roomId)
     .maybeSingle()
 
-  if (data?.nightly_rate != null) return Number(data.nightly_rate)
   const cat = data?.room_categories as { default_nightly_rate?: number } | null
   return Number(cat?.default_nightly_rate ?? 0)
 }
@@ -864,24 +863,20 @@ export async function walkInCheckIn(input: unknown): Promise<
   }
 
   const rateType = parsed.data.rateType ?? 'nightly'
-  if (rateType === 'weekly' && (parsed.data.weeklyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a weekly rate.' }
+  const roomRates = await getRoomRates(admin, parsed.data.roomId, profile.hotel_id)
+  if (rateType === 'weekly' && roomRates.weeklyRate <= 0) {
+    return { success: false, error: 'This category has no weekly rate.' }
   }
-  if (rateType === 'monthly' && (parsed.data.monthlyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a monthly rate.' }
+  if (rateType === 'monthly' && roomRates.monthlyRate <= 0) {
+    return { success: false, error: 'This category has no monthly rate.' }
   }
-  if (rateType === 'annual' && (parsed.data.annualRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter an annual rate.' }
+  if (rateType === 'annual' && roomRates.annualRate <= 0) {
+    return { success: false, error: 'This category has no annual rate.' }
   }
-  const roomRates = await getRoomRates(admin, parsed.data.roomId)
-  const nightlyRate =
-    rateType === 'nightly' ? (parsed.data.nightlyRate ?? roomRates.nightlyRate) : roomRates.nightlyRate
-  const weeklyRate =
-    rateType === 'weekly' ? (parsed.data.weeklyRate ?? roomRates.weeklyRate) : roomRates.weeklyRate
-  const monthlyRate =
-    rateType === 'monthly' ? (parsed.data.monthlyRate ?? roomRates.monthlyRate) : roomRates.monthlyRate
-  const annualRate =
-    rateType === 'annual' ? (parsed.data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
+  const nightlyRate = roomRates.nightlyRate
+  const weeklyRate = roomRates.weeklyRate
+  const monthlyRate = roomRates.monthlyRate
+  const annualRate = roomRates.annualRate
   let total: number
   try {
     total = calculateStayTotal(
@@ -3356,16 +3351,10 @@ export async function getRoomsWithRates(): Promise<
       default_monthly_rate?: number | null
       default_annual_rate?: number | null
     } | null
-    const nightlyRate =
-      r.nightly_rate != null ? Number(r.nightly_rate) : Number(cat?.default_nightly_rate ?? 0)
-    const weeklyRate =
-      r.weekly_rate != null ? Number(r.weekly_rate) : Number(cat?.default_weekly_rate ?? 0)
-    const monthlyRate =
-      r.monthly_rate != null
-        ? Number(r.monthly_rate)
-        : Number(cat?.default_monthly_rate ?? 0)
-    const annualRate =
-      r.annual_rate != null ? Number(r.annual_rate) : Number(cat?.default_annual_rate ?? 0)
+    const nightlyRate = Number(cat?.default_nightly_rate ?? 0)
+    const weeklyRate = Number(cat?.default_weekly_rate ?? 0)
+    const monthlyRate = Number(cat?.default_monthly_rate ?? 0)
+    const annualRate = Number(cat?.default_annual_rate ?? 0)
     return { id: r.id, number: r.number, nightlyRate, weeklyRate, monthlyRate, annualRate }
   })
 

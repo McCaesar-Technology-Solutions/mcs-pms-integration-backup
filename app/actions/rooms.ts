@@ -55,7 +55,7 @@ export async function createRoom(input: {
   number: string
   floor: number
   categoryId: string
-  nightlyRate: number
+  nightlyRate?: number
   weeklyRate?: number | ''
   monthlyRate?: number | ''
 }): Promise<RoomActionResult> {
@@ -75,22 +75,9 @@ export async function createRoom(input: {
     return { success: false, error: 'Invalid room category.' }
   }
 
-  const weeklyRate =
-    parsed.data.weeklyRate === '' || parsed.data.weeklyRate === undefined
-      ? null
-      : parsed.data.weeklyRate
-  const monthlyRate =
-    parsed.data.monthlyRate === '' || parsed.data.monthlyRate === undefined
-      ? null
-      : parsed.data.monthlyRate
-  const annualRate =
-    parsed.data.annualRate === '' || parsed.data.annualRate === undefined
-      ? null
-      : parsed.data.annualRate
-
   const { data: category } = await supabase
     .from('room_categories')
-    .select('name')
+    .select('name, default_nightly_rate')
     .eq('id', parsed.data.categoryId)
     .maybeSingle()
 
@@ -100,10 +87,6 @@ export async function createRoom(input: {
     number: parsed.data.number.trim(),
     floor: parsed.data.floor,
     category_id: parsed.data.categoryId,
-    nightly_rate: parsed.data.nightlyRate,
-    weekly_rate: weeklyRate,
-    monthly_rate: monthlyRate,
-    annual_rate: annualRate,
     status: 'available',
     updated_by: profile.id,
   })
@@ -121,7 +104,7 @@ export async function createRoom(input: {
           roomNumber: parsed.data.number.trim(),
           managerName: profile.name,
           floor: parsed.data.floor,
-          nightlyRate: parsed.data.nightlyRate,
+          nightlyRate: Number(category?.default_nightly_rate ?? 0),
           categoryName: category?.name ?? null,
         }),
         {
@@ -194,16 +177,6 @@ export async function updateRoom(
   if (parsed.data.number !== undefined) payload.number = parsed.data.number.trim()
   if (parsed.data.floor !== undefined) payload.floor = parsed.data.floor
   if (parsed.data.categoryId !== undefined) payload.category_id = parsed.data.categoryId
-  if (parsed.data.nightlyRate !== undefined) payload.nightly_rate = parsed.data.nightlyRate
-  if (parsed.data.weeklyRate !== undefined) {
-    payload.weekly_rate = parsed.data.weeklyRate === '' ? null : parsed.data.weeklyRate
-  }
-  if (parsed.data.monthlyRate !== undefined) {
-    payload.monthly_rate = parsed.data.monthlyRate === '' ? null : parsed.data.monthlyRate
-  }
-  if (parsed.data.annualRate !== undefined) {
-    payload.annual_rate = parsed.data.annualRate === '' ? null : parsed.data.annualRate
-  }
   if (parsed.data.status !== undefined) payload.status = parsed.data.status
 
   const { data: existing } = await supabase

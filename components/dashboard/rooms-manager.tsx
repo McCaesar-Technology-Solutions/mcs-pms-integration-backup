@@ -481,66 +481,12 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
   const [number, setNumber] = useState(room?.number ?? '')
   const [floor, setFloor] = useState(String(room?.floor ?? 1))
   const [categoryId, setCategoryId] = useState(defaultCategoryId)
-  const [nightlyRate, setNightlyRate] = useState(
-    String(room?.nightly_rate ?? categories.find((c) => c.id === defaultCategoryId)?.default_nightly_rate ?? ''),
-  )
-  const [weeklyRate, setWeeklyRate] = useState(
-    String(
-      room?.weekly_rate ??
-        categories.find((c) => c.id === defaultCategoryId)?.default_weekly_rate ??
-        '',
-    ),
-  )
-  const [monthlyRate, setMonthlyRate] = useState(
-    String(
-      room?.monthly_rate ??
-        categories.find((c) => c.id === defaultCategoryId)?.default_monthly_rate ??
-        '',
-    ),
-  )
-  const [annualRate, setAnnualRate] = useState(
-    String(
-      room?.annual_rate ??
-        categories.find((c) => c.id === defaultCategoryId)?.default_annual_rate ??
-        '',
-    ),
-  )
   const [status, setStatus] = useState<DbRoomStatus>((room?.status ?? 'available') as DbRoomStatus)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
 
-  useEffect(() => {
-    if (isEdit) return
-    const category = categories.find((c) => c.id === categoryId)
-    if (category) {
-      setNightlyRate(String(category.default_nightly_rate))
-      setWeeklyRate(
-        category.default_weekly_rate != null ? String(category.default_weekly_rate) : '',
-      )
-      setMonthlyRate(
-        category.default_monthly_rate != null ? String(category.default_monthly_rate) : '',
-      )
-      setAnnualRate(
-        category.default_annual_rate != null ? String(category.default_annual_rate) : '',
-      )
-    }
-  }, [categoryId, categories, isEdit])
-
   function handleCategoryChange(nextCategoryId: string) {
     setCategoryId(nextCategoryId)
-    const category = categories.find((c) => c.id === nextCategoryId)
-    if (category) {
-      setNightlyRate(String(category.default_nightly_rate))
-      setWeeklyRate(
-        category.default_weekly_rate != null ? String(category.default_weekly_rate) : '',
-      )
-      setMonthlyRate(
-        category.default_monthly_rate != null ? String(category.default_monthly_rate) : '',
-      )
-      setAnnualRate(
-        category.default_annual_rate != null ? String(category.default_annual_rate) : '',
-      )
-    }
   }
 
   function save() {
@@ -552,20 +498,10 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
         else setError(result.error)
         return
       }
-      const weeklyRateValue: number | '' =
-        weeklyRate.trim() === '' ? '' : Number(weeklyRate)
-      const monthlyRateValue: number | '' =
-        monthlyRate.trim() === '' ? '' : Number(monthlyRate)
-      const annualRateValue: number | '' =
-        annualRate.trim() === '' ? '' : Number(annualRate)
       const payload = {
         number,
         floor: Number(floor),
         categoryId,
-        nightlyRate: Number(nightlyRate),
-        weeklyRate: weeklyRateValue,
-        monthlyRate: monthlyRateValue,
-        annualRate: annualRateValue,
       }
       const result = isEdit
         ? await updateRoom(room!.id, { ...payload, status })
@@ -689,52 +625,9 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
               </FormField>
             </div>
 
-            <FormField label="Nightly rate (₵)">
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={nightlyRate}
-                onChange={(e) => setNightlyRate(e.target.value)}
-                className={APP_FIELD_CLASS}
-              />
-            </FormField>
-
-            <FormField label="Weekly rate (₵, optional)">
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={weeklyRate}
-                onChange={(e) => setWeeklyRate(e.target.value)}
-                placeholder="Prorated ÷ 7 per night"
-                className={APP_FIELD_CLASS}
-              />
-            </FormField>
-
-            <FormField label="Monthly rate (₵, optional)">
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={monthlyRate}
-                onChange={(e) => setMonthlyRate(e.target.value)}
-                placeholder="Prorated ÷ 30 per night"
-                className={APP_FIELD_CLASS}
-              />
-            </FormField>
-
-            <FormField label="Annual rate (₵, optional)">
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={annualRate}
-                onChange={(e) => setAnnualRate(e.target.value)}
-                placeholder="Price for one year"
-                className={APP_FIELD_CLASS}
-              />
-            </FormField>
+            <p className="text-sm text-muted-foreground">
+              Standard nightly, weekly, monthly, and annual prices come from the category. Change them on the category, not on this room.
+            </p>
           </>
         )}
 

@@ -146,15 +146,6 @@ export async function createReservation(
   }
 
   const rateType = data.rateType as RateType
-  if (rateType === 'weekly' && (data.weeklyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a weekly rate.' }
-  }
-  if (rateType === 'monthly' && (data.monthlyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a monthly rate.' }
-  }
-  if (rateType === 'annual' && (data.annualRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter an annual rate.' }
-  }
 
   if (await roomHasClash(supabase, profile.hotel_id, data.roomId, data.checkIn, data.checkOut)) {
     const suggestions = await findAvailableRooms(
@@ -171,14 +162,20 @@ export async function createReservation(
   }
 
   const admin = createAdminClient()
-  const roomRates = await getRoomRates(admin, data.roomId)
-  const nightlyRate = rateType === 'nightly' ? data.nightlyRate : roomRates.nightlyRate
-  const weeklyRate =
-    rateType === 'weekly' ? (data.weeklyRate ?? roomRates.weeklyRate) : roomRates.weeklyRate
-  const monthlyRate =
-    rateType === 'monthly' ? (data.monthlyRate ?? roomRates.monthlyRate) : roomRates.monthlyRate
-  const annualRate =
-    rateType === 'annual' ? (data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
+  const roomRates = await getRoomRates(admin, data.roomId, profile.hotel_id)
+  if (rateType === 'weekly' && roomRates.weeklyRate <= 0) {
+    return { success: false, error: 'This category has no weekly rate.' }
+  }
+  if (rateType === 'monthly' && roomRates.monthlyRate <= 0) {
+    return { success: false, error: 'This category has no monthly rate.' }
+  }
+  if (rateType === 'annual' && roomRates.annualRate <= 0) {
+    return { success: false, error: 'This category has no annual rate.' }
+  }
+  const nightlyRate = roomRates.nightlyRate
+  const weeklyRate = roomRates.weeklyRate
+  const monthlyRate = roomRates.monthlyRate
+  const annualRate = roomRates.annualRate
 
   let total: number
   try {
@@ -452,20 +449,31 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
 
   const rateType = (parsed.data.rateType ?? existing.rate_type ?? 'nightly') as RateType
   const admin = createAdminClient()
-  const roomRates = await getRoomRates(admin, roomId)
+  const roomRates = await getRoomRates(admin, roomId, profile.hotel_id)
+  const repriceFromCategory =
+    (parsed.data.rateType != null && parsed.data.rateType !== existing.rate_type) ||
+    (parsed.data.roomId != null && parsed.data.roomId !== existing.room_id)
 
-  const nightlyRate =
-    parsed.data.nightlyRate ??
-    (existing.nightly_rate != null ? Number(existing.nightly_rate) : roomRates.nightlyRate)
-  const weeklyRate =
-    parsed.data.weeklyRate ??
-    (existing.weekly_rate != null ? Number(existing.weekly_rate) : roomRates.weeklyRate)
-  const monthlyRate =
-    parsed.data.monthlyRate ??
-    (existing.monthly_rate != null ? Number(existing.monthly_rate) : roomRates.monthlyRate)
-  const annualRate =
-    parsed.data.annualRate ??
-    (existing.annual_rate != null ? Number(existing.annual_rate) : roomRates.annualRate)
+  const nightlyRate = repriceFromCategory
+    ? roomRates.nightlyRate
+    : existing.nightly_rate != null
+      ? Number(existing.nightly_rate)
+      : roomRates.nightlyRate
+  const weeklyRate = repriceFromCategory
+    ? roomRates.weeklyRate
+    : existing.weekly_rate != null
+      ? Number(existing.weekly_rate)
+      : roomRates.weeklyRate
+  const monthlyRate = repriceFromCategory
+    ? roomRates.monthlyRate
+    : existing.monthly_rate != null
+      ? Number(existing.monthly_rate)
+      : roomRates.monthlyRate
+  const annualRate = repriceFromCategory
+    ? roomRates.annualRate
+    : existing.annual_rate != null
+      ? Number(existing.annual_rate)
+      : roomRates.annualRate
 
   if (rateType === 'weekly' && weeklyRate <= 0) {
     return { success: false, error: 'Enter a weekly rate.' }

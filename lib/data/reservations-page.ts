@@ -248,22 +248,10 @@ export async function getReservationWorkspaceData(): Promise<ReservationWorkspac
         id: r.id,
         number: r.number,
         status: r.status,
-        nightlyRate:
-          r.nightly_rate != null
-            ? Number(r.nightly_rate)
-            : Number(r.room_categories?.default_nightly_rate ?? 0),
-        weeklyRate:
-          r.weekly_rate != null
-            ? Number(r.weekly_rate)
-            : Number(r.room_categories?.default_weekly_rate ?? 0),
-        monthlyRate:
-          r.monthly_rate != null
-            ? Number(r.monthly_rate)
-            : Number(r.room_categories?.default_monthly_rate ?? 0),
-        annualRate:
-          r.annual_rate != null
-            ? Number(r.annual_rate)
-            : Number(r.room_categories?.default_annual_rate ?? 0),
+        nightlyRate: Number(r.room_categories?.default_nightly_rate ?? 0),
+        weeklyRate: Number(r.room_categories?.default_weekly_rate ?? 0),
+        monthlyRate: Number(r.room_categories?.default_monthly_rate ?? 0),
+        annualRate: Number(r.room_categories?.default_annual_rate ?? 0),
       })),
       occupancySpans,
       timelineRooms: timeline.rooms,

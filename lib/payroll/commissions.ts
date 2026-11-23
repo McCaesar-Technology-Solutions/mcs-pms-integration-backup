@@ -231,9 +231,6 @@ async function resolveRoomNightlyRate(
     .maybeSingle()
 
   if (!room) return 0
-  if (room.nightly_rate != null && Number(room.nightly_rate) > 0) {
-    return Number(room.nightly_rate)
-  }
   if (!room.category_id) return 0
   const { data: category } = await admin
     .from('room_categories')

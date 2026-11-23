@@ -386,18 +386,10 @@ export async function getEnrollmentRooms(): Promise<
           id: r.id,
           number: r.number,
           status: r.status,
-          nightlyRate:
-            r.nightly_rate != null ? Number(r.nightly_rate) : Number(cat?.default_nightly_rate ?? 0),
-          weeklyRate:
-            r.weekly_rate != null ? Number(r.weekly_rate) : Number(cat?.default_weekly_rate ?? 0),
-          monthlyRate:
-            r.monthly_rate != null
-              ? Number(r.monthly_rate)
-              : Number(cat?.default_monthly_rate ?? 0),
-          annualRate:
-            r.annual_rate != null
-              ? Number(r.annual_rate)
-              : Number(cat?.default_annual_rate ?? 0),
+          nightlyRate: Number(cat?.default_nightly_rate ?? 0),
+          weeklyRate: Number(cat?.default_weekly_rate ?? 0),
+          monthlyRate: Number(cat?.default_monthly_rate ?? 0),
+          annualRate: Number(cat?.default_annual_rate ?? 0),
         }
       }),
       stays: spans.map((s) => ({ roomId: s.roomId, checkIn: s.checkIn, checkOut: s.checkOut })),
@@ -449,40 +441,22 @@ export async function enrollGuest(input: {
   }
 
   const rateType = parsed.data.rateType ?? 'nightly'
-  if (rateType === 'weekly' && (parsed.data.weeklyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a weekly rate.' }
-  }
-  if (rateType === 'monthly' && (parsed.data.monthlyRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter a monthly rate.' }
-  }
-  if (rateType === 'annual' && (parsed.data.annualRate ?? 0) <= 0) {
-    return { success: false, error: 'Enter an annual rate.' }
-  }
-
   const admin = createAdminClient()
   const { getRoomRates } = await import('@/lib/pricing/room-rates')
-  const roomRates = await getRoomRates(admin, parsed.data.roomId)
-
-  // Match walk-in: omit/zero nightly falls back to room/category default so go-live
-  // doesn't silently create $0 folios when staff leave the field untouched.
-  const nightlyRate =
-    rateType === 'nightly'
-      ? parsed.data.nightlyRate && parsed.data.nightlyRate > 0
-        ? parsed.data.nightlyRate
-        : roomRates.nightlyRate
-      : roomRates.nightlyRate
-  const weeklyRate =
-    rateType === 'weekly'
-      ? (parsed.data.weeklyRate ?? roomRates.weeklyRate)
-      : roomRates.weeklyRate
-  const monthlyRate =
-    rateType === 'monthly'
-      ? (parsed.data.monthlyRate ?? roomRates.monthlyRate)
-      : roomRates.monthlyRate
-  const annualRate =
-    rateType === 'annual'
-      ? (parsed.data.annualRate ?? roomRates.annualRate)
-      : roomRates.annualRate
+  const roomRates = await getRoomRates(admin, parsed.data.roomId, staff.profile.hotel_id)
+  if (rateType === 'weekly' && roomRates.weeklyRate <= 0) {
+    return { success: false, error: 'This category has no weekly rate.' }
+  }
+  if (rateType === 'monthly' && roomRates.monthlyRate <= 0) {
+    return { success: false, error: 'This category has no monthly rate.' }
+  }
+  if (rateType === 'annual' && roomRates.annualRate <= 0) {
+    return { success: false, error: 'This category has no annual rate.' }
+  }
+  const nightlyRate = roomRates.nightlyRate
+  const weeklyRate = roomRates.weeklyRate
+  const monthlyRate = roomRates.monthlyRate
+  const annualRate = roomRates.annualRate
 
   const { bookAndCheckIn } = await import('@/app/actions/reservations')
   const result = await bookAndCheckIn({

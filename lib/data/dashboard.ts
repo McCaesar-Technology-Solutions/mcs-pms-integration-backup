@@ -89,10 +89,7 @@ const CHANNEL_SOURCE_MAP: Record<string, Reservation['source']> = {
 
 function mapRoom(room: DbRoom): Room {
   const categoryName = room.room_categories?.name
-  const price =
-    room.nightly_rate != null
-      ? Number(room.nightly_rate)
-      : Number(room.room_categories?.default_nightly_rate ?? 0)
+  const price = Number(room.room_categories?.default_nightly_rate ?? 0)
 
   return {
     id: room.id,
@@ -405,22 +402,10 @@ export async function getDashboardData(): Promise<DashboardData> {
         id: r.id,
         number: r.number,
         status: r.status,
-        nightlyRate:
-          r.nightly_rate != null
-            ? Number(r.nightly_rate)
-            : Number(r.room_categories?.default_nightly_rate ?? 0),
-        weeklyRate:
-          r.weekly_rate != null
-            ? Number(r.weekly_rate)
-            : Number(r.room_categories?.default_weekly_rate ?? 0),
-        monthlyRate:
-          r.monthly_rate != null
-            ? Number(r.monthly_rate)
-            : Number(r.room_categories?.default_monthly_rate ?? 0),
-        annualRate:
-          r.annual_rate != null
-            ? Number(r.annual_rate)
-            : Number(r.room_categories?.default_annual_rate ?? 0),
+        nightlyRate: Number(r.room_categories?.default_nightly_rate ?? 0),
+        weeklyRate: Number(r.room_categories?.default_weekly_rate ?? 0),
+        monthlyRate: Number(r.room_categories?.default_monthly_rate ?? 0),
+        annualRate: Number(r.room_categories?.default_annual_rate ?? 0),
       })),
       occupancySpans,
       timelineRooms: timeline.rooms,
@@ -505,22 +490,10 @@ export async function getStaffReservationsPageData(): Promise<StaffReservationsP
         id: r.id,
         number: r.number,
         status: r.status,
-        nightlyRate:
-          r.nightly_rate != null
-            ? Number(r.nightly_rate)
-            : Number(r.room_categories?.default_nightly_rate ?? 0),
-        weeklyRate:
-          r.weekly_rate != null
-            ? Number(r.weekly_rate)
-            : Number(r.room_categories?.default_weekly_rate ?? 0),
-        monthlyRate:
-          r.monthly_rate != null
-            ? Number(r.monthly_rate)
-            : Number(r.room_categories?.default_monthly_rate ?? 0),
-        annualRate:
-          r.annual_rate != null
-            ? Number(r.annual_rate)
-            : Number(r.room_categories?.default_annual_rate ?? 0),
+        nightlyRate: Number(r.room_categories?.default_nightly_rate ?? 0),
+        weeklyRate: Number(r.room_categories?.default_weekly_rate ?? 0),
+        monthlyRate: Number(r.room_categories?.default_monthly_rate ?? 0),
+        annualRate: Number(r.room_categories?.default_annual_rate ?? 0),
       })),
       occupancySpans,
       timelineRooms: timeline.rooms,
