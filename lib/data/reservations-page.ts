@@ -8,7 +8,7 @@ import {
 } from '@/lib/data/occupancy-timeline'
 import type { RoomOption } from '@/lib/data/dashboard'
 import { pageToOffset, totalPagesForCount } from '@/lib/data/pagination'
-import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import { previewStayTotal } from '@/lib/pricing/stay-totals'
 import {
   latestHotelInvoiceId,
   limitInvoicesForReceptionist,
@@ -111,7 +111,7 @@ function mapReservation(
   const annualRate = Number(row.annual_rate ?? 0)
   const total =
     row.total_amount ??
-    calculateStayTotal(
+    previewStayTotal(
       rateType,
       row.check_in,
       row.check_out,
@@ -119,7 +119,8 @@ function mapReservation(
       monthlyRate,
       weeklyRate,
       annualRate,
-    )
+    ) ??
+    0
   const status = (row.status ?? 'confirmed') as Reservation['status']
   const depositAmount = Number(row.deposit_amount ?? 0)
   const discountType = normalizeDiscountType(row.discount_type)

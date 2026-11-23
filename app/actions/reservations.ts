@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { checkInStay } from '@/app/actions/stays'
 import { findAvailableRooms, roomHasClash } from '@/lib/data/occupancy'
-import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import { AnnualBillingPeriodError, calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
 import { createReservationSchema, updateReservationSchema } from '@/lib/validations'
 import { phoneSchema } from '@/lib/phone'
@@ -180,15 +180,23 @@ export async function createReservation(
   const annualRate =
     rateType === 'annual' ? (data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
 
-  const total = calculateStayTotal(
-    rateType,
-    data.checkIn,
-    data.checkOut,
-    nightlyRate,
-    monthlyRate,
-    weeklyRate,
-    annualRate,
-  )
+  let total: number
+  try {
+    total = calculateStayTotal(
+      rateType,
+      data.checkIn,
+      data.checkOut,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { success: false, error: error.message }
+    }
+    throw error
+  }
   const requestedDiscount =
     (data.discountType != null && data.discountType !== 'none') ||
     (data.discountValue ?? 0) > 0 ||
@@ -485,15 +493,23 @@ export async function updateReservation(id: string, input: unknown): Promise<Cre
     }
   }
 
-  const total = calculateStayTotal(
-    rateType,
-    checkIn,
-    checkOut,
-    nightlyRate,
-    monthlyRate,
-    weeklyRate,
-    annualRate,
-  )
+  let total: number
+  try {
+    total = calculateStayTotal(
+      rateType,
+      checkIn,
+      checkOut,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { success: false, error: error.message }
+    }
+    throw error
+  }
   const discountFieldsProvided =
     parsed.data.discountType !== undefined ||
     parsed.data.discountValue !== undefined ||

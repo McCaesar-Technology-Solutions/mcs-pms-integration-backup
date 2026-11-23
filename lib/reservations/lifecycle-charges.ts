@@ -1,5 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import {
+  ANNUAL_ONE_NIGHT_FEE_MESSAGE,
+  AnnualBillingPeriodError,
   calculateStayTotal,
   dailyRateForType,
   type RateType,
@@ -60,6 +62,9 @@ export function calculateNoShowChargeAmount(
   const rateType = (reservation.rate_type ?? 'nightly') as RateType
 
   if (policy === 'one_night') {
+    if (rateType === 'annual') {
+      throw new AnnualBillingPeriodError(ANNUAL_ONE_NIGHT_FEE_MESSAGE)
+    }
     return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate, annualRate)
   }
 
@@ -86,6 +91,9 @@ export function calculateOverstayChargeAmount(
   annualRate = 0,
 ): number {
   const rateType = (reservation.rate_type ?? 'nightly') as RateType
+  if (rateType === 'annual') {
+    throw new AnnualBillingPeriodError(ANNUAL_ONE_NIGHT_FEE_MESSAGE)
+  }
   return dailyRateForType(rateType, nightlyRate, monthlyRate, weeklyRate, annualRate)
 }
 

@@ -21,7 +21,7 @@ import {
   ModalFooter,
   ModalHeader,
 } from '@/components/ui/centered-modal'
-import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import { ANNUAL_PERIOD_MESSAGE, previewStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import type { HotelTaxRates, VatMode } from '@/lib/tax'
 import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import { phoneSchema } from '@/lib/phone'
@@ -195,7 +195,7 @@ function RegisterInHouseGuestModal({
   const datesValid = checkOut > checkIn && checkIn <= today && checkOut > today
   const phoneValid = phoneSchema.safeParse(phone.trim()).success
 
-  const total = calculateStayTotal(
+  const total = previewStayTotal(
     rateType,
     checkIn,
     checkOut,
@@ -271,7 +271,7 @@ function RegisterInHouseGuestModal({
     phoneValid &&
     (rateType !== 'weekly' || Number(weeklyRate) > 0) &&
     (rateType !== 'monthly' || Number(monthlyRate) > 0) &&
-    (rateType !== 'annual' || Number(annualRate) > 0) &&
+    (rateType !== 'annual' || (Number(annualRate) > 0 && total != null)) &&
     (billToSameAsGuest || billToName.trim().length >= 2)
 
   if (result) {
@@ -401,7 +401,7 @@ function RegisterInHouseGuestModal({
           </span>
         </label>
         <TaxPreviewLines
-          amount={total}
+          amount={total ?? 0}
           includeTax={includeTax}
           vatMode={vatMode}
           taxRates={taxRates}
@@ -522,8 +522,9 @@ function RegisterInHouseGuestModal({
 
         {datesValid && (
           <p className="text-xs text-muted-foreground">
-            Stay total (before tax): GHS {total.toFixed(2)}. Balance starts unpaid — record any
-            money already collected in Billing.
+            {total == null
+              ? ANNUAL_PERIOD_MESSAGE
+              : `Stay total (before tax): GHS ${total.toFixed(2)}. Balance starts unpaid — record any money already collected in Billing.`}
           </p>
         )}
 

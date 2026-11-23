@@ -731,7 +731,7 @@ function RoomModal({ room, categories, canDelete, statusOnly = false, onClose, o
                 step="0.01"
                 value={annualRate}
                 onChange={(e) => setAnnualRate(e.target.value)}
-                placeholder="Prorated ÷ 365 per night"
+                placeholder="Price for one year"
                 className={APP_FIELD_CLASS}
               />
             </FormField>

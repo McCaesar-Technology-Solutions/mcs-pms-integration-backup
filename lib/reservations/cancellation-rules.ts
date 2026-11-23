@@ -1,5 +1,5 @@
 import type { createAdminClient } from '@/lib/supabase/admin'
-import { dailyRateForType, type RateType } from '@/lib/pricing/stay-totals'
+import { ANNUAL_ONE_NIGHT_FEE_MESSAGE, dailyRateForType, type RateType } from '@/lib/pricing/stay-totals'
 import { appendReservationEvent } from '@/lib/reservations/state-machine'
 import type { Reservation, ReservationActorRole } from '@/types'
 
@@ -86,7 +86,7 @@ export async function applyCancellationRules(
 ): Promise<CancellationRulesResult> {
   const totalPaidCents = cents(Number(input.reservation.amount_paid ?? 0))
   const rateType = (input.reservation.rate_type ?? 'nightly') as RateType
-  const dailyRate = dailyRateForType(
+  const dailyRate = rateType === 'annual' ? 0 : dailyRateForType(
     rateType,
     Number(input.reservation.nightly_rate ?? 0),
     Number(input.reservation.monthly_rate ?? 0),
@@ -157,6 +157,17 @@ export async function applyCancellationRules(
       penaltyAmount: fromCents(totalPaidCents),
       policyApplied: 'non_refundable_rate',
       requiresManagerApproval: false,
+    }
+  }
+
+  if (rateType === 'annual') {
+    return {
+      canCancel: false,
+      refundAmount: 0,
+      penaltyAmount: 0,
+      policyApplied: 'annual_penalty_decision',
+      requiresManagerApproval: true,
+      reason: ANNUAL_ONE_NIGHT_FEE_MESSAGE,
     }
   }
 

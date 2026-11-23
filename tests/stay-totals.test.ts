@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  DAYS_PER_YEAR,
+  AnnualBillingPeriodError,
+  annualBillingPeriodEnd,
   calculateStayTotal,
   dailyRateForType,
+  previewStayTotal,
   rateTypeLabel,
 } from '@/lib/pricing/stay-totals'
 
@@ -21,10 +23,17 @@ describe('calculateStayTotal', () => {
     expect(calculateStayTotal('monthly', '2026-06-01', '2026-06-04', 0, 3000)).toBe(300)
   })
 
-  it('prorates an explicit annual rate over a fixed 365-day year', () => {
-    expect(DAYS_PER_YEAR).toBe(365)
+  it('charges the manager-set annual amount for one billing period and ignores other rates', () => {
+    expect(annualBillingPeriodEnd('2026-01-01')).toBe('2027-01-01')
     expect(calculateStayTotal('annual', '2026-01-01', '2027-01-01', 100, 3000, 700, 36500)).toBe(36500)
-    expect(calculateStayTotal('annual', '2026-06-01', '2026-06-04', 100, 3000, 700, 36500)).toBe(300)
+    expect(calculateStayTotal('annual', '2026-03-15', '2027-03-15', 999, 1, 1, 12000.5)).toBe(12000.5)
+  })
+
+  it('refuses to treat a short stay as a full annual period or to prorate it', () => {
+    expect(() =>
+      calculateStayTotal('annual', '2026-06-01', '2026-06-04', 100, 3000, 700, 36500),
+    ).toThrow(AnnualBillingPeriodError)
+    expect(previewStayTotal('annual', '2026-06-01', '2026-06-04', 100, 3000, 700, 36500)).toBeNull()
   })
 
   it('does not switch a long stay to annual unless that rate type is passed', () => {
@@ -33,13 +42,20 @@ describe('calculateStayTotal', () => {
     expect(calculateStayTotal('weekly', '2026-01-01', '2027-01-01', 100, 3000, 700, 73000)).toBe(36500)
   })
 
-  it('keeps the 365 divisor on a leap-year span', () => {
-    expect(calculateStayTotal('annual', '2024-01-01', '2025-01-01', 0, 0, 0, 36500)).toBe(36600)
+  it('keeps the configured annual amount across a leap year and clamps 29 February', () => {
+    expect(calculateStayTotal('annual', '2024-01-01', '2025-01-01', 0, 0, 0, 36500)).toBe(36500)
     expect(calculateStayTotal('nightly', '2024-01-01', '2025-01-01', 100, 0, 0, 36500)).toBe(36600)
+    expect(annualBillingPeriodEnd('2024-02-29')).toBe('2025-02-28')
+    expect(calculateStayTotal('annual', '2024-02-29', '2025-02-28', 0, 0, 0, 40000)).toBe(40000)
+    expect(() => calculateStayTotal('annual', '2024-02-29', '2025-03-01', 0, 0, 0, 40000)).toThrow(
+      AnnualBillingPeriodError,
+    )
   })
 
-  it('returns zero when an annual rate is missing', () => {
-    expect(calculateStayTotal('annual', '2026-06-01', '2026-06-04', 100, 3000, 700, 0)).toBe(0)
+  it('requires a positive annual amount even when the dates are one year', () => {
+    expect(() => calculateStayTotal('annual', '2026-01-01', '2027-01-01', 100, 3000, 700, 0)).toThrow(
+      AnnualBillingPeriodError,
+    )
   })
 })
 
@@ -48,7 +64,7 @@ describe('dailyRateForType', () => {
     expect(dailyRateForType('nightly', 100, 0, 0)).toBe(100)
     expect(dailyRateForType('weekly', 0, 0, 700)).toBe(100)
     expect(dailyRateForType('monthly', 0, 3000, 0)).toBe(100)
-    expect(dailyRateForType('annual', 0, 0, 0, 36500)).toBe(100)
+    expect(() => dailyRateForType('annual', 0, 0, 0, 36500)).toThrow(AnnualBillingPeriodError)
   })
 })
 
@@ -57,6 +73,6 @@ describe('rateTypeLabel', () => {
     expect(rateTypeLabel('nightly')).toBe('Nightly')
     expect(rateTypeLabel('weekly')).toBe('Weekly (prorated)')
     expect(rateTypeLabel('monthly')).toBe('Monthly (prorated)')
-    expect(rateTypeLabel('annual')).toBe('Annual (prorated)')
+    expect(rateTypeLabel('annual')).toBe('Annual')
   })
 })

@@ -1,6 +1,6 @@
 -- Optional annual rate alongside nightly, weekly, and monthly.
 -- Staff must set reservations.rate_type = 'annual'. Stay length never selects it.
--- Annual totals prorate as annual_rate / 365 × nights (fixed year, not a calendar year).
+-- Annual is a manager-set amount for one billing period (check-in through the same calendar date next year). It is not derived from nightly, weekly, or monthly rates and is not divided by 365.
 
 SET lock_timeout = '15s';
 SET deadlock_timeout = '1s';
@@ -68,4 +68,4 @@ ALTER TABLE reservations
   CHECK (rate_type IN ('nightly', 'weekly', 'monthly', 'annual'));
 
 COMMENT ON COLUMN reservations.rate_type IS
-  'nightly = per night; weekly = weekly_rate / 7; monthly = monthly_rate / 30; annual = annual_rate / 365. Annual is never chosen from stay length.';
+  'nightly = per night; weekly = weekly_rate / 7; monthly = monthly_rate / 30; annual = the configured annual amount for one calendar year from check-in. Annual is never chosen from stay length and is not prorated.';

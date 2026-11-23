@@ -92,7 +92,7 @@ import {
 import type { OccupancySpan } from '@/lib/data/occupancy'
 import { roomSellBlockLabel, roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
 import { PAYMENT_METHOD_LABELS, type HotelTaxRates, type VatMode } from '@/lib/tax'
-import { calculateStayTotal, rateTypeLabel } from '@/lib/pricing/stay-totals'
+import { ANNUAL_PERIOD_MESSAGE, previewStayTotal, rateTypeLabel } from '@/lib/pricing/stay-totals'
 import { usePagination } from '@/lib/hooks/use-pagination'
 import {
   isSecuredPaymentStatus,
@@ -1466,7 +1466,7 @@ function ReservationDrawer({
         (24 * 60 * 60 * 1000),
     ),
   )
-  const editTotal = calculateStayTotal(
+  const editTotal = previewStayTotal(
     editRateType,
     editCheckIn,
     editCheckOut,
@@ -1999,7 +1999,7 @@ function ReservationDrawer({
                       <option value="nightly">Nightly</option>
                       <option value="weekly">Weekly (prorated)</option>
                       <option value="monthly">Monthly (prorated)</option>
-              <option value="annual">Annual (prorated)</option>
+              <option value="annual">Annual</option>
                     </select>
                   </FormField>
                   {editRateType === 'nightly' ? (
@@ -2048,7 +2048,7 @@ function ReservationDrawer({
                       type={editDiscountType}
                       value={editDiscountValue}
                       reason={editDiscountReason}
-                      stayTotal={editTotal}
+                      stayTotal={editTotal ?? 0}
                       onTypeChange={setEditDiscountType}
                       onValueChange={setEditDiscountValue}
                       onReasonChange={setEditDiscountReason}
@@ -2057,18 +2057,19 @@ function ReservationDrawer({
                   <div className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-sm shadow-elevation-1">
                     <span className="text-muted-foreground">{editNights} nights</span>
                     <span className="font-bold">
-                      ₵
-                      {Math.max(
-                        0,
-                        editTotal -
-                          (canDiscount
-                            ? computeDiscountAmount(
-                                editTotal,
-                                editDiscountType,
-                                Number(editDiscountValue || 0),
-                              )
-                            : Number(reservation.discountAmount ?? 0)),
-                      ).toLocaleString()}
+                      {editTotal == null
+                        ? ANNUAL_PERIOD_MESSAGE
+                        : `₵${Math.max(
+                            0,
+                            editTotal -
+                              (canDiscount
+                                ? computeDiscountAmount(
+                                    editTotal,
+                                    editDiscountType,
+                                    Number(editDiscountValue || 0),
+                                  )
+                                : Number(reservation.discountAmount ?? 0)),
+                          ).toLocaleString()}`}
                     </span>
                   </div>
                   <div className="flex gap-2">
@@ -3449,7 +3450,7 @@ function ReservationFormModal({
         (24 * 60 * 60 * 1000),
     ),
   )
-  const total = calculateStayTotal(
+  const total = previewStayTotal(
     rateType,
     checkIn,
     checkOut,
@@ -3549,7 +3550,7 @@ function ReservationFormModal({
     (flowMode !== 'check_in_now' || billToSameAsGuest || billToName.trim().length >= 2) &&
     (rateType !== 'weekly' || Number(weeklyRate) > 0) &&
     (rateType !== 'monthly' || Number(monthlyRate) > 0) &&
-    (rateType !== 'annual' || Number(annualRate) > 0) &&
+    (rateType !== 'annual' || (Number(annualRate) > 0 && total != null)) &&
     (!canDiscount || !discountNeedsReason(discountType, discountReason))
 
   if (portalUrl) {
@@ -3782,13 +3783,17 @@ function ReservationFormModal({
               </span>
             </label>
             <TaxPreviewLines
-              amount={Math.max(
-                0,
-                total -
-                  (canDiscount
-                    ? computeDiscountAmount(total, discountType, Number(discountValue || 0))
-                    : 0),
-              )}
+              amount={
+                total == null
+                  ? 0
+                  : Math.max(
+                      0,
+                      total -
+                        (canDiscount
+                          ? computeDiscountAmount(total, discountType, Number(discountValue || 0))
+                          : 0),
+                    )
+              }
               includeTax={includeTax}
               vatMode={vatMode}
               taxRates={taxRates}
@@ -3827,7 +3832,7 @@ function ReservationFormModal({
               <option value="nightly">Nightly</option>
               <option value="weekly">Weekly (prorated)</option>
               <option value="monthly">Monthly (prorated)</option>
-              <option value="annual">Annual (prorated)</option>
+              <option value="annual">Annual</option>
             </select>
           </FormField>
         </div>
@@ -3879,7 +3884,7 @@ function ReservationFormModal({
             type={discountType}
             value={discountValue}
             reason={discountReason}
-            stayTotal={total}
+            stayTotal={total ?? 0}
             onTypeChange={setDiscountType}
             onValueChange={setDiscountValue}
             onReasonChange={setDiscountReason}
@@ -3891,14 +3896,15 @@ function ReservationFormModal({
             {nights} night{nights > 1 ? 's' : ''} · {rateTypeLabel(rateType)}
           </span>
           <span className="font-bold text-foreground">
-            ₵
-            {Math.max(
-              0,
-              total -
-                (canDiscount
-                  ? computeDiscountAmount(total, discountType, Number(discountValue || 0))
-                  : 0),
-            ).toLocaleString()}
+            {total == null
+              ? ANNUAL_PERIOD_MESSAGE
+              : `₵${Math.max(
+                  0,
+                  total -
+                    (canDiscount
+                      ? computeDiscountAmount(total, discountType, Number(discountValue || 0))
+                      : 0),
+                ).toLocaleString()}`}
           </span>
         </div>
 

@@ -29,6 +29,7 @@ export function earlyCheckInQuote(input: {
   annualRate?: number
 }): EarlyCheckInQuote | null {
   if (!isEarlyCheckIn(input.bookedCheckIn, input.hotelToday)) return null
+  if (input.rateType === 'annual') return null
   const weekly = input.weeklyRate ?? 0
   const monthly = input.monthlyRate ?? 0
   const annual = input.annualRate ?? 0

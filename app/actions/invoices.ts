@@ -69,7 +69,7 @@ import {
   isChannelPrepaidStay,
   requiredPaymentAtCheckIn,
 } from '@/lib/billing/check-in-payment-policy'
-import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import { AnnualBillingPeriodError, calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
 import { refundOnlineInvoicePayments } from '@/lib/payments/refund-online'
 import { applyVoidMistakenDeskPayment } from '@/lib/billing/void-mistaken-payment'
@@ -907,23 +907,30 @@ export async function issueStayInvoice(input: unknown): Promise<IssueStayInvoice
     if (reservation.room_id) {
       const rateType = (reservation.rate_type ?? 'nightly') as RateType
       const roomRates = await getRoomRates(admin, reservation.room_id)
-      roomBase = calculateStayTotal(
-        rateType,
-        reservation.check_in,
-        reservation.check_out,
-        reservation.nightly_rate != null
-          ? Number(reservation.nightly_rate)
-          : roomRates.nightlyRate,
-        reservation.monthly_rate != null
-          ? Number(reservation.monthly_rate)
-          : roomRates.monthlyRate,
-        reservation.weekly_rate != null
-          ? Number(reservation.weekly_rate)
-          : roomRates.weeklyRate,
-        reservation.annual_rate != null
-          ? Number(reservation.annual_rate)
-          : roomRates.annualRate,
-      )
+      try {
+        roomBase = calculateStayTotal(
+          rateType,
+          reservation.check_in,
+          reservation.check_out,
+          reservation.nightly_rate != null
+            ? Number(reservation.nightly_rate)
+            : roomRates.nightlyRate,
+          reservation.monthly_rate != null
+            ? Number(reservation.monthly_rate)
+            : roomRates.monthlyRate,
+          reservation.weekly_rate != null
+            ? Number(reservation.weekly_rate)
+            : roomRates.weeklyRate,
+          reservation.annual_rate != null
+            ? Number(reservation.annual_rate)
+            : roomRates.annualRate,
+        )
+      } catch (error) {
+        if (error instanceof AnnualBillingPeriodError) {
+          return { success: false, error: error.message }
+        }
+        throw error
+      }
     }
     const discountAmount = computeDiscountAmount(roomBase, discountType, discountValue)
     const discountCheck =

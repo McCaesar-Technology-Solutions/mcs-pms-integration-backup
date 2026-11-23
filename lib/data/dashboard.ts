@@ -7,7 +7,7 @@ import {
   type OccupancyTimelineBar,
 } from '@/lib/data/occupancy-timeline'
 import { clampLimit, DASHBOARD_HISTORY_LIMIT } from '@/lib/data/pagination'
-import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import { previewStayTotal } from '@/lib/pricing/stay-totals'
 import { reconcileHotelBillingState } from '@/lib/billing/reconcile-hotel-billing'
 import {
   latestHotelInvoiceId,
@@ -134,7 +134,7 @@ function mapReservation(row: ReservationRow, folioMap: Map<string, number>): Res
   const annualRate = Number(row.annual_rate ?? 0)
   const total =
     row.total_amount ??
-    calculateStayTotal(
+    previewStayTotal(
       rateType,
       row.check_in,
       row.check_out,
@@ -142,7 +142,8 @@ function mapReservation(row: ReservationRow, folioMap: Map<string, number>): Res
       monthlyRate,
       weeklyRate,
       annualRate,
-    )
+    ) ??
+    0
   const status = (row.status ?? 'confirmed') as Reservation['status']
   const paidAmount = Number(row.amount_paid ?? 0)
   const paymentStatus = (row.payment_status ?? 'unpaid') as ReservationPaymentStatus

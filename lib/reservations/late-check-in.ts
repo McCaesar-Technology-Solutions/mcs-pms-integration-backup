@@ -45,6 +45,7 @@ export function lateCheckInQuote(input: {
   annualRate?: number
 }): LateCheckInQuote | null {
   if (!isLateCheckIn(input.bookedCheckIn, input.hotelToday)) return null
+  if (input.rateType === 'annual') return null
   if (input.hotelToday >= input.checkOut) return null
   const weekly = input.weeklyRate ?? 0
   const monthly = input.monthlyRate ?? 0

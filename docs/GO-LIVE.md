@@ -44,6 +44,8 @@ Do **not** set `PAYMENTS_ENABLED=true`. Online checkout stays off until the chec
 
 ## 1. Supabase migrations
 
+The annual-rate production release does not use this full sequence. Follow [Annual-only release (`100`)](#annual-only-release-100).
+
 Apply all **100** migrations in `supabase/migrations/` (`001` → `100`) in order. Migration `100` adds optional annual rates. It does not change `app_schema_revision()`, so `/api/ready` still reports schema `099` after `100` is applied. Payroll (SSNIT + PAYE) **will fail** if `085` and `086` are missing. Manager expenses need `087`. Emergency gap channel needs `088`. Payroll staff without a login need `089`. Payroll Phase 0 RLS needs `090`. Phase 1 needs `091`. Phase 2 (SSNIT ceiling, provident, advances, booking/maintenance commissions) needs `092`. Guest stay WhatsApp toggles need `093`. Staff data access before OTP needs `094` (`auth_mfa_ok()`). Stay, folio, and payment-record writes need `095` (service role only). Staff chat cannot change hotel or membership keys without `096`. Pay-run totals and line amounts need `097` (service role only; approve and mark-paid recompute figures in the status update). `/api/ready` checks `app_schema_revision()` from `099`. Receptionist invoice reads are limited to the latest issued invoice by `099`.
 
 **Fresh project:**
@@ -167,35 +169,45 @@ WHERE t.relname = 'reservations'
 
 ### Annual-only release (`100`)
 
-Use this when production already has `001`–`099`. The annual code is commit `9fd162e`. Do not deploy the website category-integration branch with it.
+Production application is `0960399` on Vercel project Production – mcs-pms, repository `McCaesar-Technology-Solutions/mcs-pms`. Do not deploy `9fd162e`. That commit prorates `annual_rate / 365 × nights`. Deploy the later `feat/annual-rates` commit that charges the configured annual amount for exactly one calendar year: check-in through the same calendar date next year, with 29 February mapping to 28 February. The ancestry is `0960399`, then `9fd162e`, then `90fc147`, then that correction. The release contains annual pricing, its tests, and these release notes. It does not include website integration or multi-room booking. Do not `supabase db push`. That would try to apply `063`–`099` and rewrite migration history. Production already has 67 recorded versions, the weekly and monthly columns, the three-value `rate_type` check, and the discount columns this app reads.
 
-`100` is backward-compatible with the app that is already deployed. It adds nullable rate columns and allows `annual` on `reservations.rate_type`. Existing nightly, weekly, and monthly rows stay valid. It replaces `reservations_rate_type_check` only. It replaces no functions. It takes `ACCESS EXCLUSIVE` locks on `room_categories`, `rooms`, and `reservations`, and stops if it cannot lock them within 15 seconds.
+`100` adds nullable annual amounts and allows `annual` on `reservations.rate_type`. Existing nightly, weekly, and monthly rows stay valid. It replaces `reservations_rate_type_check` only. It sets `lock_timeout` to 15 seconds, then takes `ACCESS EXCLUSIVE` locks on `room_categories`, `rooms`, and `reservations`. `psql` must run the file in one transaction. A lone `LOCK TABLE` is rejected outside a transaction block.
 
-Apply the database **before** the app. The new app reads `annual_rate`. The current app does not.
+Logical recovery evidence is in [RECOVERY.md](RECOVERY.md). The second encrypted dump restored on local PostgreSQL 17: aggregates and fingerprint matched, 25 `private` functions and reservation row security came back, the overlap constraint rejected a rolled-back overlap, and `100` then ran only on that local database. Excluded from that evidence: Supabase physical backup restore, `vault.secrets`, Storage object bytes, Edge Functions, and dashboard configuration.
 
-**Before deployment**
+**Authorization points.** Do not pass a point until the operator says so.
 
-1. Follow the operator checklist in [RECOVERY.md](RECOVERY.md). Record one live reservation id and guest name. Do not restore over production.
-2. Confirm `/api/ready` is `200` with schema `099`.
-3. Confirm a nightly, weekly, and monthly quote on the current app.
+1. Apply only `100` to production.
+2. Deploy the corrected annual commit on `feat/annual-rates` to the mcs-pms production project. Do not deploy `9fd162e`.
+3. Create one annual-priced test reservation whose dates are exactly one calendar year.
 
-**Deploy**
+**Apply only migration 100**
 
-1. In a low-traffic window, apply only `supabase/migrations/100_annual_rates.sql`.
-2. Run the annual-rate SQL above. Expect 3 columns and both constraints.
-3. Deploy commit `9fd162e`. Do not set new environment variables.
+```bash
+cd "/Users/gideon/Documents/web design projects/mojo-pms-annual-rates"
+export PGHOST="aws-1-eu-central-1.pooler.supabase.com" PGPORT=5432
+export PGUSER="postgres.mripcuamgpenktfexhmp" PGDATABASE=postgres PGSSLMODE=require
+export PGPASSWORD="$SUPABASE_DB_PASSWORD"
+psql -X -v ON_ERROR_STOP=1 --single-transaction -f supabase/migrations/100_annual_rates.sql
+unset PGPASSWORD
+```
 
-**After deployment**
+Then run the annual column and constraint queries above. Expect 3 columns and both constraints. Do not insert a row into `supabase_migrations.schema_migrations` for `063`–`099`. Recording `100` is optional and must be a separate authorized statement. The app does not read that history row.
 
-1. `/api/health` is `200`. `/api/ready` is still schema `099`.
-2. Staff can save an optional category annual default and a room annual override.
-3. A reservation becomes annual only when staff select Annual. A blank or zero annual rate is rejected.
-4. A stay of many nights left on nightly, weekly, or monthly prices the same way it did before `100`.
-5. The annual reservation total, folio room charge, and invoice total match.
+**Deploy the application**
+
+Deploy the corrected `feat/annual-rates` commit to the existing mcs-pms production project. Do not change Supabase URL, keys, or `PAYMENTS_ENABLED`. Deploy only after migration `100` has committed. The new app reads `annual_rate` and charges that amount for one calendar year. The current app does not.
+
+**Staff smoke test**
+
+1. Save an optional category annual default and a room annual override.
+2. Create one annual reservation only in the authorized test workflow. Staff must select Annual. A blank or zero annual rate is rejected.
+3. A reservation whose check-out is the calendar anniversary of check-in (29 February becomes 28 February in a non-leap year) has reservation total, folio room charge, and invoice total equal to the configured annual amount. A shorter or longer stay is rejected and is not prorated.
+4. A long stay left on Nightly still uses the nightly rate.
 
 **Rollback**
 
-If no reservation has `rate_type = 'annual'`, redeploy the previous app (`0960399`), then run the column-drop script in [RECOVERY.md](RECOVERY.md). If an annual reservation exists, do not drop the columns. Use the recovery checklist instead.
+Redeploy `0960399` first. Leave the annual columns in place. If a test reservation uses `annual`, keep it and fix forward. Drop the columns only when `rate_type = 'annual'` returns no rows, using the script in [RECOVERY.md](RECOVERY.md). Do not restore a backup over production.
 
 **Phase 0 operator verify (live app)**
 

@@ -45,7 +45,7 @@ import {
   pushedForwardInvoiceStart,
 } from '@/lib/reservations/late-check-in'
 import { computeDiscountAmount } from '@/lib/billing/discount'
-import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import { AnnualBillingPeriodError, calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import { getRoomRates } from '@/lib/pricing/room-rates'
 import {
   buildGuestLoginUrl,
@@ -882,15 +882,23 @@ export async function walkInCheckIn(input: unknown): Promise<
     rateType === 'monthly' ? (parsed.data.monthlyRate ?? roomRates.monthlyRate) : roomRates.monthlyRate
   const annualRate =
     rateType === 'annual' ? (parsed.data.annualRate ?? roomRates.annualRate) : roomRates.annualRate
-  const total = calculateStayTotal(
-    rateType,
-    checkIn,
-    parsed.data.checkOut,
-    nightlyRate,
-    monthlyRate,
-    weeklyRate,
-    annualRate,
-  )
+  let total: number
+  try {
+    total = calculateStayTotal(
+      rateType,
+      checkIn,
+      parsed.data.checkOut,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { success: false, error: error.message }
+    }
+    throw error
+  }
 
   const { data: reservation, error: resError } = await admin
     .from('reservations')
@@ -2067,15 +2075,23 @@ export async function extendStay(
     reservation.monthly_rate != null ? Number(reservation.monthly_rate) : roomRates.monthlyRate
   const annualRate =
     reservation.annual_rate != null ? Number(reservation.annual_rate) : roomRates.annualRate
-  const total = calculateStayTotal(
-    rateType,
-    reservation.check_in,
-    newCheckOut,
-    nightlyRate,
-    monthlyRate,
-    weeklyRate,
-    annualRate,
-  )
+  let total: number
+  try {
+    total = calculateStayTotal(
+      rateType,
+      reservation.check_in,
+      newCheckOut,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { success: false, error: error.message }
+    }
+    throw error
+  }
   const tokenExpiresAt = tokenExpiryISO(newCheckOut)
 
   const { data: hotel } = await admin
@@ -2581,15 +2597,23 @@ export async function reduceStay(
     reservation.monthly_rate != null ? Number(reservation.monthly_rate) : roomRates.monthlyRate
   const annualRate =
     reservation.annual_rate != null ? Number(reservation.annual_rate) : roomRates.annualRate
-  const total = calculateStayTotal(
-    rateType,
-    reservation.check_in,
-    newCheckOut,
-    nightlyRate,
-    monthlyRate,
-    weeklyRate,
-    annualRate,
-  )
+  let total: number
+  try {
+    total = calculateStayTotal(
+      rateType,
+      reservation.check_in,
+      newCheckOut,
+      nightlyRate,
+      monthlyRate,
+      weeklyRate,
+      annualRate,
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { success: false, error: error.message }
+    }
+    throw error
+  }
   const tokenExpiresAt = tokenExpiryISO(newCheckOut)
   const previousStatus = reservation.status
   const shortenPayload = {
