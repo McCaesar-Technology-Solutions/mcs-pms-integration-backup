@@ -10,7 +10,10 @@ import {
   selectMappedRoom,
   type MappedRoomCandidate,
 } from '@/lib/website/allocate-website-enquiry'
-import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import {
+  parseAcceptedWebsiteStayQuote,
+  resolveWebsiteEnquiryStayPricing,
+} from '@/lib/website/accepted-stay-quote'
 import { addDaysISO, hotelTodayISO, normalizeHotelTimezone } from '@/lib/hotel-time'
 import { canUpdateReservationFields, noShowHoldBlocksOccupancy } from '@/lib/reservations/lifecycle'
 import { transitionReservation } from '@/lib/reservations/state-machine'
@@ -30,6 +33,8 @@ const enquiryIngestSchema = z.object({
   email: z.string().trim().email().max(200),
   phone: z.string().trim().min(7).max(40),
   notes: z.string().trim().max(2000).optional().nullable(),
+  /** Signed PMS stay quote accepted on the website. Optional for legacy callers. */
+  acceptedQuote: z.unknown().optional(),
 })
 
 export type WebsiteEnquiryIngestInput = z.infer<typeof enquiryIngestSchema>
@@ -96,19 +101,26 @@ export async function ingestWebsiteEnquiry(
   })
   if (!guestId.ok) return guestId
 
-  const rates = map.roomCategoryId
+  const categoryRates = map.roomCategoryId
     ? await getCategoryRates(admin, map.roomCategoryId)
     : map.mappedRoomId
       ? await getRoomRates(admin, map.mappedRoomId)
       : { nightlyRate: 0, weeklyRate: 0, monthlyRate: 0, annualRate: 0 }
-  const total = calculateStayTotal(
-    'nightly',
-    input.checkIn,
-    input.checkOut,
-    rates.nightlyRate,
-    rates.monthlyRate,
-    rates.weeklyRate,
-  )
+  const acceptedQuote = parseAcceptedWebsiteStayQuote(input.acceptedQuote)
+  if (input.acceptedQuote != null && !acceptedQuote) {
+    return { ok: false, error: 'Invalid accepted stay quote.', code: 'INVALID_QUOTE' }
+  }
+  const priced = resolveWebsiteEnquiryStayPricing({
+    propertyId: input.propertyId,
+    hotelId: map.hotelId,
+    categoryId: map.roomCategoryId,
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    quantity: quantity.quantity,
+    categoryRates,
+    acceptedQuote,
+  })
+  if (!priced.ok) return priced
 
   const insertRow = {
     hotel_id: map.hotelId,
@@ -119,11 +131,12 @@ export async function ingestWebsiteEnquiry(
     check_out: input.checkOut,
     status: 'inquiry' as const,
     channel: 'direct' as const,
-    rate_type: 'nightly' as const,
-    nightly_rate: rates.nightlyRate,
-    weekly_rate: rates.weeklyRate,
-    monthly_rate: rates.monthlyRate,
-    total_amount: total,
+    rate_type: priced.rateType,
+    nightly_rate: priced.nightlyRate,
+    weekly_rate: priced.weeklyRate,
+    monthly_rate: priced.monthlyRate,
+    annual_rate: priced.annualRate,
+    total_amount: priced.totalAmount,
     payment_status: 'unpaid' as const,
     amount_paid: 0,
     deposit_amount: 0,
