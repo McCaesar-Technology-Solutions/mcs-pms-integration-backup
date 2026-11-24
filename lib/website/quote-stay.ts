@@ -64,18 +64,14 @@ export type WebsiteStayQuoteResult =
   | { ok: true; quote: WebsiteStayQuote }
   | { ok: false; code: string; error: string }
 
-export type CategoryRoomRateRow = {
-  id: string
-  nightly_rate: number | null
-  weekly_rate: number | null
-  monthly_rate: number | null
-  status: string | null
-}
-
 export function parseWebsiteStayQuoteRequest(input: unknown) {
   return quoteRequestSchema.safeParse(input)
 }
 
+/**
+ * Website quotes use accommodation-category list rates only.
+ * Historical room rate columns are ignored and never treated as current prices.
+ */
 export function quoteWebsiteStayFromSnapshot(input: {
   propertyId: string
   hotelId: string
@@ -84,7 +80,6 @@ export function quoteWebsiteStayFromSnapshot(input: {
   checkOut: string
   quantity?: number
   categoryRates: RoomRates
-  rooms: CategoryRoomRateRow[]
   secret: string
   now?: Date
 }): WebsiteStayQuoteResult {
@@ -99,9 +94,7 @@ export function quoteWebsiteStayFromSnapshot(input: {
     return { ok: false, code: 'INVALID_DATES', error: 'Check-out must be after check-in.' }
   }
 
-  const resolved = resolveCategoryQuoteRates(input.categoryRates, input.rooms)
-  if (!resolved.ok) return resolved
-  const rates = resolved.rates
+  const rates = input.categoryRates
 
   if (rates.nightlyRate <= 0) {
     return { ok: false, code: 'MISSING_PRICE', error: 'Category nightly rate is missing.' }
@@ -131,6 +124,7 @@ export function quoteWebsiteStayFromSnapshot(input: {
       rates.nightlyRate,
       rates.monthlyRate,
       rates.weeklyRate,
+      rates.annualRate,
     ),
   )
   const now = input.now ?? new Date()
@@ -181,37 +175,6 @@ export function quoteWebsiteStayFromSnapshot(input: {
   }
 }
 
-export function resolveCategoryQuoteRates(
-  categoryRates: RoomRates,
-  rooms: CategoryRoomRateRow[],
-): { ok: true; rates: RoomRates } | { ok: false; code: string; error: string } {
-  const categoryKey = rateKey(categoryRates)
-  for (const room of rooms) {
-    const effective = resolveRoomRates(room, {
-      default_nightly_rate: categoryRates.nightlyRate,
-      default_weekly_rate: categoryRates.weeklyRate,
-      default_monthly_rate: categoryRates.monthlyRate,
-    })
-    if (rateKey(effective) !== categoryKey) {
-      return {
-        ok: false,
-        code: 'AMBIGUOUS_RATES',
-        error:
-          'A room in this category has a rate override. Website quotes use category list rates only when every room matches those rates.',
-      }
-    }
-  }
-  return { ok: true, rates: categoryRates }
-}
-
-function rateKey(rates: RoomRates): string {
-  return [
-    roundMoney(rates.nightlyRate).toFixed(2),
-    roundMoney(rates.weeklyRate).toFixed(2),
-    roundMoney(rates.monthlyRate).toFixed(2),
-  ].join('|')
-}
-
 export async function quoteWebsiteStay(
   admin: SupabaseClient,
   raw: unknown,
@@ -260,13 +223,6 @@ export async function quoteWebsiteStay(
     }
   }
 
-  const { data: rooms, error: roomError } = await admin
-    .from('rooms')
-    .select('id, nightly_rate, weekly_rate, monthly_rate, status')
-    .eq('hotel_id', map.hotel_id)
-    .eq('category_id', map.room_category_id)
-  if (roomError) return { ok: false, code: 'MAP_READ_FAILED', error: roomError.message }
-
   return quoteWebsiteStayFromSnapshot({
     propertyId: parsed.data.propertyId,
     hotelId: map.hotel_id,
@@ -275,13 +231,13 @@ export async function quoteWebsiteStay(
     checkOut: parsed.data.checkOut,
     quantity: parsed.data.quantity,
     categoryRates: resolveRoomRates(null, category),
-    rooms: rooms ?? [],
     secret,
     now,
   })
 }
 
 function rateBasisLabel(rateType: RateType): string {
+  if (rateType === 'annual') return 'Annual'
   if (rateType === 'monthly') return 'Monthly (prorated)'
   if (rateType === 'weekly') return 'Weekly (prorated)'
   return 'Nightly'

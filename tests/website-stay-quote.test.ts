@@ -26,7 +26,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-04',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
       now: new Date('2026-11-14T12:00:00.000Z'),
     })
@@ -74,7 +73,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-08',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
     })
     expect(result.ok).toBe(true)
@@ -92,7 +90,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-07-01',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
     })
     expect(result.ok).toBe(true)
@@ -109,7 +106,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-04',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
       now: new Date('2026-11-14T12:00:00.000Z'),
     })
@@ -120,7 +116,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-04',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
       now: new Date('2026-11-14T12:01:00.000Z'),
     })
@@ -138,7 +133,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-08',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
     })
     const second = quoteWebsiteStayFromSnapshot({
@@ -148,7 +142,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-08',
       categoryRates: { ...CATEGORY, weeklyRate: 5600 },
-      rooms: [],
       secret: SECRET,
     })
     expect(first.ok && second.ok).toBe(true)
@@ -166,10 +159,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-04',
       categoryRates: CATEGORY,
-      rooms: [
-        { id: 'r1', nightly_rate: null, weekly_rate: null, monthly_rate: null, status: 'available' },
-        { id: 'r2', nightly_rate: 950, weekly_rate: null, monthly_rate: null, status: 'available' },
-      ],
       secret: SECRET,
     })
     expect(result.ok).toBe(true)
@@ -187,7 +176,6 @@ describe('website stay quotes', () => {
       checkOut: '2028-06-04',
       quantity: 2,
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
     })
     expect(result).toMatchObject({ ok: false, code: 'QUANTITY_UNSUPPORTED' })
@@ -211,7 +199,6 @@ describe('website stay quotes', () => {
       checkIn: '2028-06-01',
       checkOut: '2028-06-04',
       categoryRates: CATEGORY,
-      rooms: [],
       secret: SECRET,
     })
     expect(result.ok).toBe(true)

@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   const result = await quoteWebsiteStay(createAdminClient(), body)
   if (!result.ok) {
     const status =
-      result.code === 'UNMAPPED' || result.code === 'AMBIGUOUS_RATES'
+      result.code === 'UNMAPPED'
         ? 409
         : result.code === 'UNCONFIGURED'
           ? 503
