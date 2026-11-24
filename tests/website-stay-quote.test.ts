@@ -105,13 +105,27 @@ describe('website stay quotes', () => {
     expect(result.quote.accommodationSubtotal).toBe(18000)
   })
 
-  it('quotes an exact one-year stay at the annual amount without proration', () => {
+  it('quotes an exact one-year stay at the annual amount only when annual is requested', () => {
     const checkIn = '2028-06-01'
     const checkOut = annualBillingPeriodEnd(checkIn)
-    expect(selectWebsiteStayRateType(checkIn, checkOut, ANNUAL_CATEGORY)).toBe('annual')
+    // Exact-year dates alone must not auto-select annual (staff/guest explicit rule).
+    expect(selectWebsiteStayRateType(checkIn, checkOut, ANNUAL_CATEGORY)).toBe('monthly')
     expect(
       calculateStayTotal('annual', checkIn, checkOut, 800, 18000, 5000, 96000),
     ).toBe(96000)
+    const inferred = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn,
+      checkOut,
+      categoryRates: ANNUAL_CATEGORY,
+      secret: SECRET,
+    })
+    expect(inferred.ok).toBe(true)
+    if (!inferred.ok) return
+    expect(inferred.quote.rateType).toBe('monthly')
+
     const result = quoteWebsiteStayFromSnapshot({
       propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       hotelId: '11111111-1111-4111-8111-111111111111',
@@ -120,6 +134,7 @@ describe('website stay quotes', () => {
       checkOut,
       categoryRates: ANNUAL_CATEGORY,
       secret: SECRET,
+      rateType: 'annual',
     })
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -146,6 +161,24 @@ describe('website stay quotes', () => {
     expect(result.quote.accommodationSubtotal).toBe(2400)
   })
 
+  it('rejects explicit annual when the category has no annual rate without substituting monthly', () => {
+    const checkIn = '2028-06-01'
+    const checkOut = annualBillingPeriodEnd(checkIn)
+    const result = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn,
+      checkOut,
+      categoryRates: CATEGORY,
+      secret: SECRET,
+      rateType: 'annual',
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.code).toBe('MISSING_PRICE')
+  })
+
   it('changes fingerprint when only the annual rate changes', () => {
     const checkIn = '2028-06-01'
     const checkOut = annualBillingPeriodEnd(checkIn)
@@ -157,6 +190,7 @@ describe('website stay quotes', () => {
       checkOut,
       categoryRates: ANNUAL_CATEGORY,
       secret: SECRET,
+      rateType: 'annual',
     })
     const second = quoteWebsiteStayFromSnapshot({
       propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -166,6 +200,7 @@ describe('website stay quotes', () => {
       checkOut,
       categoryRates: { ...ANNUAL_CATEGORY, annualRate: 99000 },
       secret: SECRET,
+      rateType: 'annual',
     })
     expect(first.ok && second.ok).toBe(true)
     if (!first.ok || !second.ok) return

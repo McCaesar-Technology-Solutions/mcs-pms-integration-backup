@@ -11,7 +11,7 @@ import {
 import { stayNights } from '@/lib/stays/helpers'
 import { assertWebsiteEnquiryQuantity } from '@/lib/website/allocate-website-enquiry'
 import { getWebsiteSyncSecret } from '@/lib/env'
-import { selectWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
+import { resolveWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
 import {
   signWebsiteStayQuote,
   type WebsiteStayQuoteFingerprintInput,
@@ -31,11 +31,15 @@ const catalogIdSchema = z
     'Invalid UUID',
   )
 
+const rateTypeSchema = z.enum(['nightly', 'weekly', 'monthly', 'annual'])
+
 const quoteRequestSchema = z.object({
   propertyId: catalogIdSchema,
   checkIn: dateSchema,
   checkOut: dateSchema,
   quantity: z.number().int().min(1).max(20).optional(),
+  /** Explicit guest/staff rate-plan choice. Annual is never inferred from dates alone. */
+  rateType: rateTypeSchema.optional(),
 })
 
 export type WebsiteStayQuoteRequest = z.infer<typeof quoteRequestSchema>
@@ -89,6 +93,8 @@ export function quoteWebsiteStayFromSnapshot(input: {
   categoryRates: RoomRates
   secret: string
   now?: Date
+  /** When set, annual/weekly/monthly/nightly must be an explicit choice. */
+  rateType?: RateType
 }): WebsiteStayQuoteResult {
   if (input.checkOut <= input.checkIn) {
     return { ok: false, code: 'INVALID_DATES', error: 'Check-out must be after check-in.' }
@@ -115,16 +121,16 @@ export function quoteWebsiteStayFromSnapshot(input: {
     return { ok: false, code: 'INVALID_PRICE', error: 'Rates cannot be negative.' }
   }
 
-  const rateType = selectWebsiteStayRateType(input.checkIn, input.checkOut, rates)
-  if (rateType === 'annual' && rates.annualRate <= 0) {
-    return { ok: false, code: 'MISSING_PRICE', error: 'Annual rate is missing.' }
+  const resolved = resolveWebsiteStayRateType(
+    input.checkIn,
+    input.checkOut,
+    rates,
+    input.rateType,
+  )
+  if (!resolved.ok) {
+    return { ok: false, code: resolved.code, error: resolved.error }
   }
-  if (rateType === 'weekly' && rates.weeklyRate <= 0) {
-    return { ok: false, code: 'MISSING_PRICE', error: 'Weekly rate is missing.' }
-  }
-  if (rateType === 'monthly' && rates.monthlyRate <= 0) {
-    return { ok: false, code: 'MISSING_PRICE', error: 'Monthly rate is missing.' }
-  }
+  const rateType = resolved.rateType
 
   let accommodationSubtotal: number
   try {
@@ -253,6 +259,7 @@ export async function quoteWebsiteStay(
     categoryRates: resolveRoomRates(null, category),
     secret,
     now,
+    rateType: parsed.data.rateType,
   })
 }
 

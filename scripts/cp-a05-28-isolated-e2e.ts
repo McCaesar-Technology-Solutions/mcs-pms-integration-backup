@@ -262,7 +262,22 @@ async function main() {
   assert('annual end', annualOut === '2029-06-01', annualOut)
   assert('feb29->feb28', annualBillingPeriodEnd('2028-02-29') === '2029-02-28')
 
-  const annualQ = await quoteWebsiteStay(admin, { propertyId: PROP, checkIn: annualIn, checkOut: annualOut })
+  const annualInferred = await quoteWebsiteStay(admin, {
+    propertyId: PROP,
+    checkIn: annualIn,
+    checkOut: annualOut,
+  })
+  assert(
+    'exact-year dates alone do not auto-select annual',
+    annualInferred.ok && annualInferred.quote.rateType !== 'annual',
+    annualInferred.ok ? annualInferred.quote.rateType : annualInferred.code,
+  )
+  const annualQ = await quoteWebsiteStay(admin, {
+    propertyId: PROP,
+    checkIn: annualIn,
+    checkOut: annualOut,
+    rateType: 'annual',
+  })
   assert('annual quote ok', annualQ.ok, annualQ.ok ? '' : `${annualQ.code}:${annualQ.error}`)
   if (annualQ.ok) {
     assert('annual type', annualQ.quote.rateType === 'annual')

@@ -1,6 +1,6 @@
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import type { RoomRates } from '@/lib/pricing/room-rates'
-import { selectWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
+import { resolveWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
 
 export const PMS_LIST_CURRENCY = 'GHS' as const
 
@@ -85,13 +85,20 @@ export function calculateCategoryStayQuote(input: {
     monthlyRate: input.monthlyRate ?? 0,
     annualRate: input.annualRate ?? 0,
   }
-  const rateType =
-    input.rateType ?? selectWebsiteStayRateType(input.checkIn, input.checkOut, rates)
+  const resolved = resolveWebsiteStayRateType(
+    input.checkIn,
+    input.checkOut,
+    rates,
+    input.rateType,
+  )
+  if (!resolved.ok) {
+    return { ok: false, code: resolved.code, error: resolved.error }
+  }
   try {
     return {
       ok: true,
       amount: calculateStayTotal(
-        rateType,
+        resolved.rateType,
         input.checkIn,
         input.checkOut,
         rates.nightlyRate,
