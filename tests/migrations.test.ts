@@ -10,13 +10,24 @@ describe('supabase migrations', () => {
     const files = readdirSync(MIGRATION_DIR)
       .filter((f) => f.endsWith('.sql'))
       .sort()
+    const numbered = files.filter((f) => /^\d{3}_/.test(f))
+    const additive = files.filter((f) => /^\d{14}_/.test(f))
 
-    expect(files.length).toBe(EXPECTED_COUNT)
+    expect(numbered.length).toBe(EXPECTED_COUNT)
+    expect(files.length).toBe(numbered.length + additive.length)
 
     for (let i = 1; i <= EXPECTED_COUNT; i++) {
       const prefix = String(i).padStart(3, '0')
-      expect(files.some((f) => f.startsWith(`${prefix}_`))).toBe(true)
+      expect(numbered.some((f) => f.startsWith(`${prefix}_`))).toBe(true)
     }
+  })
+
+  it('includes additive website category enquiry migrations', () => {
+    const files = readdirSync(MIGRATION_DIR)
+    expect(files.some((f) => f.includes('website_listing_map_category'))).toBe(true)
+    expect(files.some((f) => f.includes('website_enquiry_unallocated'))).toBe(true)
+    expect(files.some((f) => f.includes('allocate_room_on_transition'))).toBe(true)
+    expect(files.some((f) => f.includes('transition_room_hotel_guard'))).toBe(true)
   })
 
   it('includes reservation lifecycle v2 migration', () => {
