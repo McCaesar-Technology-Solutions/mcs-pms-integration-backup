@@ -759,6 +759,7 @@ export type Database = {
           ical_uid: string | null
           ical_feed_id: string | null
           website_enquiry_id: string | null
+          website_property_id: string | null
           checked_in_at: string | null
           checked_out_at: string | null
           folio_locked: boolean
@@ -833,6 +834,7 @@ export type Database = {
           ical_uid?: string | null
           ical_feed_id?: string | null
           website_enquiry_id?: string | null
+          website_property_id?: string | null
           checked_in_at?: string | null
           checked_out_at?: string | null
           folio_locked?: boolean
@@ -907,6 +909,7 @@ export type Database = {
           ical_uid?: string | null
           ical_feed_id?: string | null
           website_enquiry_id?: string | null
+          website_property_id?: string | null
           checked_in_at?: string | null
           checked_out_at?: string | null
           folio_locked?: boolean
@@ -1864,6 +1867,7 @@ export type Database = {
           id: string
           hotel_id: string
           room_id: string | null
+          room_category_id: string | null
           website_property_id: string
           website_slug: string | null
           is_active: boolean
@@ -1874,6 +1878,7 @@ export type Database = {
           id?: string
           hotel_id: string
           room_id?: string | null
+          room_category_id?: string | null
           website_property_id: string
           website_slug?: string | null
           is_active?: boolean
@@ -1884,6 +1889,7 @@ export type Database = {
           id?: string
           hotel_id?: string
           room_id?: string | null
+          room_category_id?: string | null
           website_property_id?: string
           website_slug?: string | null
           is_active?: boolean
@@ -3505,6 +3511,7 @@ export type Database = {
           p_hold_source?: string | null
           p_hold_minutes?: number | null
           p_expected_from?: string | null
+          p_room_id?: string | null
         }
         Returns: Json
       }
