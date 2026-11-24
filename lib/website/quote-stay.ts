@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { resolveRoomRates, type RoomRates } from '@/lib/pricing/room-rates'
-import { calculateStayTotal, roundMoney, type RateType } from '@/lib/pricing/stay-totals'
+import {
+  AnnualBillingPeriodError,
+  ANNUAL_PERIOD_MESSAGE,
+  calculateStayTotal,
+  roundMoney,
+  type RateType,
+} from '@/lib/pricing/stay-totals'
 import { stayNights } from '@/lib/stays/helpers'
 import { assertWebsiteEnquiryQuantity } from '@/lib/website/allocate-website-enquiry'
 import { getWebsiteSyncSecret } from '@/lib/env'
@@ -48,6 +54,7 @@ export type WebsiteStayQuote = {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
   accommodationSubtotal: number
   cleaningFee: 0
   websiteServiceFee: 0
@@ -108,7 +115,10 @@ export function quoteWebsiteStayFromSnapshot(input: {
     return { ok: false, code: 'INVALID_PRICE', error: 'Rates cannot be negative.' }
   }
 
-  const rateType = selectWebsiteStayRateType(nights, rates)
+  const rateType = selectWebsiteStayRateType(input.checkIn, input.checkOut, rates)
+  if (rateType === 'annual' && rates.annualRate <= 0) {
+    return { ok: false, code: 'MISSING_PRICE', error: 'Annual rate is missing.' }
+  }
   if (rateType === 'weekly' && rates.weeklyRate <= 0) {
     return { ok: false, code: 'MISSING_PRICE', error: 'Weekly rate is missing.' }
   }
@@ -116,17 +126,25 @@ export function quoteWebsiteStayFromSnapshot(input: {
     return { ok: false, code: 'MISSING_PRICE', error: 'Monthly rate is missing.' }
   }
 
-  const accommodationSubtotal = roundMoney(
-    calculateStayTotal(
-      rateType,
-      input.checkIn,
-      input.checkOut,
-      rates.nightlyRate,
-      rates.monthlyRate,
-      rates.weeklyRate,
-      rates.annualRate,
-    ),
-  )
+  let accommodationSubtotal: number
+  try {
+    accommodationSubtotal = roundMoney(
+      calculateStayTotal(
+        rateType,
+        input.checkIn,
+        input.checkOut,
+        rates.nightlyRate,
+        rates.monthlyRate,
+        rates.weeklyRate,
+        rates.annualRate,
+      ),
+    )
+  } catch (error) {
+    if (error instanceof AnnualBillingPeriodError) {
+      return { ok: false, code: 'INVALID_ANNUAL_DATES', error: ANNUAL_PERIOD_MESSAGE }
+    }
+    throw error
+  }
   const now = input.now ?? new Date()
   const issuedAt = now.toISOString()
   const expiresAt = new Date(now.getTime() + WEBSITE_STAY_QUOTE_TTL_MS).toISOString()
@@ -141,6 +159,7 @@ export function quoteWebsiteStayFromSnapshot(input: {
     nightlyRate: roundMoney(rates.nightlyRate),
     weeklyRate: roundMoney(rates.weeklyRate),
     monthlyRate: roundMoney(rates.monthlyRate),
+    annualRate: roundMoney(rates.annualRate),
     accommodationSubtotal,
     currency: WEBSITE_STAY_QUOTE_CURRENCY,
   }
@@ -161,6 +180,7 @@ export function quoteWebsiteStayFromSnapshot(input: {
       nightlyRate: fingerprintInput.nightlyRate,
       weeklyRate: fingerprintInput.weeklyRate,
       monthlyRate: fingerprintInput.monthlyRate,
+      annualRate: fingerprintInput.annualRate,
       accommodationSubtotal,
       cleaningFee: 0,
       websiteServiceFee: 0,

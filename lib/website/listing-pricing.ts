@@ -1,7 +1,6 @@
 import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
 import type { RoomRates } from '@/lib/pricing/room-rates'
 import { selectWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
-import { stayNights } from '@/lib/stays/helpers'
 
 export const PMS_LIST_CURRENCY = 'GHS' as const
 
@@ -10,6 +9,7 @@ export type ListingPricingPayload = {
   nightlyRate: number
   weeklyRate: number | null
   monthlyRate: number | null
+  annualRate: number | null
   pricingVerified: true
   sourceUpdatedAt: string
 }
@@ -48,6 +48,7 @@ export function buildListingPricingPayload(
       nightlyRate: Math.round(rates.nightlyRate * 100) / 100,
       weeklyRate: asOptionalRate(rates.weeklyRate),
       monthlyRate: asOptionalRate(rates.monthlyRate),
+      annualRate: asOptionalRate(rates.annualRate),
       pricingVerified: true,
       sourceUpdatedAt,
     },
@@ -61,9 +62,15 @@ export function calculateCategoryStayQuote(input: {
   nightlyRate: number
   weeklyRate?: number | null
   monthlyRate?: number | null
+  annualRate?: number | null
   rateType?: RateType
 }): { ok: true; amount: number; currency: 'GHS' } | { ok: false; code: string; error: string } {
-  if (input.nightlyRate < 0 || (input.weeklyRate ?? 0) < 0 || (input.monthlyRate ?? 0) < 0) {
+  if (
+    input.nightlyRate < 0 ||
+    (input.weeklyRate ?? 0) < 0 ||
+    (input.monthlyRate ?? 0) < 0 ||
+    (input.annualRate ?? 0) < 0
+  ) {
     return { ok: false, code: 'INVALID_PRICE', error: 'Rates cannot be negative.' }
   }
   if (input.nightlyRate <= 0) {
@@ -72,25 +79,30 @@ export function calculateCategoryStayQuote(input: {
   if (input.checkOut <= input.checkIn) {
     return { ok: false, code: 'INVALID_DATES', error: 'Check-out must be after check-in.' }
   }
-  const nights = stayNights(input.checkIn, input.checkOut)
   const rates = {
     nightlyRate: input.nightlyRate,
     weeklyRate: input.weeklyRate ?? 0,
     monthlyRate: input.monthlyRate ?? 0,
-    annualRate: 0,
+    annualRate: input.annualRate ?? 0,
   }
-  const rateType = input.rateType ?? selectWebsiteStayRateType(nights, rates)
-  return {
-    ok: true,
-    amount: calculateStayTotal(
-      rateType,
-      input.checkIn,
-      input.checkOut,
-      rates.nightlyRate,
-      rates.monthlyRate,
-      rates.weeklyRate,
-    ),
-    currency: PMS_LIST_CURRENCY,
+  const rateType =
+    input.rateType ?? selectWebsiteStayRateType(input.checkIn, input.checkOut, rates)
+  try {
+    return {
+      ok: true,
+      amount: calculateStayTotal(
+        rateType,
+        input.checkIn,
+        input.checkOut,
+        rates.nightlyRate,
+        rates.monthlyRate,
+        rates.weeklyRate,
+        rates.annualRate,
+      ),
+      currency: PMS_LIST_CURRENCY,
+    }
+  } catch {
+    return { ok: false, code: 'INVALID_ANNUAL_DATES', error: 'Annual stay dates are invalid.' }
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { selectWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
-import { calculateStayTotal } from '@/lib/pricing/stay-totals'
+import { annualBillingPeriodEnd, calculateStayTotal } from '@/lib/pricing/stay-totals'
 import {
   parseWebsiteStayQuoteRequest,
   quoteWebsiteStayFromSnapshot,
@@ -15,6 +15,11 @@ const CATEGORY = {
   weeklyRate: 5000,
   monthlyRate: 18000,
   annualRate: 0,
+}
+
+const ANNUAL_CATEGORY = {
+  ...CATEGORY,
+  annualRate: 96000,
 }
 
 describe('website stay quotes', () => {
@@ -33,6 +38,7 @@ describe('website stay quotes', () => {
     if (!result.ok) return
     expect(result.quote.accommodationSubtotal).toBe(2400)
     expect(result.quote.rateType).toBe('nightly')
+    expect(result.quote.annualRate).toBe(0)
     expect(result.quote.cleaningFee).toBe(0)
     expect(result.quote.websiteServiceFee).toBe(0)
     expect(result.quote.payableTotalKnown).toBe(false)
@@ -54,6 +60,7 @@ describe('website stay quotes', () => {
           nightlyRate: result.quote.nightlyRate,
           weeklyRate: result.quote.weeklyRate,
           monthlyRate: result.quote.monthlyRate,
+          annualRate: result.quote.annualRate,
           accommodationSubtotal: result.quote.accommodationSubtotal,
           currency: 'GHS',
         },
@@ -64,7 +71,7 @@ describe('website stay quotes', () => {
   })
 
   it('quotes 7 nights at the weekly rate using calculateStayTotal', () => {
-    expect(selectWebsiteStayRateType(7, CATEGORY)).toBe('weekly')
+    expect(selectWebsiteStayRateType('2028-06-01', '2028-06-08', CATEGORY)).toBe('weekly')
     expect(calculateStayTotal('weekly', '2028-06-01', '2028-06-08', 800, 18000, 5000)).toBe(5000)
     const result = quoteWebsiteStayFromSnapshot({
       propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -96,6 +103,74 @@ describe('website stay quotes', () => {
     if (!result.ok) return
     expect(result.quote.rateType).toBe('monthly')
     expect(result.quote.accommodationSubtotal).toBe(18000)
+  })
+
+  it('quotes an exact one-year stay at the annual amount without proration', () => {
+    const checkIn = '2028-06-01'
+    const checkOut = annualBillingPeriodEnd(checkIn)
+    expect(selectWebsiteStayRateType(checkIn, checkOut, ANNUAL_CATEGORY)).toBe('annual')
+    expect(
+      calculateStayTotal('annual', checkIn, checkOut, 800, 18000, 5000, 96000),
+    ).toBe(96000)
+    const result = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn,
+      checkOut,
+      categoryRates: ANNUAL_CATEGORY,
+      secret: SECRET,
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.quote.rateType).toBe('annual')
+    expect(result.quote.rateBasisLabel).toBe('Annual')
+    expect(result.quote.annualRate).toBe(96000)
+    expect(result.quote.accommodationSubtotal).toBe(96000)
+  })
+
+  it('does not select annual for a shorter stay even when an annual rate exists', () => {
+    expect(selectWebsiteStayRateType('2028-06-01', '2028-06-04', ANNUAL_CATEGORY)).toBe('nightly')
+    const result = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn: '2028-06-01',
+      checkOut: '2028-06-04',
+      categoryRates: ANNUAL_CATEGORY,
+      secret: SECRET,
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.quote.rateType).toBe('nightly')
+    expect(result.quote.accommodationSubtotal).toBe(2400)
+  })
+
+  it('changes fingerprint when only the annual rate changes', () => {
+    const checkIn = '2028-06-01'
+    const checkOut = annualBillingPeriodEnd(checkIn)
+    const first = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn,
+      checkOut,
+      categoryRates: ANNUAL_CATEGORY,
+      secret: SECRET,
+    })
+    const second = quoteWebsiteStayFromSnapshot({
+      propertyId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      hotelId: '11111111-1111-4111-8111-111111111111',
+      categoryId: '33333333-3333-4333-8333-333333333333',
+      checkIn,
+      checkOut,
+      categoryRates: { ...ANNUAL_CATEGORY, annualRate: 99000 },
+      secret: SECRET,
+    })
+    expect(first.ok && second.ok).toBe(true)
+    if (!first.ok || !second.ok) return
+    expect(first.quote.fingerprint).not.toBe(second.quote.fingerprint)
+    expect(second.quote.accommodationSubtotal).toBe(99000)
   })
 
   it('keeps the same fingerprint when only issuedAt changes', () => {

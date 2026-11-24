@@ -12,6 +12,7 @@ export type WebsiteStayQuoteFingerprintInput = {
   nightlyRate: number
   weeklyRate: number
   monthlyRate: number
+  annualRate: number
   accommodationSubtotal: number
   currency: 'GHS'
 }
@@ -28,6 +29,7 @@ export function websiteStayQuoteCanonical(input: WebsiteStayQuoteFingerprintInpu
     moneyToken(input.nightlyRate),
     moneyToken(input.weeklyRate),
     moneyToken(input.monthlyRate),
+    moneyToken(input.annualRate),
     moneyToken(input.accommodationSubtotal),
     input.currency,
   ].join('|')

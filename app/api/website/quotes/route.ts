@@ -35,7 +35,10 @@ export async function POST(request: Request) {
         ? 409
         : result.code === 'UNCONFIGURED'
           ? 503
-          : result.code === 'INVALID' || result.code === 'INVALID_DATES' || result.code === 'QUANTITY_UNSUPPORTED'
+          : result.code === 'INVALID' ||
+              result.code === 'INVALID_DATES' ||
+              result.code === 'INVALID_ANNUAL_DATES' ||
+              result.code === 'QUANTITY_UNSUPPORTED'
             ? 400
             : 422
     return NextResponse.json({ error: result.error, code: result.code }, { status })

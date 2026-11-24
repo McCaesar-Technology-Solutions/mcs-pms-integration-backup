@@ -34,6 +34,7 @@ describe('PMS listing pricing payload', () => {
       nightlyRate: 800,
       weeklyRate: 5000,
       monthlyRate: 18000,
+      annualRate: null,
       pricingVerified: true,
     })
     expect(listingMapPayloadGuestKeys(payload)).toEqual([])
