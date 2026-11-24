@@ -1,9 +1,11 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getOccupancySpans } from '@/lib/data/occupancy'
+import { isDemoMode } from '@/lib/demo/enabled'
 import { getWebsiteAppUrl, getWebsiteSyncSecret } from '@/lib/env'
+import { roomStatusBlocksAssignment } from '@/lib/rooms/sellable'
+import { pushWebsiteListingMapsForHotel } from '@/lib/website/push-listing-maps'
 import {
-  blocksForMappedRoom,
-  blocksWhenHotelFullyBooked,
+  listingOccupancyBlocks,
   type WebsiteOccupancyBlock,
 } from '@/lib/website/occupancy-blocks'
 
@@ -51,16 +53,25 @@ export async function clearWebsiteOccupancyForProperty(propertyId: string): Prom
  * Recompute PMS occupancy for every active website listing on this hotel and push to the site.
  */
 export async function pushWebsiteOccupancyForHotel(hotelId: string): Promise<PushOccupancyResult> {
+  if (isDemoMode()) {
+    return { ok: false, error: 'Demo PMS cannot update the Mojo website.', code: 'DEMO_BLOCKED' }
+  }
+
   const secret = getWebsiteSyncSecret()
   const origin = getWebsiteAppUrl()
   if (!secret || !origin) {
     return { ok: false, error: 'Set WEBSITE_APP_URL and WEBSITE_SYNC_SECRET to push occupancy.', code: 'UNCONFIGURED' }
   }
 
+  const mapsPush = await pushWebsiteListingMapsForHotel(hotelId)
+  if (!mapsPush.ok && mapsPush.code === 'DEMO_BLOCKED') {
+    return mapsPush
+  }
+
   const admin = createAdminClient()
   const { data: maps, error: mapError } = await admin
     .from('website_listing_maps')
-    .select('website_property_id, room_id, is_active')
+    .select('website_property_id, room_id, hotel_id, room_category_id')
     .eq('hotel_id', hotelId)
     .eq('is_active', true)
 
@@ -71,24 +82,48 @@ export async function pushWebsiteOccupancyForHotel(hotelId: string): Promise<Pus
     return { ok: true, properties: 0, blocks: 0 }
   }
 
-  const [{ data: rooms }, spans] = await Promise.all([
-    admin.from('rooms').select('id').eq('hotel_id', hotelId),
+  const [{ data: rooms }, { data: categories }, spans] = await Promise.all([
+    admin.from('rooms').select('id, hotel_id, category_id, status').eq('hotel_id', hotelId),
+    admin.from('room_categories').select('id, hotel_id').eq('hotel_id', hotelId),
     getOccupancySpans(admin, hotelId),
   ])
-  const roomIds = (rooms ?? []).map((r) => r.id)
+  const categoryHotel = new Map((categories ?? []).map((category) => [category.id, category.hotel_id]))
+  const listingRooms = (rooms ?? []).map((room) => ({
+    id: room.id,
+    hotelId: room.hotel_id,
+    categoryId: room.category_id,
+    sellable: !roomStatusBlocksAssignment(room.status),
+  }))
 
   let totalBlocks = 0
+  let postedProperties = 0
+  let failure: { error: string; code: string } | null = null
   for (const map of maps) {
-    const blocks = map.room_id
-      ? blocksForMappedRoom(spans, map.room_id)
-      : blocksWhenHotelFullyBooked(spans, roomIds)
+    const categoryId = map.room_category_id ?? null
+    const decision = listingOccupancyBlocks({
+      hotelId,
+      roomId: map.room_id,
+      roomCategoryId: categoryId,
+      categoryHotelId: categoryId ? (categoryHotel.get(categoryId) ?? null) : null,
+      spans,
+      rooms: listingRooms,
+    })
+    if (!decision.ok) {
+      failure = { error: decision.error, code: decision.code }
+      continue
+    }
 
-    const posted = await postOccupancyToWebsite(map.website_property_id, blocks)
+    const posted = await postOccupancyToWebsite(map.website_property_id, decision.blocks)
     if (!posted.ok) return posted
-    totalBlocks += blocks.length
+    postedProperties += 1
+    totalBlocks += decision.blocks.length
   }
 
-  return { ok: true, properties: maps.length, blocks: totalBlocks }
+  if (failure) return { ok: false, error: failure.error, code: failure.code }
+  if (!mapsPush.ok && mapsPush.code !== 'UNCONFIGURED') {
+    return { ok: false, error: mapsPush.error, code: mapsPush.code }
+  }
+  return { ok: true, properties: postedProperties, blocks: totalBlocks }
 }
 
 /** Fire-and-forget after reservation changes. Never throws. */

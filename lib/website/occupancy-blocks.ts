@@ -7,6 +7,8 @@ export interface OccupancySpanLike {
   roomId: string
   checkIn: string
   checkOut: string
+  /** Set only when this span is one reservation. Absent for guest stays. */
+  reservationId?: string | null
 }
 
 export interface WebsiteOccupancyBlock {
@@ -70,11 +72,89 @@ export function blocksForMappedRoom(
     blocks.push({
       startDate: span.checkIn,
       endDate: span.checkOut,
-      reservationId: reservationIdsBySpan?.get(key) ?? null,
+      reservationId: span.reservationId ?? reservationIdsBySpan?.get(key) ?? null,
       notes: 'PMS occupancy',
     })
   }
   return mergeOverlappingBlocks(blocks)
+}
+
+export type ListingRoom = {
+  id: string
+  hotelId: string
+  categoryId: string | null
+  /** False for cleaning, inspection, or maintenance. Those rooms are not remaining capacity. */
+  sellable: boolean
+}
+
+export type ListingOccupancyResult =
+  | { ok: true; mode: 'room' | 'category' | 'legacy_hotel'; blocks: WebsiteOccupancyBlock[] }
+  | { ok: false; code: 'CATEGORY_MISMATCH' | 'CATEGORY_UNSELLABLE'; error: string }
+
+/**
+ * Blocks to push for one website listing.
+ *
+ * A mapped room uses that room only. Each block keeps that span's reservation id.
+ * Category and whole-hotel blocks are aggregates. Their reservation id stays
+ * null even when several reservations produced the span. One id would claim
+ * a stay the block does not uniquely represent.
+ * A category uses sellable rooms in that category and hotel. A night is blocked
+ * only when every one of those rooms is occupied. No sellable room does not
+ * publish an empty clear.
+ * Neither room nor category uses every room id in the hotel, including
+ * unsellable rooms. A night is blocked only when all of those rooms are occupied.
+ * That legacy rule can leave a listing open while one category is full.
+ */
+export function listingOccupancyBlocks(input: {
+  hotelId: string
+  roomId: string | null
+  roomCategoryId: string | null
+  categoryHotelId: string | null
+  spans: OccupancySpanLike[]
+  rooms: ListingRoom[]
+}): ListingOccupancyResult {
+  if (input.roomId) {
+    return {
+      ok: true,
+      mode: 'room',
+      blocks: blocksForMappedRoom(input.spans, input.roomId),
+    }
+  }
+
+  if (input.roomCategoryId) {
+    if (!input.categoryHotelId || input.categoryHotelId !== input.hotelId) {
+      return {
+        ok: false,
+        code: 'CATEGORY_MISMATCH',
+        error: 'The mapped category does not belong to this hotel.',
+      }
+    }
+    const sellable = input.rooms.filter(
+      (room) =>
+        room.hotelId === input.hotelId &&
+        room.categoryId === input.roomCategoryId &&
+        room.sellable,
+    )
+    if (sellable.length === 0) {
+      return {
+        ok: false,
+        code: 'CATEGORY_UNSELLABLE',
+        error: 'The mapped category has no sellable room. Previous occupancy was left in place.',
+      }
+    }
+    const blocks = blocksWhenHotelFullyBooked(
+      input.spans,
+      sellable.map((room) => room.id),
+    ).map((block) => ({ ...block, notes: 'PMS category fully occupied' }))
+    return { ok: true, mode: 'category', blocks }
+  }
+
+  const hotelRoomIds = input.rooms.filter((room) => room.hotelId === input.hotelId).map((room) => room.id)
+  return {
+    ok: true,
+    mode: 'legacy_hotel',
+    blocks: blocksWhenHotelFullyBooked(input.spans, hotelRoomIds),
+  }
 }
 
 /**

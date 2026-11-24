@@ -40,6 +40,23 @@ export function resolveRoomRates(
   }
 }
 
+export async function getCategoryRates(
+  admin: AdminClient,
+  categoryId: string | null | undefined,
+): Promise<RoomRates> {
+  if (!categoryId) {
+    return { nightlyRate: 0, weeklyRate: 0, monthlyRate: 0, annualRate: 0 }
+  }
+  const { data } = await admin
+    .from('room_categories')
+    .select(
+      'default_nightly_rate, default_weekly_rate, default_monthly_rate, default_annual_rate',
+    )
+    .eq('id', categoryId)
+    .maybeSingle()
+  return resolveRoomRates(null, data)
+}
+
 export async function getRoomRates(
   admin: AdminClient,
   roomId: string,

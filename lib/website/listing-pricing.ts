@@ -1,0 +1,155 @@
+import { calculateStayTotal, type RateType } from '@/lib/pricing/stay-totals'
+import type { RoomRates } from '@/lib/pricing/room-rates'
+import { selectWebsiteStayRateType } from '@/lib/pricing/website-stay-rate-basis'
+import { stayNights } from '@/lib/stays/helpers'
+
+export const PMS_LIST_CURRENCY = 'GHS' as const
+
+export type ListingPricingPayload = {
+  currency: typeof PMS_LIST_CURRENCY
+  nightlyRate: number
+  weeklyRate: number | null
+  monthlyRate: number | null
+  pricingVerified: true
+  sourceUpdatedAt: string
+}
+
+export type ListingPricingBuildResult =
+  | { ok: true; pricing: ListingPricingPayload }
+  | { ok: false; code: string; error: string }
+
+function asOptionalRate(value: number): number | null {
+  if (!Number.isFinite(value) || value <= 0) return null
+  return Math.round(value * 100) / 100
+}
+
+export function buildListingPricingPayload(
+  rates: RoomRates,
+  sourceUpdatedAt = new Date().toISOString(),
+): ListingPricingBuildResult {
+  if (!Number.isFinite(rates.nightlyRate)) {
+    return { ok: false, code: 'INVALID_PRICE', error: 'Nightly rate is invalid.' }
+  }
+  if (
+    rates.nightlyRate < 0 ||
+    rates.weeklyRate < 0 ||
+    rates.monthlyRate < 0 ||
+    rates.annualRate < 0
+  ) {
+    return { ok: false, code: 'INVALID_PRICE', error: 'Rates cannot be negative.' }
+  }
+  if (rates.nightlyRate === 0) {
+    return { ok: false, code: 'MISSING_PRICE', error: 'Category nightly rate is missing.' }
+  }
+  return {
+    ok: true,
+    pricing: {
+      currency: PMS_LIST_CURRENCY,
+      nightlyRate: Math.round(rates.nightlyRate * 100) / 100,
+      weeklyRate: asOptionalRate(rates.weeklyRate),
+      monthlyRate: asOptionalRate(rates.monthlyRate),
+      pricingVerified: true,
+      sourceUpdatedAt,
+    },
+  }
+}
+
+/** PMS-calculated stay subtotal for selected dates. Does not invent cleaning or service fees. */
+export function calculateCategoryStayQuote(input: {
+  checkIn: string
+  checkOut: string
+  nightlyRate: number
+  weeklyRate?: number | null
+  monthlyRate?: number | null
+  rateType?: RateType
+}): { ok: true; amount: number; currency: 'GHS' } | { ok: false; code: string; error: string } {
+  if (input.nightlyRate < 0 || (input.weeklyRate ?? 0) < 0 || (input.monthlyRate ?? 0) < 0) {
+    return { ok: false, code: 'INVALID_PRICE', error: 'Rates cannot be negative.' }
+  }
+  if (input.nightlyRate <= 0) {
+    return { ok: false, code: 'MISSING_PRICE', error: 'Category nightly rate is missing.' }
+  }
+  if (input.checkOut <= input.checkIn) {
+    return { ok: false, code: 'INVALID_DATES', error: 'Check-out must be after check-in.' }
+  }
+  const nights = stayNights(input.checkIn, input.checkOut)
+  const rates = {
+    nightlyRate: input.nightlyRate,
+    weeklyRate: input.weeklyRate ?? 0,
+    monthlyRate: input.monthlyRate ?? 0,
+    annualRate: 0,
+  }
+  const rateType = input.rateType ?? selectWebsiteStayRateType(nights, rates)
+  return {
+    ok: true,
+    amount: calculateStayTotal(
+      rateType,
+      input.checkIn,
+      input.checkOut,
+      rates.nightlyRate,
+      rates.monthlyRate,
+      rates.weeklyRate,
+    ),
+    currency: PMS_LIST_CURRENCY,
+  }
+}
+
+export function buildPmsAuthoritativeEnquiryQuote(input: {
+  checkIn: string
+  checkOut: string
+  nightlyRate: number
+}): {
+  cleaningFee: 0
+  websiteServiceFee: 0
+  accommodationSubtotal: number
+  payableTotalKnown: false
+} | { error: string; code: string } {
+  const quote = calculateCategoryStayQuote(input)
+  if (!quote.ok) return quote
+  return {
+    cleaningFee: 0,
+    websiteServiceFee: 0,
+    accommodationSubtotal: quote.amount,
+    payableTotalKnown: false,
+  }
+}
+
+export function compareEnquiryQuoteToPmsList(input: {
+  enquiryNightlyRate: number
+  enquiryTotal: number
+  enquiryCurrency: string
+  checkIn: string
+  checkOut: string
+  pmsNightlyRate: number | null
+  pmsWeeklyRate?: number | null
+  pmsMonthlyRate?: number | null
+  pmsVerified: boolean
+}): {
+  pmsPriceStatus: 'verified' | 'missing' | 'stale'
+  quoteMatchesPms: boolean | null
+  pmsStaySubtotal: number | null
+} {
+  if (!input.pmsVerified || input.pmsNightlyRate == null || input.pmsNightlyRate <= 0) {
+    return { pmsPriceStatus: 'missing', quoteMatchesPms: null, pmsStaySubtotal: null }
+  }
+  const quote = calculateCategoryStayQuote({
+    checkIn: input.checkIn,
+    checkOut: input.checkOut,
+    nightlyRate: input.pmsNightlyRate,
+    weeklyRate: input.pmsWeeklyRate,
+    monthlyRate: input.pmsMonthlyRate,
+  })
+  if (!quote.ok) {
+    return { pmsPriceStatus: 'missing', quoteMatchesPms: null, pmsStaySubtotal: null }
+  }
+  const currencyOk = input.enquiryCurrency === PMS_LIST_CURRENCY
+  const matches =
+    currencyOk &&
+    Math.abs(input.enquiryNightlyRate - input.pmsNightlyRate) < 0.009 &&
+    Math.abs(input.enquiryTotal - quote.amount) < 0.009
+  return {
+    pmsPriceStatus: 'verified',
+    quoteMatchesPms: matches,
+    pmsStaySubtotal: quote.amount,
+  }
+}

@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { requireVerifiedStaff } from '@/lib/auth/staff-session'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit/log'
+import { planWebsiteListingUpsert } from '@/lib/website/listing-map-upsert'
 
 export type WebsiteListingMapActionResult = { success: true } | { success: false; error: string }
 
@@ -15,6 +16,7 @@ const upsertSchema = z.object({
   websitePropertyId: z.string().uuid(),
   websiteSlug: z.string().trim().max(120).optional().or(z.literal('')),
   roomId: z.string().uuid().optional().or(z.literal('')),
+  roomCategoryId: z.string().uuid().optional().or(z.literal('')),
 })
 
 const idSchema = z.object({
@@ -49,34 +51,54 @@ export async function upsertWebsiteListingMap(input: unknown): Promise<WebsiteLi
   if (!profile) return { success: false, error: error }
 
   const roomId = parsed.data.roomId ? parsed.data.roomId : null
+  const roomCategoryId = parsed.data.roomCategoryId ? parsed.data.roomCategoryId : null
   const admin = createAdminClient()
 
-  if (roomId) {
-    const { data: room } = await admin
-      .from('rooms')
-      .select('id')
-      .eq('id', roomId)
-      .eq('hotel_id', parsed.data.hotelId)
-      .maybeSingle()
-    if (!room) return { success: false, error: 'Room not found on this property.' }
-  }
+  const [{ data: rooms }, { data: categories }, { data: existingMaps }] = await Promise.all([
+    admin.from('rooms').select('id, hotel_id, category_id').eq('hotel_id', parsed.data.hotelId),
+    admin.from('room_categories').select('id, hotel_id, name').eq('hotel_id', parsed.data.hotelId),
+    admin
+      .from('website_listing_maps')
+      .select('id, hotel_id, room_id, room_category_id, website_property_id, is_active'),
+  ])
+
+  const plan = planWebsiteListingUpsert({
+    hotelId: parsed.data.hotelId,
+    websitePropertyId: parsed.data.websitePropertyId,
+    roomId,
+    roomCategoryId,
+    rooms: (rooms ?? []).map((row) => ({
+      id: row.id,
+      hotelId: row.hotel_id,
+      categoryId: row.category_id,
+    })),
+    categories: (categories ?? []).map((row) => ({
+      id: row.id,
+      hotelId: row.hotel_id,
+      name: row.name,
+    })),
+    existingMaps: (existingMaps ?? []).map((row) => ({
+      id: row.id,
+      websitePropertyId: row.website_property_id,
+      hotelId: row.hotel_id,
+      roomId: row.room_id,
+      roomCategoryId: row.room_category_id,
+      isActive: row.is_active,
+    })),
+  })
+  if (!plan.ok) return { success: false, error: plan.error }
 
   const slug = parsed.data.websiteSlug?.trim() || null
-  const { data: existing } = await admin
-    .from('website_listing_maps')
-    .select('id, hotel_id')
-    .eq('website_property_id', parsed.data.websitePropertyId)
-    .maybeSingle()
-
-  if (existing && existing.hotel_id !== parsed.data.hotelId) {
-    return { success: false, error: 'That website listing is already mapped to another property.' }
-  }
+  const existing = (existingMaps ?? []).find(
+    (row) => row.website_property_id === parsed.data.websitePropertyId,
+  )
 
   if (existing) {
     const { error: updateError } = await admin
       .from('website_listing_maps')
       .update({
-        room_id: roomId,
+        room_id: plan.roomId,
+        room_category_id: plan.roomCategoryId,
         website_slug: slug,
         is_active: true,
         updated_at: new Date().toISOString(),
@@ -86,7 +108,8 @@ export async function upsertWebsiteListingMap(input: unknown): Promise<WebsiteLi
   } else {
     const { error: insertError } = await admin.from('website_listing_maps').insert({
       hotel_id: parsed.data.hotelId,
-      room_id: roomId,
+      room_id: plan.roomId,
+      room_category_id: plan.roomCategoryId,
       website_property_id: parsed.data.websitePropertyId,
       website_slug: slug,
       is_active: true,
@@ -142,6 +165,8 @@ export async function deleteWebsiteListingMap(input: unknown): Promise<WebsiteLi
   if (mapRow?.website_property_id) {
     void import('@/lib/website/push-occupancy').then(
       async ({ clearWebsiteOccupancyForProperty, pushWebsiteOccupancyForHotel }) => {
+        const { clearWebsiteListingMap } = await import('@/lib/website/push-listing-maps')
+        await clearWebsiteListingMap(mapRow.website_property_id)
         await clearWebsiteOccupancyForProperty(mapRow.website_property_id)
         await pushWebsiteOccupancyForHotel(parsed.data.hotelId)
       },

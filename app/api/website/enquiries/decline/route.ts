@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { API_RATE_LIMITS, assertRateLimit, ipRateKey, requestClientIp } from '@/lib/rate-limit'
 import { authorizeWebsiteSync } from '@/lib/website/authorize'
 import { declineWebsiteEnquiry } from '@/lib/website/ingest-enquiry'
+import { websiteSyncPublicError } from '@/lib/website/http-error'
 
 const schema = z.object({ enquiryId: z.string().uuid() })
 
@@ -39,12 +40,17 @@ export async function POST(request: Request) {
   const result = await declineWebsiteEnquiry(createAdminClient(), parsed.data.enquiryId)
   if (!result.ok) {
     const status = result.code === 'NOT_FOUND' ? 404 : 422
-    return NextResponse.json({ error: result.error, code: result.code }, { status })
+    return NextResponse.json(
+      { error: websiteSyncPublicError(result.code, result.error), code: result.code },
+      { status },
+    )
   }
 
   return NextResponse.json({
     ok: true,
     reservationId: result.reservationId,
+    status: result.reservationStatus ?? 'cancelled',
+    inventoryClear: result.inventoryClear === true,
     reused: result.reused,
   })
 }

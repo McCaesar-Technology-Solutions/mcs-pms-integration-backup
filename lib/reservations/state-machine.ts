@@ -21,6 +21,8 @@ export interface TransitionReservationInput {
   eventType?: string
   /** Skip room status update when handled externally (e.g. move room). */
   skipRoomStatus?: boolean
+  /** Assigned in the same status UPDATE while the row is still inquiry. */
+  roomId?: string | null
 }
 
 export interface TransitionReservationResult {
@@ -145,6 +147,7 @@ export async function transitionReservation(
     p_hold_source: holdSource ?? null,
     p_hold_minutes: holdMinutes ?? null,
     p_expected_from: fromStatus,
+    p_room_id: input.roomId ?? null,
   })
 
   if (rpcError) {

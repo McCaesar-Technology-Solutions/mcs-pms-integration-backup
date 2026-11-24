@@ -27,8 +27,21 @@ export const STALE_IN_HOUSE_STATUSES = [
   'checkout_in_progress',
 ] as const satisfies readonly ReservationStatus[]
 
-/** Statuses that have released inventory. */
+/** Statuses that have released inventory. A no-show can still block while room_held_until is active. */
 export const VOIDED_RESERVATION_STATUSES = ['cancelled', 'no_show', 'released'] as const
+
+/**
+ * Inclusive hotel-business-date boundary. A no-show still blocks when
+ * room_held_until is equal to `today`. It is clear only when room_held_until
+ * is null or strictly before that date. `today` must be hotelTodayISO.
+ */
+export function noShowHoldBlocksOccupancy(
+  roomHeldUntil: string | null | undefined,
+  today?: string | null,
+): boolean {
+  if (!today) return Boolean(roomHeldUntil)
+  return Boolean(roomHeldUntil && roomHeldUntil >= today)
+}
 
 /** Active pipeline — front desk view. */
 export const OPEN_BOOKING_STATUSES = [
