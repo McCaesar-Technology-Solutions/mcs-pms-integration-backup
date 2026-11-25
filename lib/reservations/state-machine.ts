@@ -2,6 +2,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { writeAuditLog } from '@/lib/audit/log'
 import { asReservationStatus } from '@/lib/reservations/lifecycle'
 import { runSideEffects, partitionSideEffects, type ReservationRow } from '@/lib/reservations/side-effects'
+import { buildTransitionReservationRpcArgs } from '@/lib/reservations/transition-rpc-args'
 import {
   actorMeetsRequiredRole,
   getTransitionDef,
@@ -21,7 +22,11 @@ export interface TransitionReservationInput {
   eventType?: string
   /** Skip room status update when handled externally (e.g. move room). */
   skipRoomStatus?: boolean
-  /** Assigned in the same status UPDATE while the row is still inquiry. */
+  /**
+   * Website inquiry confirmation only: allocate this room in the same status
+   * UPDATE. Omitted from the RPC unless a non-empty string so staff transitions
+   * stay compatible with the production baseline signature (no `p_room_id`).
+   */
   roomId?: string | null
 }
 
@@ -134,21 +139,23 @@ export async function transitionReservation(
 
   const { holdSource, holdMinutes, roomStatus } = await runSideEffects(preEffects, sideCtx)
 
-  const { data: rpcResult, error: rpcError } = await admin.rpc('transition_reservation_status', {
-    p_reservation_id: input.reservationId,
-    p_hotel_id: input.hotelId,
-    p_to_status: input.toStatus,
-    p_event_type: eventType,
-    p_actor_id: input.actorId ?? null,
-    p_actor_role: input.actorRole ?? null,
-    p_payload: (input.payload ?? {}) as import('@/lib/supabase/types').Json,
-    p_room_status: input.skipRoomStatus ? null : roomStatus,
-    p_room_updated_by: input.actorId ?? null,
-    p_hold_source: holdSource ?? null,
-    p_hold_minutes: holdMinutes ?? null,
-    p_expected_from: fromStatus,
-    p_room_id: input.roomId ?? null,
-  })
+  const { data: rpcResult, error: rpcError } = await admin.rpc(
+    'transition_reservation_status',
+    buildTransitionReservationRpcArgs({
+      reservationId: input.reservationId,
+      hotelId: input.hotelId,
+      toStatus: input.toStatus,
+      eventType,
+      actorId: input.actorId,
+      actorRole: input.actorRole,
+      payload: input.payload,
+      roomStatus: input.skipRoomStatus ? null : roomStatus,
+      holdSource,
+      holdMinutes,
+      expectedFrom: fromStatus,
+      roomId: input.roomId,
+    }),
+  )
 
   if (rpcError) {
     return { success: false, error: rpcError.message, code: 'RPC_ERROR' }
