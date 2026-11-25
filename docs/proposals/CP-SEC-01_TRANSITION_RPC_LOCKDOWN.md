@@ -154,10 +154,10 @@ Keep a copy of the applied SQL in the change ticket.
 
 | Decision | Verdict |
 | --- | --- |
-| Emergency execute lockdown SQL (this migration only) | **Applied** — see §9 (owner-executed; catalog verified) |
+| Emergency execute lockdown SQL (this migration only) | **Applied** — see §9–§10 |
 | Broader DEFINER body redesign (`auth.uid` / role inside RPC) | **NO-GO** as part of this hotfix — schedule separately |
 | Bundle with website integration / flag flip | **NO-GO** — keep security fix independently releasable |
-| Staff UI smoke after apply | **Pending** — database grants verified; operational UI smoke not yet recorded |
+| Initial staff UI smoke after apply | **Passed** — manager status transition (§10); not full PMS regression |
 
 ---
 
