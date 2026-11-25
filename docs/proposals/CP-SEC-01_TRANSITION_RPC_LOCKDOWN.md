@@ -214,7 +214,7 @@ Expect one 12-arg overload ending `p_expected_from`; anon/authenticated often tr
 ## 9. Production resolution — privileges verified (2026-11-25)
 
 **Status:** Database privilege lockdown **APPLIED** and **catalog-verified** on production.  
-**Staff UI smoke:** **PENDING** (not claimed in this record).
+**Staff UI smoke:** see §10.
 
 | Field | Value |
 | --- | --- |
@@ -232,17 +232,29 @@ Expect one 12-arg overload ending `p_expected_from`; anon/authenticated often tr
 | `authenticated` | **false** |
 | `service_role` | **true** |
 
-### Distinction
-
-| Layer | Result |
-| --- | --- |
-| PostgREST / DB EXECUTE grants | **Resolved** — anon and authenticated cannot call `transition_reservation_status` |
-| Staff reservation UI / cron via service_role | **Expected** to keep working; **UI smoke not yet recorded** here |
-
-### Remaining operational verification
-
-1. Authorized staff: confirm and cancel (or equivalent) on a normal workflow — no fabricated destructive bookings solely for evidence.  
-2. If any transition returns permission / RPC errors, re-check `service_role` EXECUTE only (do **not** re-grant anon/authenticated).  
-3. Optional later: defense-in-depth DEFINER body checks (`auth.uid` / role) as a separate checkpoint.
-
 The PostgREST anon/authenticated privilege bypass for this RPC is **resolved** on the production database per the catalog evidence above.
+
+---
+
+## 10. Checkpoint closed — initial operational smoke (2026-11-25)
+
+**CP-SEC-01 closed** for the emergency privilege hotfix: grants verified (§9) and an initial production staff smoke passed.
+
+| Field | Value |
+| --- | --- |
+| Role | Manager |
+| Action | Normal reservation **status transition** via staff UI |
+| Result | **Passed** — no errors |
+| Persistence | Updated status present after refresh |
+| Unexpected issues | None reported |
+
+### Coverage boundary (explicit)
+
+| Covered by this smoke | Not claimed |
+| --- | --- |
+| Manager-driven status transition through the service_role app path after lockdown | Full regression of all PMS workflows (receptionist, owner, cron, iCal, payments, website ingest, every transition edge) |
+| Confidence that lockdown did not immediately break that manager path | Exhaustive multi-role / multi-hotel / hold / checkout matrix |
+
+### If issues appear later
+
+Re-check `service_role` EXECUTE only. Do **not** re-grant `PUBLIC`, `anon`, or `authenticated`. Broader DEFINER redesign remains a separate future checkpoint.
