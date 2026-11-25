@@ -30,6 +30,11 @@ describe('supabase migrations', () => {
     expect(files.some((f) => f.includes('transition_room_hotel_guard'))).toBe(true)
   })
 
+  it('includes CP-SEC-01 transition RPC execute lockdown', () => {
+    const files = readdirSync(MIGRATION_DIR)
+    expect(files.some((f) => f.includes('transition_rpc_execute_lockdown'))).toBe(true)
+  })
+
   it('includes reservation lifecycle v2 migration', () => {
     const files = readdirSync(MIGRATION_DIR)
     expect(files.some((f) => f.includes('reservation_lifecycle'))).toBe(true)
