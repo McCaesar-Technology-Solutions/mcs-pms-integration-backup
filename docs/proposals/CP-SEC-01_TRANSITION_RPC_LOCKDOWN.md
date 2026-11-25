@@ -160,3 +160,53 @@ Keep a copy of the applied SQL in the change ticket.
 | Declare production secure without applying SQL | **NO-GO** |
 
 This document is **not** itself a production change authorization. Apply only under an explicit owner-approved security hotfix change.
+
+---
+
+## 8. Authorized production apply attempt (2026-11-25T10:23Z)
+
+**Owner authorization:** Explicit apply of `20261125100000_transition_rpc_execute_lockdown.sql` only (commit `ebd4996d9c609498c75f91b491b056bc3f6a19fa`).
+
+### Pre-flight confirmation (agent)
+
+| Check | Result |
+| --- | --- |
+| Project ref | `mripcuamgpenktfexhmp` — matches local `supabase/.temp/project-ref` and production CSP `connect-src` |
+| Migration file vs `ebd4996` | **Identical** (`diff` clean) |
+| Migration content | Privilege `REVOKE`/`GRANT` only — no `CREATE OR REPLACE` body, no DML |
+| Agent DB credentials | **Absent** (no `.env` / Supabase access token) |
+| Dashboard SQL Editor | Redirects to **Sign in** — owner login required |
+
+### Production SQL executed by agent?
+
+**No.** The lockdown SQL was **not** applied. Effective production EXECUTE permissions are therefore **unchanged / UNVERIFIED after this attempt**. The vulnerability must **not** be treated as resolved until the owner pastes the migration in the SQL Editor and the verification query returns anon/authenticated = false and service_role = true.
+
+### Owner paste sequence (authorized)
+
+1. Sign in at Supabase → project `mripcuamgpenktfexhmp` → SQL → New.  
+2. **Read-only pre-check** (stop if signature/grants differ materially from preflight):
+
+```sql
+SELECT pg_get_function_identity_arguments(p.oid) AS identity_args, p.pronargs
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public' AND p.proname = 'transition_reservation_status';
+
+SELECT r.rolname,
+       pg_get_function_identity_arguments(p.oid) AS identity_args,
+       has_function_privilege(r.oid, p.oid, 'EXECUTE') AS can_execute
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+CROSS JOIN LATERAL (
+  SELECT oid, rolname FROM pg_roles
+  WHERE rolname IN ('anon', 'authenticated', 'service_role')
+) r
+WHERE n.nspname = 'public' AND p.proname = 'transition_reservation_status'
+ORDER BY identity_args, r.rolname;
+```
+
+Expect one 12-arg overload ending `p_expected_from`; anon/authenticated often true (vulnerable).  
+3. Paste and run **only** the full contents of `supabase/migrations/20261125100000_transition_rpc_execute_lockdown.sql` from commit `ebd4996`.  
+4. Re-run the privilege `SELECT` above — require anon=false, authenticated=false, service_role=true.  
+5. Smoke staff UI (confirm/cancel on a normal workflow) without inventing destructive test bookings.  
+6. Reply with verification row results (roles + booleans only) so this section can be updated to **RESOLVED**.
