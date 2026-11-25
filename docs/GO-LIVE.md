@@ -395,6 +395,7 @@ A bad deploy should show up without a staff WhatsApp.
 | Changelog | [CHANGELOG.md](../CHANGELOG.md) |
 | Payments off | `PAYMENTS_ENABLED` unset or `false` on Vercel |
 | Full deploy guide | [DEPLOYMENT.md](../DEPLOYMENT.md) |
+| CP-SEC-01 RPC privilege lockdown | [proposals/CP-SEC-01_TRANSITION_RPC_LOCKDOWN.md](proposals/CP-SEC-01_TRANSITION_RPC_LOCKDOWN.md) §9 — prod grants verified 2026-11-25; staff UI smoke may be pending |
 | Staff desktop app | **Install from browser** — open `/login` in Chrome/Edge, use the install icon in the address bar (PWA). Safari: Share → Add to Dock. |
 | Optional native installers | [desktop/README.md](../desktop/README.md) — Tauri `.msi` / `.dmg` if you need unsigned native bundles |
 

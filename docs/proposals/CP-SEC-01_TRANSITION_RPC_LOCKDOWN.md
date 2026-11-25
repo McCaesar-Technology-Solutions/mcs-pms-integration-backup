@@ -154,12 +154,10 @@ Keep a copy of the applied SQL in the change ticket.
 
 | Decision | Verdict |
 | --- | --- |
-| Emergency execute lockdown SQL (this migration only) | **Conditional GO** — after owner reconfirm of live grants + maintenance authorization; local tests PASS; **no** app deploy required |
+| Emergency execute lockdown SQL (this migration only) | **Applied** — see §9 (owner-executed; catalog verified) |
 | Broader DEFINER body redesign (`auth.uid` / role inside RPC) | **NO-GO** as part of this hotfix — schedule separately |
 | Bundle with website integration / flag flip | **NO-GO** — keep security fix independently releasable |
-| Declare production secure without applying SQL | **NO-GO** |
-
-This document is **not** itself a production change authorization. Apply only under an explicit owner-approved security hotfix change.
+| Staff UI smoke after apply | **Pending** — database grants verified; operational UI smoke not yet recorded |
 
 ---
 
@@ -210,3 +208,41 @@ Expect one 12-arg overload ending `p_expected_from`; anon/authenticated often tr
 4. Re-run the privilege `SELECT` above — require anon=false, authenticated=false, service_role=true.  
 5. Smoke staff UI (confirm/cancel on a normal workflow) without inventing destructive test bookings.  
 6. Reply with verification row results (roles + booleans only) so this section can be updated to **RESOLVED**.
+
+---
+
+## 9. Production resolution — privileges verified (2026-11-25)
+
+**Status:** Database privilege lockdown **APPLIED** and **catalog-verified** on production.  
+**Staff UI smoke:** **PENDING** (not claimed in this record).
+
+| Field | Value |
+| --- | --- |
+| Project | `mripcuamgpenktfexhmp` |
+| Remediation SQL | `supabase/migrations/20261125100000_transition_rpc_execute_lockdown.sql` |
+| Fix commit SHA | `ebd4996d9c609498c75f91b491b056bc3f6a19fa` |
+| Executor | Owner (Supabase SQL Editor) — not the agent |
+| Live RPC signature | Baseline **12-parameter** overload ending `p_expected_from` (**VERIFIED** post-apply) |
+
+### Effective EXECUTE after apply (**VERIFIED**)
+
+| Role | `can_execute` |
+| --- | --- |
+| `anon` | **false** |
+| `authenticated` | **false** |
+| `service_role` | **true** |
+
+### Distinction
+
+| Layer | Result |
+| --- | --- |
+| PostgREST / DB EXECUTE grants | **Resolved** — anon and authenticated cannot call `transition_reservation_status` |
+| Staff reservation UI / cron via service_role | **Expected** to keep working; **UI smoke not yet recorded** here |
+
+### Remaining operational verification
+
+1. Authorized staff: confirm and cancel (or equivalent) on a normal workflow — no fabricated destructive bookings solely for evidence.  
+2. If any transition returns permission / RPC errors, re-check `service_role` EXECUTE only (do **not** re-grant anon/authenticated).  
+3. Optional later: defense-in-depth DEFINER body checks (`auth.uid` / role) as a separate checkpoint.
+
+The PostgREST anon/authenticated privilege bypass for this RPC is **resolved** on the production database per the catalog evidence above.
